@@ -211,10 +211,11 @@ export function mountSong(root, { defaults, remount }) {
   const focus = createFocusMode({ iconOnly: true, onChange: () => setTimeout(() => drawStaff(), 60) });
   const rows = createExerciseRows();
   const quick = rows.el;
+  quick.classList.add('keep-first'); // no celular a escolha da música/exercício fica sempre à vista; o resto abre em "Opções"
   const btnQuick = h('button', { class: 'btn quick-toggle', 'aria-expanded': 'false', onclick: () => {
     const open = quick.classList.toggle('open');
     btnQuick.setAttribute('aria-expanded', open);
-  } }, '🎼 Exercício');
+  } }, '🎼 Opções');
   const boardHost = h('div', { class: 'graph-host' }, board.el);
   const staffCard = h('section', { class: 'card staff-card song-card' }, chips, staff, boardHost);
   const liveCard = h('section', { class: 'card live' },

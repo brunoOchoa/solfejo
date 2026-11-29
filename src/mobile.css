@@ -68,3 +68,11 @@
   body.ctrl-hide .ctrl-wrap { grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows .32s var(--ease-out), opacity .2s var(--ease-out), visibility 0s .32s; }
   body.ctrl-hide .ctrl-wrap + .ctrl-grab { margin-top: calc(-1 * var(--s-3)); }
 }
+
+/* músicas e exercícios: a escolha da música fica sempre visível no celular; o resto das opções abre pelo botão "Opções" */
+@media (max-width: 760px) {
+  .pbar-rows.keep-first.collapsible:not(.open) { display: grid; }
+  .pbar-rows.keep-first.collapsible:not(.open) .pbar-xi > *,
+  .pbar-rows.keep-first.collapsible:not(.open) .pbar-more { display: none; }
+  .pbar-rows.keep-first .pbar-ex > .keep { grid-column: 1 / -1; }
+}
