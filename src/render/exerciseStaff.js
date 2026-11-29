@@ -30,7 +30,7 @@ export const clefFor = (notes, allowBass) => {
  * Armadura: a da tonalidade; sustenidos/bemóis extras (menor harmônica/melódica) aparecem como acidentes.
  */
 export function renderExercise(el, {
-  notes, keyN, clef = 'treble', figure = 'q', grades = null, active = -1, names = true, labels = null,
+  notes, keyN, clef = 'treble', figure = 'q', grades = null, active = -1, names = true, labels = null, big = false,
 }) {
   el.innerHTML = '';
   const keySig = vexKeySignature(keyN);
@@ -46,7 +46,8 @@ export function renderExercise(el, {
   const top = 22 + 10 * above;
 
   // largura mínima de desenho (o SVG encolhe via viewBox): 8 colcheias + armadura não cabem em menos
-  const width = Math.max(MIN_DRAW[figure], Math.min(el.clientWidth || 640, 900));
+  // big (só pauta): desenha em largura menor, então o SVG sobe de escala e a pauta fica maior na tela
+  const width = Math.max(MIN_DRAW[figure], Math.round(Math.min(el.clientWidth || 640, 900) * (big ? 0.62 : 1)));
   const maxNotesRow = width >= 880 ? 16 : width >= 560 ? 8 : 4;
   const perRow = Math.max(1, Math.min(4, Math.floor(maxNotesRow / perMeasure), measures.length));
   const rows = Math.ceil(measures.length / perRow);

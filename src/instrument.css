@@ -316,3 +316,7 @@ main.wide { max-width: 1280px; padding: 10px 16px 24px; gap: 10px; }
 }
 .fb-next { opacity: calc(.55 + var(--u, 0) * .45); }
 @media (prefers-reduced-motion: reduce) { .fb-target:not(.done) .fb-gc { animation: none; } }
+
+/* respiro entre a linha de seletores e o quadro de baixo (antes os dois encostavam) */
+.quick + .inst-grid, .quick + .card, .quick + .notes-grid { margin-top: var(--s-4); }
+.inst-bar + .quick { margin-top: var(--s-2); }

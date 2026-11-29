@@ -1,0 +1,70 @@
+/* ================= Praticar no celular: pauta e instrumento em primeiro lugar =================
+   - o painel de ação (nota alvo, feedback, Começar/Parar) vira uma barra fixa acima das abas inferiores, ao alcance do polegar;
+   - a faixa de ferramentas cabe numa linha só (microfone só com ícone);
+   - a pauta e o braço sobem: saem as etiquetas repetidas (nome do exercício, andamento) e o braço deixa de grudar na base. */
+@media (max-width: 760px) {
+  .mic-lbl { display: none; }
+  .pbar-mic .btn { padding-inline: 10px; }
+  .pbar-tools { flex-wrap: nowrap; gap: var(--s-2); }
+  .pbar-tools > * { flex: none; min-width: 0; }
+  .pbar-mic { flex: 1 1 auto; min-width: 0; }
+  .pbar-mic .mic-meter { flex: 1; min-width: 0; }
+  .pbar-bar .quick-toggle { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  main:has(.inst-grid:not(.rhythm-grid) .live) { padding-bottom: calc(var(--tabbar-h) + 100px + env(safe-area-inset-bottom)); }
+  .inst-grid:not(.rhythm-grid) .staff-card > .info-row { display: none; }
+  .inst-grid .staff-card .staff.wide.paper { --staff-max: 44dvh; }
+  .inst-grid .staff-card.no-board .staff.wide.paper { --staff-max: max(260px, calc(100dvh - 380px)); }
+  .inst-grid .staff-card .graph-host { position: static; box-shadow: none; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0; }
+
+  .inst-grid:not(.rhythm-grid) > .inst-side > .live {
+    position: fixed; z-index: 45; left: 10px; right: 10px; bottom: calc(var(--tabbar-h) + 8px + env(safe-area-inset-bottom));
+    display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; row-gap: var(--s-1);
+    padding: var(--s-2) var(--s-3); box-shadow: 0 10px 28px -8px rgba(0, 0, 0, .55);
+    background: color-mix(in srgb, var(--card) 96%, transparent);
+  }
+  .inst-grid:not(.rhythm-grid) .live > .live-top { grid-column: 1; grid-row: 1; }
+  .inst-grid:not(.rhythm-grid) .live > :not(.live-top):not(.hold-bar):not(.actions) { grid-column: 1; min-width: 0; text-align: left; font-size: .8rem; }
+  .inst-grid:not(.rhythm-grid) .live > .feedback { min-height: 0; }
+  .inst-grid:not(.rhythm-grid) .live .live-info .status.big { font-size: .72rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .inst-grid:not(.rhythm-grid) .live:not(.running) .live-info .status.big { display: none; } /* a dica de como usar só ocupa espaço antes de começar */
+  .inst-grid:not(.rhythm-grid) .live .live-top .target-badge { padding: 2px var(--s-2); min-width: 0; }
+  .inst-grid:not(.rhythm-grid) .live .live-top .tb-name { font-size: 1.7rem; }
+  .inst-grid:not(.rhythm-grid) .live > .actions { grid-column: 1; display: flex; flex-wrap: nowrap; gap: var(--s-2); }
+  .inst-grid:not(.rhythm-grid) .live .actions-sub { display: contents; }
+  .inst-grid:not(.rhythm-grid) .live .actions .btn { padding: 10px 12px; font-size: .84rem; white-space: nowrap; flex: none; }
+  .inst-grid:not(.rhythm-grid) .live .actions .btn.primary { flex: 1 1 auto; font-size: .95rem; }
+  .inst-grid:not(.rhythm-grid) .live .actions .btn:not(.primary):not(:disabled) { flex: 0 1 auto; }
+  .inst-grid:not(.rhythm-grid) .live .actions .btn:disabled { display: none; } /* Começar some enquanto toca; Parar só aparece tocando */
+  .inst-grid:not(.rhythm-grid) .live > .hold-bar { grid-column: 1; height: 4px; margin: 0; }
+}
+
+/* cabeçalho e abas inferiores recuam ao rolar para baixo (classe posta por main.js); a barra de ação desce junto */
+@media (max-width: 760px) {
+  .top { transition: top .28s var(--ease-out); } /* sticky: anima o top (um transform prenderia o nav fixo dentro do cabeçalho) */
+  nav { transition: transform .28s var(--ease-out); }
+  .psub { position: static; } /* o seletor de instrumento/área rola com a página em vez de cobrir a pauta */
+  body.chrome-hide .top { top: calc(-1 * var(--hud-h) - 2px); }
+  body.chrome-hide nav { transform: translateY(100%); }
+  .inst-grid:not(.rhythm-grid) > .inst-side > .live { transition: bottom .28s var(--ease-out); }
+  body.chrome-hide .inst-grid:not(.rhythm-grid) > .inst-side > .live { bottom: calc(8px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) { .top, nav, .inst-grid > .inst-side > .live, .ctrl-wrap { transition: none !important; } }
+
+/* alça para recolher os controles (ver ui/ctrlGrab.js) e abas inferiores centradas */
+.ctrl-grab { display: none; }
+.ctrl-wrap, .ctrl-wrap-in { display: contents; } /* no PC o embrulho não existe visualmente */
+@media (max-width: 760px) {
+  nav { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; } /* 5 abas: antes eram 6 colunas e tudo ficava deslocado */
+  .ctrl-grab { display: flex; justify-content: center; align-items: center; height: 22px; margin: -4px 0; cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent; }
+  .cg-bar { width: 46px; height: 5px; border-radius: 999px; background: var(--line); transition: background .2s, width .2s; }
+  .ctrl-grab { outline: none; }
+  .ctrl-grab:hover .cg-bar, .ctrl-grab:focus-visible .cg-bar { background: var(--brand); }
+  body.ctrl-hide .cg-bar { background: var(--brand); width: 64px; }
+  .ctrl-wrap { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr; transition: grid-template-rows .32s var(--ease-out), opacity .22s var(--ease-out), visibility 0s; }
+  .ctrl-wrap-in { min-height: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s-3); }
+  .ctrl-wrap-in > * { min-width: 0; max-width: 100%; }
+  body.ctrl-anim .ctrl-wrap-in, body.ctrl-hide .ctrl-wrap-in { overflow: hidden; }
+  body.ctrl-hide .ctrl-wrap { grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows .32s var(--ease-out), opacity .2s var(--ease-out), visibility 0s .32s; }
+  body.ctrl-hide .ctrl-wrap + .ctrl-grab { margin-top: calc(-1 * var(--s-3)); }
+}

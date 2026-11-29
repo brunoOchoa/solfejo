@@ -202,3 +202,16 @@ input[type=checkbox] { width: 22px; height: 22px; }
 /* campos com caixa de seleção: caixa à esquerda, texto à direita */
 .field:has(input[type=checkbox]) { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 10px; }
 .field:has(input[type=checkbox]) span { color: var(--ink); }
+
+/* pílula deslizante dos seletores em segmentos (ver ui/segPill.js) */
+.seg { position: relative; }
+.seg .seg-btn { position: relative; z-index: 1; }
+.seg-pill {
+  position: absolute; left: 0; top: 0; z-index: 0; border-radius: 9px; background: var(--brand); box-shadow: var(--glow); pointer-events: none;
+  transition: transform var(--dur-slow) var(--ease-spring), width var(--dur-slow) var(--ease-spring), height var(--dur-base), opacity var(--dur-base);
+}
+.seg.has-pill > .seg-btn.active { background: transparent; box-shadow: none; }
+html.lite .seg-pill { transition: none; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .seg-pill { transition: none; } }
+
+.rd-tool { display: flex; width: fit-content; margin: 4px auto 10px; }

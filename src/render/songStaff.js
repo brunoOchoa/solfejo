@@ -16,19 +16,20 @@ const codeOf = (beats) => (CODE.find(([b]) => Math.abs(b - beats) < 1e-9) ?? [0,
  * Desenha a música em `el`. Retorna o controle: setActive(idx), setGrades(mapa idx → nota), clear(), rowOf(idx).
  * opts: names (nome sob a nota), fingers (dedo sobre a nota).
  */
-export function renderSong(el, song, { names = true, fingers = true } = {}) {
+export function renderSong(el, song, { names = true, fingers = true, big = false, details = false } = {}) {
   el.innerHTML = '';
   const keySig = vexKeySignature(song.keyN);
   const [num, den] = song.meter;
-  const width = Math.max(380, Math.min(el.clientWidth || 700, 900));
+  const width = Math.max(340, Math.round(Math.min(el.clientWidth || 700, 1100) * (big ? 0.8 : 1))); // big (só pauta): menos largura de desenho = pauta maior
   const EXTRA_FIRST = 84; // clave + armadura ocupam espaço no 1º compasso de cada linha
   const EXTRA_TIME = 26;
   // quantos compassos cabem por linha: cada nota pede uns 26 px (com o nome e o dedo), então compassos cheios ocupam mais espaço
   const maxNotes = Math.max(...song.measures.map((m) => m.items.length));
-  const minBar = Math.max(130, maxNotes * 26 + 40);
-  const perRow = Math.max(1, Math.min(4, Math.floor((width - 20 - EXTRA_FIRST - EXTRA_TIME) / minBar)));
-  const rows = Math.ceil(song.bars / perRow);
-  const rowH = 118 + (names ? 18 : 0) + (fingers ? 16 : 0);
+  const minBar = Math.max(96, maxNotes * 26 + 40);
+  const fit = Math.max(1, Math.min(6, Math.floor((width - 20 - EXTRA_FIRST - EXTRA_TIME) / minBar)));
+  const rows = Math.ceil(song.bars / fit);
+  const perRow = Math.ceil(song.bars / rows); // equilibra: evita uma última linha com um compasso só
+  const rowH = 118 + (names ? 18 : 0) + (fingers ? 16 : 0) + (details ? 22 : 0); // details: espaço para cents/ms sob cada nota
   const top = 26 + (fingers ? 16 : 0);
   const height = rows * rowH + 20;
 
@@ -37,6 +38,7 @@ export function renderSong(el, song, { names = true, fingers = true } = {}) {
   const ctx = renderer.getContext();
   const noteEls = new Map(); // idx do evento → elemento SVG da nota
   const rowOfIdx = new Map();
+  const staveNoteOf = new Map(); // idx do evento → StaveNote (para as ligaduras)
 
   song.measures.forEach((m, b) => {
     const row = Math.floor(b / perRow);
@@ -67,12 +69,42 @@ export function renderSong(el, song, { names = true, fingers = true } = {}) {
     const voice = new Voice({ numBeats: num, beatValue: den }).setStrict(false).addTickables(notes);
     Accidental.applyAccidentals([voice], keySig);
     new Formatter().joinVoices([voice]).format([voice], w - (stave.getNoteStartX() - x) - 16);
+    // centraliza o conteúdo: mesma folga à esquerda (depois da clave/barra) e à direita (antes da barra), em qualquer figura
+    if (notes.length) {
+      const tcs = notes.map((n) => n.getTickContext());
+      const left = tcs[0].getX();
+      const right = tcs[tcs.length - 1].getX() + 29; // 29 = largura medida da última cabeça + sua folga
+      const room = x + w - stave.getNoteStartX() - 8; // 8 = respiro da barra final
+      const shift = (room - (right - left)) / 2 - left;
+      tcs.forEach((tc) => tc.setX(tc.getX() + shift));
+    }
     const beams = Beam.generateBeams(notes, { groups: [new Fraction(1, 4)] });
     voice.draw(ctx, stave);
     beams.forEach((bm) => bm.setContext(ctx).draw());
     notes.forEach((n, i) => {
       noteEls.set(evs[i].idx, n.getSVGElement?.() ?? null);
       rowOfIdx.set(evs[i].idx, row);
+      staveNoteOf.set(evs[i].idx, n);
+    });
+    // ligaduras (legato) que começam e terminam neste compasso; o arco fica do lado oposto às hastes
+    (song.slurs ?? []).forEach(([a, z]) => {
+      const first = staveNoteOf.get(a);
+      const last = staveNoteOf.get(z);
+      if (!first || !last || rowOfIdx.get(a) !== row || !evs.some((e) => e.idx === a) || !evs.some((e) => e.idx === z)) return;
+      // arco de uma cabeça à outra, do lado oposto às hastes (haste para cima → por baixo); simétrico e fino nas pontas
+      const side = first.getStemDirection?.() === 1 ? 1 : -1;
+      const x1 = (first.getNoteHeadBeginX() + first.getNoteHeadEndX()) / 2;
+      const x2 = (last.getNoteHeadBeginX() + last.getNoteHeadEndX()) / 2;
+      const y1 = first.getYs()[0] + side * 7;
+      const y2 = last.getYs()[0] + side * 7;
+      const peak = (side < 0 ? Math.min(y1, y2) : Math.max(y1, y2)) + side * 9;
+      const dx = x2 - x1;
+      const t = 2.4; // espessura no meio
+      const d = `M${x1},${y1} C${x1 + dx * 0.2},${peak} ${x2 - dx * 0.2},${peak} ${x2},${y2} C${x2 - dx * 0.2},${peak - side * t} ${x1 + dx * 0.2},${peak - side * t} ${x1},${y1}Z`;
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', d);
+      path.setAttribute('class', 'slur');
+      el.querySelector('svg').appendChild(path);
     });
   });
 
@@ -83,7 +115,7 @@ export function renderSong(el, song, { names = true, fingers = true } = {}) {
   svg.removeAttribute('height');
   svg.style.width = '100%';
   svg.style.height = 'auto';
-  svg.style.minWidth = '380px';
+  svg.style.minWidth = '340px';
   svg.setAttribute('role', 'img');
   svg.setAttribute('aria-label', `Partitura de ${song.title}`);
 
@@ -102,6 +134,7 @@ export function renderSong(el, song, { names = true, fingers = true } = {}) {
   const vivid = () => (effectiveTheme() === 'light' ? '#1769ff' : '#5cc8ff');
   let active = -1;
   let grades = {};
+  let detailG = null;
   const colorOf = (idx) => (grades[idx] ? GRADE_COLOR[grades[idx]] : idx === active ? vivid() : null);
   return {
     setActive(idx) {
@@ -115,7 +148,44 @@ export function renderSong(el, song, { names = true, fingers = true } = {}) {
       grades = map || {};
       new Set([...Object.keys(old), ...Object.keys(grades)]).forEach((k) => paint(Number(k), colorOf(Number(k))));
     },
-    clear() { this.setGrades({}); this.setActive(-1); },
+    // map idx → { cents, ms }: desvio de afinação (cents) e de tempo (ms) escrito sob cada nota
+    setDetails(map) {
+      detailG?.remove();
+      detailG = null;
+      const keys = Object.keys(map || {});
+      if (!keys.length) return;
+      const NS = 'http://www.w3.org/2000/svg';
+      detailG = document.createElementNS(NS, 'g');
+      detailG.setAttribute('class', 'sd-details');
+      svg.appendChild(detailG);
+      const showMs = maxNotes <= 6; // compasso cheio: só cents, para não amontoar
+      const txt = (x, y, str, color) => {
+        const t = document.createElementNS(NS, 'text');
+        t.setAttribute('x', x); t.setAttribute('y', y); t.setAttribute('text-anchor', 'middle');
+        t.setAttribute('font-size', '9'); t.setAttribute('font-family', 'JetBrains Mono, monospace'); t.setAttribute('font-weight', '700');
+        t.style.fill = color; t.style.stroke = 'none';
+        t.textContent = str;
+        detailG.appendChild(t);
+      };
+      const sgnS = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(Math.round(v))}`;
+      keys.forEach((k) => {
+        const g = noteEls.get(Number(k));
+        const d = map[k];
+        if (!g || !d) return;
+        let bb; let hb;
+        try { bb = g.getBBox(); hb = g.querySelector(':scope > .vf-notehead')?.getBBox() ?? bb; } catch { return; }
+        const cx = hb.x + hb.width / 2;
+        const headY = staveNoteOf.get(Number(k))?.getYs?.()[0] ?? (hb.y + hb.height / 2);
+        let low = headY + 14; // abaixo da nota; se há nome da nota (anotação), abaixo dele
+        g.querySelectorAll('.vf-annotation text').forEach((t) => { try { const b2 = t.getBBox(); if (b2.y > headY) low = Math.max(low, b2.y + b2.height); } catch { /* ignora */ } });
+        const y = low + 10;
+        if (d.cents == null) { txt(cx, y, '—', GRADE_COLOR.none); return; }
+        const a = Math.abs(d.cents);
+        txt(cx, y, `${sgnS(d.cents)}¢`, a <= 15 ? GRADE_COLOR.perfect : a <= 30 ? GRADE_COLOR.ok : GRADE_COLOR.wrong);
+        if (showMs && d.ms != null) txt(cx, y + 10, `${sgnS(d.ms)}ms`, effectiveTheme() === 'light' ? '#6b6560' : '#9aa3b2');
+      });
+    },
+    clear() { this.setGrades({}); this.setActive(-1); this.setDetails({}); },
     rowOf: (idx) => rowOfIdx.get(idx) ?? 0,
     noteEl: (idx) => noteEls.get(idx) ?? null,
   };

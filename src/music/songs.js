@@ -10,23 +10,56 @@ const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
 /**
  * Lê "A4e B4e C#5e D5e | E5q rq | …": nota = letra + (#|b) + oitava + duração; pausa = r + duração; "|" separa compassos.
- * Retorna os compassos [{ items: [{ pitch, beats, rest }] }]. Lança erro se um compasso não fechar com o tamanho do compasso.
+ * Ligadura (legato): abre com "(" na primeira nota e fecha com ")" na última: "(G3q A3q B3q)".
+ * Retorna os compassos [{ items: [{ pitch, beats, rest, slurStart, slurEnd }] }]. Lança erro se um compasso não fechar com o tamanho do compasso.
  */
 export function parseNotation(text, meter = [4, 4]) {
   const barBeats = (meter[0] * 4) / meter[1];
   return text.split('|').map((chunk) => chunk.trim()).filter(Boolean).map((bar, b) => {
-    const items = bar.split(/\s+/).map((tok) => {
+    const items = bar.split(/\s+/).map((raw) => {
+      const slurStart = raw.startsWith('(');
+      const slurEnd = raw.endsWith(')');
+      const tok = raw.replace(/^\(/, '').replace(/\)$/, '');
       const m = /^(?:([A-G])([#b]?)(\d)|r)([wheqs])(\.?)$/.exec(tok);
-      if (!m) throw new Error(`compasso ${b + 1}: “${tok}” não é uma nota nem uma pausa`);
+      if (!m) throw new Error(`compasso ${b + 1}: “${raw}” não é uma nota nem uma pausa`);
       const beats = DUR[m[4]] * (m[5] ? 1.5 : 1);
-      if (tok.startsWith('r')) return { rest: true, beats };
+      if (tok.startsWith('r')) return { rest: true, beats, slurStart, slurEnd };
       const acc = m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0;
-      return { rest: false, beats, pitch: { step: Number(m[3]) * 7 + LETTER[m[1]], acc } };
+      return { rest: false, beats, pitch: { step: Number(m[3]) * 7 + LETTER[m[1]], acc }, slurStart, slurEnd };
     });
     const total = items.reduce((s, i) => s + i.beats, 0);
     if (Math.abs(total - barBeats) > 1e-9) throw new Error(`compasso ${b + 1}: tem ${total} tempos, o compasso pede ${barBeats}`);
     return { items };
   });
+}
+
+/**
+ * Lê uma mão do acompanhamento de piano: como a melodia, mas um acorde é "C#5+E5e" (notas juntas com +).
+ * Retorna os eventos [{ bar, startBeat, beats, midis }] (pausas ficam de fora). Compassos conferidos como no leitor da melodia.
+ */
+export function parsePianoHand(text, meter, bars) {
+  const barBeats = (meter[0] * 4) / meter[1];
+  const chunks = text.split('|').map((c) => c.trim()).filter(Boolean);
+  if (chunks.length !== bars) throw new Error(`acompanhamento: ${chunks.length} compassos, a música tem ${bars}`);
+  const out = [];
+  chunks.forEach((bar, b) => {
+    let t = b * barBeats;
+    bar.split(/\s+/).forEach((tok) => {
+      const m = /^((?:[A-G][#b]?\d)(?:\+[A-G][#b]?\d)*|r)([wheqs])(\.?)$/.exec(tok);
+      if (!m) throw new Error(`acompanhamento, compasso ${b + 1}: “${tok}” não é nota, acorde nem pausa`);
+      const beats = DUR[m[2]] * (m[3] ? 1.5 : 1);
+      if (m[1] !== 'r') {
+        const midis = m[1].split('+').map((n) => {
+          const mm = /^([A-G])([#b]?)(\d)$/.exec(n);
+          return midiOf({ step: Number(mm[3]) * 7 + LETTER[mm[1]], acc: mm[2] === '#' ? 1 : mm[2] === 'b' ? -1 : 0 });
+        });
+        out.push({ bar: b, startBeat: t, beats, midis });
+      }
+      t += beats;
+    });
+    if (Math.abs(t - (b + 1) * barBeats) > 1e-9) throw new Error(`acompanhamento, compasso ${b + 1}: não fecha o compasso`);
+  });
+  return out;
 }
 
 /** Acorde do acompanhamento: "A", "Am", "F#", "Bb" → { name, pcs: [fundamental, terça, quinta] }. */
@@ -42,6 +75,8 @@ export function buildSong(def) {
   const measures = parseNotation(def.notation, def.meter);
   const barBeats = (def.meter[0] * 4) / def.meter[1];
   const events = [];
+  const slurs = []; // ligaduras: [índice do evento inicial, índice do evento final]
+  let openSlur = -1;
   measures.forEach((m, bar) => {
     let t = bar * barBeats;
     m.items.forEach((it) => {
@@ -50,13 +85,22 @@ export function buildSong(def) {
       events.push({
         idx: events.length, bar, startBeat: t, beats: it.beats, rest: it.rest, pitch: it.pitch ?? null, midi, string: place?.string ?? null, finger: place?.finger ?? null,
       });
+      if (it.slurStart) openSlur = events.length - 1;
+      if (it.slurEnd && openSlur >= 0) { slurs.push([openSlur, events.length - 1]); openSlur = -1; }
       t += it.beats;
     });
   });
+  // acompanhamento de piano escrito (mão direita e esquerda); "double" marca nota solta da direita, que dobra a melodia
+  const piano = def.piano
+    ? [
+      ...parsePianoHand(def.piano.rh, def.meter, measures.length).map((e) => ({ ...e, hand: 'rh', double: e.midis.length === 1 })),
+      ...parsePianoHand(def.piano.lh, def.meter, measures.length).map((e) => ({ ...e, hand: 'lh', double: false })),
+    ].sort((a, b) => a.startBeat - b.startBeat)
+    : null;
   const harmony = (def.harmony ?? []).map(chordOf);
   if (harmony.length && harmony.length !== measures.length) throw new Error(`${def.id}: ${harmony.length} acordes para ${measures.length} compassos`);
   return {
-    ...def, measures, events, barBeats, bars: measures.length, totalBeats: measures.length * barBeats, harmony,
+    ...def, measures, events, barBeats, bars: measures.length, totalBeats: measures.length * barBeats, harmony, piano, slurs,
     notes: events.filter((e) => !e.rest),
   };
 }
@@ -80,6 +124,19 @@ const DEFS = [
       'C#5e B4e B4e B4e | A4q rq',
     ].join(' | '),
     harmony: ['A', 'A', 'D', 'A', 'D', 'A', 'A', 'E', 'E', 'A', 'A', 'E', 'E', 'A'],
+    // acompanhamento de piano da edição (2/4, Lá maior): mão direita dobra a melodia e põe terças; esquerda faz baixo e acordes
+    piano: {
+      rh: [
+        'A4e B4e C#5e D5e | C#5+E5e C#5+E5e C#5+E5e C#5+E5e | F#5e D5e F#5+A5e D5+F#5e | C#5+E5q rq',
+        'F#5e D5e F#5+A5e D5+F#5e | C#5+E5q rq | E5e D5e D5e D5e',
+        'D5e C#5e C#5e C#5e | C#5e B4e B4e B4e | A4e C#5e E5e re | E5e D5e D5e D5e | D5e C#5e C#5e C#5e | C#5e B4e B4e B4e | A4+C#5q rq',
+      ].join(' | '),
+      lh: [
+        'A2q E3+A3q | A2q E3+A3q | D3q F#3q | A2e C#3e E3e A3e',
+        'D3q F#3q | A2e C#3e E3e A3e | E3q G#3+B3q',
+        'A2q E3+A3q | E3q G#3+B3q | A2e E3e C#3e E3e | E3q G#3+B3q | A2q E3+A3q | E3q G#3+B3q | A2e E3e A3e re',
+      ].join(' | '),
+    },
   },
   {
     id: 'may-song',
@@ -97,6 +154,11 @@ const DEFS = [
       'A4q. C#5e E5q A5q | F#5q A5e F#5e E5h | D5q. E5e C#5q A4q | B4h A4h',
     ].join(' | '),
     harmony: ['A', 'D', 'A', 'E', 'A', 'E', 'A', 'E', 'A', 'D', 'A', 'E'],
+    // acompanhamento de piano da edição (4/4, Lá maior): direita dobra a melodia; esquerda faz acordes em semínimas e, no meio, arpejos em colcheias
+    piano: {
+      rh: 'A4q. C#5e E5q A5q | F#5q A5e F#5e E5h | D5q. E5e C#5q A4q | B4h A4q rq | E5q E5q D5q D5q | C#5q E5e C#5e B4h | E5q E5q D5q D5q | C#5q E5e C#5e B4h | A4q. C#5e E5q A5q | F#5q A5e F#5e E5h | D5q. E5e C#5q A4q | B4h A4q rq',
+      lh: 'A2+C#3+E3q A2+C#3+E3q A2+C#3+E3q A2+C#3+E3q | D3+F#3+A3q D3+F#3+A3q A2+C#3+E3q A2+C#3+E3q | G#2+D3+E3q G#2+D3+E3q A2+C#3+E3q A2+C#3+E3q | G#2+D3+E3q G#2+D3+E3q A2+C#3+E3q A2+C#3+E3q | A2e C#3e E3e C#3e D3e F#3e A3e F#3e | A2e C#3e E3e C#3e E2e G#2e B2e E3e | A2e C#3e E3e C#3e D3e F#3e A3e F#3e | A2e C#3e E3e C#3e E2e G#2e B2e E3e | A2+C#3+E3q A2+C#3+E3q A2+C#3+E3q A2+C#3+E3q | D3+F#3+A3q D3+F#3+A3q A2+C#3+E3q A2+C#3+E3q | G#2+D3+E3q G#2+D3+E3q A2+C#3+E3q A2+C#3+E3q | G#2+D3+E3q G#2+D3+E3q A2+C#3+E3q rq',
+    },
   },
   {
     id: 'allegro',
@@ -115,8 +177,74 @@ const DEFS = [
       'A5q A5q E5q E5q | F#5e G#5e A5e F#5e E5q E5q | D5q D5q C#5q C#5q | B4e A4e B4e C#5e A4h',
     ].join(' | '),
     harmony: ['A', 'A', 'D', 'E', 'A', 'A', 'D', 'E', 'D', 'D', 'A', 'E', 'A', 'A', 'D', 'A'],
+    // acompanhamento de piano da edição (4/4, Lá maior): direita dobra a melodia; esquerda faz acordes em colcheias (com pausa depois)
+    piano: {
+      rh: 'A5q A5q E5q E5q | F#5e G#5e A5e F#5e E5q E5q | D5q D5q C#5q C#5q | B4e A4e B4e C#5e A4h | A5q A5q E5q E5q | F#5e G#5e A5e F#5e E5q E5q | D5q D5q C#5q C#5q | B4e A4e B4e C#5e A4h | F#5q F#5q E5q A4q | F#5q F#5q E5q A4q | F#5q G#5q A5q F#5q | E5q C#5q B4h | A5q A5q E5q E5q | F#5e G#5e A5e F#5e E5q E5q | D5q D5q C#5q C#5q | B4e A4e B4e C#5e A4h',
+      lh: 'A2+C#3+E3e re A2+C#3+E3e re A2+C#3+E3e re A2+C#3+E3e re | D3+F#3+A3e re A2+C#3+E3e re A2+C#3+E3e re A2+C#3+E3e re | G#2+D3+E3e re G#2+D3+E3e re A2+C#3+E3e re A2+C#3+E3e re | G#2+D3+E3e re G#2+D3+E3e re A2+C#3+E3e re A2+C#3+E3e re | A2+C#3+E3e re A2+C#3+E3e re A2+C#3+E3e re A2+C#3+E3e re | D3+F#3+A3e re A2+C#3+E3e re A2+C#3+E3e re A2+C#3+E3e re | G#2+D3+E3e re G#2+D3+E3e re A2+C#3+E3e re A2+C#3+E3e re | G#2+D3+E3e re G#2+D3+E3e re A2+C#3+E3e re A2+C#3+E3e re | D3+F#3+A3e re D3+F#3+A3e re A2+C#3+E3h | D3+F#3+A3e re D3+F#3+A3e re A2+C#3+E3h | D3+F#3+A3w | A2+C#3+E3h G#2+D3+E3h | A2+C#3+E3e re A2+C#3+E3e re A2+C#3+E3e re A2+C#3+E3e re | D3+F#3+A3e re A2+C#3+E3e re A2+C#3+E3e re A2+C#3+E3e re | G#2+D3+E3e re G#2+D3+E3e re A2+C#3+E3e re A2+C#3+E3e re | G#2+D3+E3e re G#2+D3+E3e re A2+C#3+E3e re A2+C#3+E3e re',
+    },
   },
 ];
 
 export const SONGS = DEFS.map(buildSong);
 export const getSong = (id) => SONGS.find((s) => s.id === id) ?? SONGS[0];
+
+// ---- exercícios técnicos (ligaduras, arcadas…) -------------------------------------------------------------------
+// Mesmo formato das músicas; aparecem na área "Exercícios" do violino.
+const LEGATO_BARS = [
+  'G3 A3 B3', 'B3 A3 G3', 'A3 B3 C4', 'C4 B3 A3', 'B3 C4 D4', 'D4 C4 B3',
+  'C4 D4 E4', 'E4 D4 C4', 'D4 E4 F#4', 'F#4 E4 D4', 'E4 F#4 G4', 'G4 F#4 E4',
+  'F#4 G4 A4', 'A4 G4 F#4', 'G4 A4 B4', 'B4 A4 G4', 'A4 B4 C5', 'C5 B4 A4',
+  'B4 C5 D5', 'D5 C5 B4', 'C5 D5 E5', 'E5 D5 C5', 'D5 E5 F#5', 'F#5 E5 D5',
+  'E5 F#5 G5', 'G5 F#5 E5', 'F#5 G5 A5', 'A5 G5 F#5', 'G5 A5 B5', 'B5 A5 G5',
+  'B5 A5 G5', 'G5 A5 B5', 'A5 G5 F#5', 'F#5 G5 A5', 'G5 F#5 E5', 'E5 F#5 G5',
+  'F#5 E5 D5', 'D5 E5 F#5', 'E5 D5 C5', 'C5 D5 E5', 'D5 C5 B4', 'B4 C5 D5',
+  'C5 B4 A4', 'A4 B4 C5', 'B4 A4 G4', 'G4 A4 B4', 'A4 G4 F#4', 'F#4 G4 A4',
+  'G4 F#4 E4', 'E4 F#4 G4', 'F#4 E4 D4', 'D4 E4 F#4', 'E4 D4 C4', 'C4 D4 E4',
+  'D4 C4 B3', 'B3 C4 D4', 'C4 B3 A3', 'A3 B3 C4', 'B3 A3 G3', 'G3 A3 B3',
+];
+const slurBar = (b) => { const n = b.split(' ').map((x) => `${x}q`); n[0] = `(${n[0]}`; n[2] = `${n[2]})`; return n.join(' '); };
+const EX_DEFS = [
+  {
+    id: 'legato-1',
+    title: 'Legato',
+    pt: 'Ligaduras (Sol maior)',
+    family: 'legato',
+    variant: '3/4 · 3 notas',
+    origin: 'Exercício de ligaduras (domínio público)',
+    level: 2,
+    keyN: 1, // Sol maior: 1 sustenido
+    meter: [3, 4],
+    tempo: 60,
+    tags: ['legato', 'ligaduras', '1ª posição', 'Sol maior', 'três notas por arcada'],
+    notation: [...LEGATO_BARS.map(slurBar), 'G3h.'].join(' | '),
+  },
+];
+// Legato 2: duas notas por arcada, em 2/4. Cada compasso são dois graus da escala de Sol maior (0 = Sol3 … 16 = Si5).
+const G_SCALE = ['G3', 'A3', 'B3', 'C4', 'D4', 'E4', 'F#4', 'G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'F#5', 'G5', 'A5', 'B5'];
+const LEGATO2_PAIRS = [
+  ...Array.from({ length: 13 }, (_, k) => [[k, k + 1], [k + 2, k + 1]]).flat(), // sobe: 26 compassos
+  [13, 14], [15, 14], [13, 14], 14, [16, 15], [14, 15], [15, 14], [13, 14], [14, 13], // topo (o 14 sozinho é a mínima)
+  [12, 13], [13, 12], [11, 12], [12, 11], [10, 11], [11, 10], [9, 10], [10, 9], // desce
+  [8, 9], [9, 8], [7, 8], [8, 7], [6, 7], [7, 6], [5, 6], [6, 5], [4, 5],
+  [5, 4], [3, 4], [4, 3], [2, 3], [3, 2], [1, 2], [2, 1], [0, 1], 0,
+];
+const legato2Bar = (p) => (Array.isArray(p) ? `(${G_SCALE[p[0]]}q ${G_SCALE[p[1]]}q)` : `${G_SCALE[p]}h`);
+EX_DEFS.push({
+  id: 'legato-2',
+  title: 'Legato',
+  pt: 'Ligaduras (Sol maior)',
+  family: 'legato',
+  variant: '2/4 · 2 notas',
+  origin: 'Exercício de ligaduras (domínio público)',
+  level: 2,
+  keyN: 1,
+  meter: [2, 4],
+  tempo: 60,
+  tags: ['legato', 'ligaduras', '1ª posição', 'Sol maior', 'duas notas por arcada'],
+  notation: LEGATO2_PAIRS.map(legato2Bar).join(' | '),
+});
+export const EXERCISES = EX_DEFS.map(buildSong);
+/** Famílias de exercícios: um item na lista; as variantes (figura do tempo) são escolhidas à parte. */
+export const exerciseFamilies = () => [...new Set(EXERCISES.map((e) => e.family ?? e.id))].map((f) => EXERCISES.find((e) => (e.family ?? e.id) === f));
+export const variantsOf = (ex) => EXERCISES.filter((e) => (e.family ?? e.id) === (ex.family ?? ex.id));
+export const getExercise = (id) => EXERCISES.find((s) => s.id === id) ?? EXERCISES[0];

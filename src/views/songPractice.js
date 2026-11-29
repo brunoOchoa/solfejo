@@ -1,7 +1,9 @@
 // Praticar músicas no violino: a pauta da música inteira + o braço com as notas do trecho.
 // Modos: Ouvir (o app toca), Guiado (espera cada nota) e Tocar junto (no tempo, com metrônomo e/ou piano de acompanhamento).
 import { h, field, select, isFormTarget } from '../dom.js';
-import { SONGS, getSong } from '../music/songs.js';
+import {
+  SONGS, getSong, EXERCISES, getExercise, exerciseFamilies, variantsOf,
+} from '../music/songs.js';
 import { renderSong } from '../render/songStaff.js';
 import { evaluateSong, starsFor } from '../music/songEval.js';
 import { Mic } from '../music/mic.js';
@@ -32,13 +34,13 @@ import { hit } from '../ui/fx.js';
 import { instrumentField } from './singShared.js';
 import { createPracticeNav } from '../ui/practiceNav.js';
 import {
-  createPracticeBar, createExerciseRows, iconButton, micGroup,
-} from '../ui/practiceBar.js';
+  createPracticeBar, createExerciseRows, iconButton, micGroup, staffOnlyButton, kbd } from '../ui/practiceBar.js';
 
 export const SONG_DEFAULTS = {
-  area: 'scales', songId: SONGS[0].id, songMode: 'timed', songTempo: 0, songAccomp: 'both', songRange: 'all', songNames: true, songFingers: true,
+  area: 'scales', songId: SONGS[0].id, exId: EXERCISES[0].id, songMode: 'timed', songTempo: 0, songAccomp: 'both', songRange: 'all', songNames: true, songFingers: true, showBoard: true,
 };
 const ACCOMP = [['both', 'Piano + metrônomo'], ['piano', 'Só piano'], ['click', 'Só metrônomo'], ['none', 'Sem acompanhamento']];
+const ACCOMP_EX = [['click', 'Com metrônomo'], ['none', 'Sem metrônomo']]; // exercícios não têm parte de piano
 const MODES = [['listen', 'Ouvir'], ['follow', 'Guiado'], ['timed', 'Tocar junto']];
 const PROGRESS_KEY = 'songs.progress';
 const fill = (el, ...kids) => el.replaceChildren(...kids.flat().filter(Boolean));
@@ -61,10 +63,16 @@ function celebrate(el, pct) {
 
 export function mountSong(root, { defaults, remount }) {
   const cfg = load('cfg.instrument', defaults);
+  if (cfg.songMode === 'ear') cfg.songMode = 'timed'; // o antigo modo "No ouvido" foi removido
   const persist = () => save('cfg.instrument', cfg);
   cfg.instr = 'violin';
   const prof = INSTRUMENT_PROFILES.violin;
-  const song = () => getSong(cfg.songId);
+  // a mesma tela serve às músicas e aos exercícios (área "Exercícios"): muda o catálogo e o campo que guarda a escolha
+  const exMode = cfg.area === 'exercises';
+  const catalog = exMode ? EXERCISES : SONGS;
+  const idKey = exMode ? 'exId' : 'songId';
+  const accomp = () => (exMode ? (cfg.songAccomp === 'none' ? 'none' : 'click') : cfg.songAccomp);
+  const song = () => (exMode ? getExercise(cfg.exId) : getSong(cfg.songId));
   const tempo = () => cfg.songTempo || song().tempo;
   const beatMs = () => 60000 / tempo();
   const vbank = () => (['violinSso', 'violinSsoN'].includes(load('pref.violinBank', 'violin')) ? load('pref.violinBank', 'violin') : 'violin'); // som do violino: solo ou naipe
@@ -101,6 +109,7 @@ export function mountSong(root, { defaults, remount }) {
   let lastFeedback = '';
   let ctrl = null; // controle da pauta
   let grades = {};
+  let details = {}; // idx → { cents, ms } escritos sob as notas no "Tocar junto"
   let activeIdx = -1;
 
   // ---- microfone --------------------------------------------------------------------------------
@@ -109,6 +118,9 @@ export function mountSong(root, { defaults, remount }) {
   const mic = new Mic((frame) => {
     const out = detector.update(frame);
     const timed = run?.mode === 'timed';
+    if (timed && run.frames && (run.fc = (run.fc ?? 0) + 1) % 4 === 0 && run.frames.length < 1800) { // amostra para o diagnóstico
+      run.frames.push([Math.round(frame.t - run.startPerf), frame.freq && frame.clarity >= 0.85 ? Math.round((12 * Math.log2(frame.freq / 440) + 69) * 10) / 10 : null, Math.round((frame.rms ?? 0) * 1000) / 1000]);
+    }
     board.push({ t: out.t - (timed ? cfg.offset : 0), midi: run && run.mode !== 'follow' ? out.shown : out.midi });
     onFrame(out);
   }, prof.mic);
@@ -143,7 +155,7 @@ export function mountSong(root, { defaults, remount }) {
   }
   const btnMic = h('button', { class: 'btn', onclick: async () => { if (mic.active) { mic.stop(); detector.reset(); board.reset(); drawMic(); } else await ensureMic(); } });
   function drawMic() {
-    btnMic.textContent = mic.active ? '🎤 Mic ligado' : '🎤 Ligar mic';
+    btnMic.replaceChildren('🎤', h('span', { class: 'mic-lbl', text: mic.active ? ' Mic ligado' : ' Ligar mic' }));
     btnMic.classList.toggle('active', mic.active);
   }
   function openAudio() {
@@ -190,9 +202,11 @@ export function mountSong(root, { defaults, remount }) {
   const feedback = h('div', { class: 'feedback', 'aria-live': 'polite' });
   const resultBox = h('div', { class: 'result' });
   const btnStart = h('button', { class: 'btn primary', onclick: () => start() });
-  const btnStop = h('button', { class: 'btn', onclick: () => stop(), disabled: true }, '■ Parar');
+  const btnStop = h('button', { class: 'btn', onclick: () => stop(), disabled: true }, kbd('■ Parar (Enter)'));
   const btnHear = h('button', { class: 'btn', onclick: () => hearNote() }, '🔊 Ouvir a nota');
   const btnSkip = h('button', { class: 'btn', onclick: () => skip() }, '⏭ Pular');
+  const staffOnly = () => cfg.showBoard === false && !cfg.songNames;
+  const btnStaff = staffOnlyButton(staffOnly, (v) => update(v ? { showBoard: false, songNames: false } : { showBoard: true, songNames: true }));
   const btnCfg = iconButton('ajustes', 'Ajustes', () => toggleDrawer(true), { 'aria-haspopup': 'dialog' });
   const focus = createFocusMode({ iconOnly: true, onChange: () => setTimeout(() => drawStaff(), 60) });
   const rows = createExerciseRows();
@@ -201,7 +215,8 @@ export function mountSong(root, { defaults, remount }) {
     const open = quick.classList.toggle('open');
     btnQuick.setAttribute('aria-expanded', open);
   } }, '🎼 Exercício');
-  const staffCard = h('section', { class: 'card staff-card song-card' }, chips, staff, h('div', { class: 'graph-host' }, board.el));
+  const boardHost = h('div', { class: 'graph-host' }, board.el);
+  const staffCard = h('section', { class: 'card staff-card song-card' }, chips, staff, boardHost);
   const liveCard = h('section', { class: 'card live' },
     h('div', { class: 'live-top' }, badge.el, h('div', { class: 'live-info' }, status)),
     hold, feedback, statusEl,
@@ -216,8 +231,9 @@ export function mountSong(root, { defaults, remount }) {
   root.classList.add('wide');
   root.append(
     nav.el,
-    createPracticeBar([modeTabs], [micGroup(btnMic, meter.el), createVolumeControl({ iconOnly: true, song: true }).el, focus.btn, btnQuick, btnCfg]),
+    createPracticeBar([modeTabs], [micGroup(btnMic, meter.el), createVolumeControl({ iconOnly: true, song: true }).el, focus.btn, btnStaff, rows.btn, btnQuick, btnCfg]),
     quick,
+    rows.fab,
     h('div', { class: 'inst-grid' }, staffCard, h('div', { class: 'inst-side' }, liveCard, result)),
     scrim, drawer, focus.exit,
   );
@@ -245,8 +261,9 @@ export function mountSong(root, { defaults, remount }) {
 
   // ---- pauta e braço ------------------------------------------------------------------------------
   function drawStaff() {
-    ctrl = renderSong(staff, song(), { names: cfg.songNames || !!finished, fingers: cfg.songFingers });
+    ctrl = renderSong(staff, song(), { names: cfg.songNames || !!finished, fingers: cfg.songFingers, big: cfg.showBoard === false, details: cfg.songMode === 'timed' });
     ctrl.setGrades(grades);
+    ctrl.setDetails(details);
     ctrl.setActive(activeIdx);
   }
   function followStaff(idx) {
@@ -309,7 +326,7 @@ export function mountSong(root, { defaults, remount }) {
     resetBoard();
     badge.set();
     status.textContent = {
-      listen: 'Ouça a música com acompanhamento. Os dedos e as notas aparecem na pauta e no braço.',
+      listen: `Ouça ${exMode ? 'o exercício' : 'a música'} com acompanhamento. Os dedos e as notas aparecem na pauta e no braço.`,
       follow: 'Guiado: o app espera cada nota e confirma quando estiver afinada. Notas repetidas pedem um novo golpe de arco.',
       timed: 'Tocar junto: o app dá a contagem, toca o acompanhamento e você toca no tempo.',
     }[cfg.songMode];
@@ -326,16 +343,26 @@ export function mountSong(root, { defaults, remount }) {
       for (let k = 0; k < s.barBeats; k++) {
         const at = t0 + ((bar - b0) * s.barBeats + k) * b;
         if (withClick) scheduleClick(at, k === 0);
-        if (withPiano && chord) {
+        if (withPiano && !s.piano && chord) { // sem partitura de piano: baixo e acorde simples por compasso
           if (k === 0) scheduleFreq(midiHz(48 + chord.root), at, b * 0.95, { bank: 'piano', gain: 0.35, kind: 'accomp' }); // baixo
           else chord.pcs.forEach((pc) => scheduleFreq(midiHz(60 + pc), at, b * 0.9, { bank: 'piano', gain: 0.22, kind: 'accomp' })); // acorde
         }
       }
     }
+    if (withPiano && s.piano) {
+      // partitura de piano da edição. Em "Tocar junto" a nota solta da mão direita (que dobra a melodia) fica de fora,
+      // para não confundir o microfone com a nota que o aluno toca.
+      for (const e of s.piano) {
+        if (e.bar < b0 || e.bar > b1 || (e.double && cfg.songMode === 'timed')) continue;
+        const at = t0 + (e.startBeat - b0 * s.barBeats) * b;
+        const gain = (e.hand === 'lh' ? 0.34 : 0.24) / Math.sqrt(e.midis.length);
+        e.midis.forEach((m) => scheduleFreq(midiHz(m), at, e.beats * b * (e.hand === 'lh' ? 1 : 0.95), { bank: 'piano', gain, kind: 'accomp' }));
+      }
+    }
   }
   const accompFlags = () => ({
-    withClick: cfg.songAccomp === 'click' || cfg.songAccomp === 'both',
-    withPiano: cfg.songAccomp === 'piano' || cfg.songAccomp === 'both',
+    withClick: accomp() === 'click' || accomp() === 'both',
+    withPiano: accomp() === 'piano' || accomp() === 'both',
   });
   function scheduleMelody(t0) {
     const b = beatMs() / 1000;
@@ -367,6 +394,7 @@ export function mountSong(root, { defaults, remount }) {
     if (run) return;
     finished = null;
     grades = {};
+    details = {};
     resultBox.replaceChildren();
     ctrl?.clear();
     activeIdx = -1;
@@ -378,15 +406,25 @@ export function mountSong(root, { defaults, remount }) {
   }
 
   // ---- ouvir ---------------------------------------------------------------------------------------------------
+  // o som sai do fone/caixa um pouco depois de agendado: a tela espera esse atraso para o número bater com o clique
+  const vlat = () => ((getCtx().outputLatency || 0) + (getCtx().baseLatency || 0)) * 1000;
+  const countShow = (since) => { const k = Math.floor((performance.now() - vlat() - since) / beatMs()) + 1; return k < 1 ? '·' : countLabel(k); };
+  const countBeats = () => (exMode ? 2 : song().barBeats); // exercícios: só "3, 4" e começa o compasso; músicas: um compasso inteiro
+  const countLabel = (k) => String(k + (exMode ? 2 : 0));
   function startListen() {
     const c = getCtx();
-    const lead = 0.3;
+    const lead = 0.6;
+    const b = beatMs();
     const t0 = c.currentTime + lead;
-    const startPerf = performance.now() + lead * 1000;
-    scheduleMelody(t0);
-    scheduleAccomp(t0, accompFlags());
+    const cb = countBeats();
+    const perf0 = performance.now() + lead * 1000;
+    const startPerf = perf0 + cb * b;
+    for (let k = 0; k < cb; k++) scheduleClick(t0 + (k * b) / 1000, !exMode && k === 0); // contagem antes de ouvir
+    const t1 = t0 + (cb * b) / 1000;
+    scheduleMelody(t1);
+    scheduleAccomp(t1, accompFlags());
     const evs = rangeEvents();
-    run = { mode: 'listen', startPerf, end: startPerf + (rangeBeats() + 0.6) * beatMs(), evs, shown: -1 };
+    run = { mode: 'listen', countStart: perf0, startPerf, end: startPerf + (rangeBeats() + 0.6) * beatMs(), evs, shown: -1 };
     setRunning(true);
     status.textContent = '';
     board.setConfig({ ahead: 0 });
@@ -394,7 +432,12 @@ export function mountSong(root, { defaults, remount }) {
       if (!run) return;
       const now = performance.now();
       if (now >= run.end) { stop(true); status.textContent = 'Pronto. Agora tente tocar junto!'; setActive(-1); resetBoard(); return; }
-      const beat = (now - run.startPerf) / beatMs();
+      const beat = (now - vlat() - run.startPerf) / beatMs();
+      if (beat < 0) {
+        badge.set({ name: countShow(run.countStart), sub: 'contagem', state: 'count', label: 'Prepare-se' });
+        raf = requestAnimationFrame(loop);
+        return;
+      }
       let cur = null;
       for (const e of run.evs) { if (!e.rest && e.startBeat <= beat + 1e-6 && beat < e.startBeat + e.beats) { cur = e; break; } }
       if (cur && cur.idx !== run.shown) {
@@ -521,19 +564,20 @@ export function mountSong(root, { defaults, remount }) {
   // ---- tocar junto: no tempo ---------------------------------------------------------------------------------
   function startTimed() {
     const c = getCtx();
-    const lead = 0.3;
+    const lead = 0.6;
     const b = beatMs();
     const s = song();
     const t0 = c.currentTime + lead;
     const perf0 = performance.now() + lead * 1000;
-    // contagem: um compasso de cliques; depois o trecho com o acompanhamento escolhido
-    for (let k = 0; k < s.barBeats; k++) scheduleClick(t0 + (k * b) / 1000, k === 0);
-    const musicSec = t0 + (s.barBeats * b) / 1000;
+    // contagem (sempre, mesmo sem metrônomo): 1 compasso; depois o trecho com o acompanhamento escolhido
+    const cb = countBeats();
+    for (let k = 0; k < cb; k++) scheduleClick(t0 + (k * b) / 1000, !exMode && k === 0);
+    const musicSec = t0 + (cb * b) / 1000;
     scheduleAccomp(musicSec, accompFlags());
-    const startPerf = perf0 + s.barBeats * b;
+    const startPerf = perf0 + cb * b;
     const evs = rangeEvents();
     run = {
-      mode: 'timed', evs, onsets: [], countStart: perf0, startPerf, end: startPerf + (rangeBeats() + 0.9) * b, shown: -2, shownFinal: -2,
+      mode: 'timed', frames: [], evs, onsets: [], countStart: perf0, startPerf, end: startPerf + (rangeBeats() + 0.9) * b, shown: -2, shownFinal: -2,
     };
     detector.reset();
     board.reset();
@@ -554,8 +598,7 @@ export function mountSong(root, { defaults, remount }) {
     if (now >= r.end) { finishTimed(); return; }
     const b = beatMs();
     if (now < r.startPerf) {
-      const k = Math.floor((now - r.countStart) / b) + 1;
-      badge.set({ name: String(Math.max(1, k)), sub: 'contagem', state: 'count', label: 'Prepare-se' });
+      badge.set({ name: countShow(r.countStart), sub: 'contagem', state: 'count', label: 'Prepare-se' });
     } else {
       const beat = (now - r.startPerf) / b;
       let cur = null;
@@ -570,8 +613,9 @@ export function mountSong(root, { defaults, remount }) {
         if (cur) setActive(cur.idx);
         if (lastFinal >= 0) {
           const ev = evalNow(lastFinal);
-          ev.results.forEach((x, i) => { if (x) grades[i] = x.grade; });
+          ev.results.forEach((x, i) => { if (x) { grades[i] = x.grade; details[i] = { cents: x.cents, ms: x.deltaMs }; } });
           ctrl.setGrades(grades);
+          ctrl.setDetails(details);
           const last = ev.results[lastFinal];
           if (last) setFeedback(feedbackFor(last, r.evs.find((e) => e.idx === lastFinal)));
         }
@@ -597,7 +641,7 @@ export function mountSong(root, { defaults, remount }) {
     setFeedback(['', '']);
     finished = { mode: 'timed', ev };
     grades = {};
-    ev.results.forEach((x, i) => { if (x) grades[i] = x.grade; });
+    ev.results.forEach((x, i) => { if (x) { grades[i] = x.grade; details[i] = { cents: x.cents, ms: x.deltaMs }; } });
     setActive(-1);
     drawStaff();
     const done = ev.results.filter(Boolean);
@@ -616,6 +660,25 @@ export function mountSong(root, { defaults, remount }) {
       lines: [worst.length ? `Compassos para revisar: ${worst.join(', ')}` : 'Nenhum compasso com erro grave', ev.extra ? `+${ev.extra} toque${ev.extra === 1 ? '' : 's'} extra${ev.extra === 1 ? '' : 's'}` : null],
       med: ev.medianDelta,
     }, 'timed');
+    resultBox.append(h('button', { class: 'btn', type: 'button', onclick: (e) => copyDiag(e.currentTarget, r, ev) }, '📋 Copiar diagnóstico'));
+  }
+  // relatório para entender o que o microfone ouviu em relação ao que era esperado (nota a nota)
+  function copyDiag(btn, r, ev) {
+    const nm = (m) => (m == null ? null : pitchClassName(Math.round(m)) + (Math.floor(Math.round(m) / 12) - 1));
+    const b = beatMs();
+    const data = {
+      song: song().id, meter: song().meter, bpm: tempo(), offsetMs: cfg.offset, tolCents: cfg.tol ?? 40, rigor: cfg.rigor, accomp: accomp(), countBeats: countBeats(),
+      outputLatencyMs: Math.round(vlat()), score: Math.round(ev.score * 100), extra: ev.extra, medianDeltaMs: Math.round(ev.medianDelta),
+      notes: r.evs.filter((e) => !e.rest).map((e) => { const x = ev.results[e.idx]; return [e.idx, e.bar + 1, spellMap([e.pitch]).get(e.midi), Math.round(e.startBeat * b), x?.grade, nm(x?.played), x?.deltaMs == null ? null : Math.round(x.deltaMs)]; }),
+      notesHeader: 'idx, compasso, esperada, tempoEsperadoMs, nota, tocada, atrasoMs',
+      onsets: r.onsets.map((o) => [Math.round(o.t - r.startPerf), nm(o.midi)]),
+      framesHeader: 'tempoMs, midiCru(null=sem altura), rms (1 a cada 4 leituras)',
+      frames: r.frames,
+    };
+    const text = JSON.stringify(data);
+    const done = () => { btn.textContent = '✓ Copiado — cole no chat'; };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, () => { prompt('Copie o diagnóstico:', text); });
+    else prompt('Copie o diagnóstico:', text);
   }
 
   // ---- resultado e progresso --------------------------------------------------------------------------------------
@@ -629,7 +692,7 @@ export function mountSong(root, { defaults, remount }) {
       res.cats ? h('div', { class: 'legend' }, res.cats.filter((c) => c[0] > 0).map((c) => h('span', { class: `lg ${c[1]}` }, h('i', { text: c[2] }), h('b', { text: c[0] }), ` ${c[3]}`))) : null,
       ...(res.lines ?? []).filter(Boolean).map((t) => h('p', { class: 'hint', text: t })),
       res.med != null && Math.abs(res.med) >= 120 ? h('p', { class: 'hint', text: `Você ${res.med > 0 ? 'atrasa' : 'adianta'} cerca de ${Math.round(Math.abs(res.med))} ms: se for sempre assim, calibre a latência em Ajustes.` }) : null,
-      h('p', { class: 'hint', text: 'Cores na pauta: verde certa · âmbar fora do tempo · vermelho errada ou sem som.' }),
+      h('p', { class: 'hint', text: 'Cores na pauta: verde certa · âmbar fora do tempo · vermelho errada ou sem som. Sob cada nota: ¢ = cents (− baixo, + alto) e ms = tempo (− adiantado, + atrasado).' }),
     );
     celebrate(scoreEl, pct);
     const pr = load(PROGRESS_KEY, {});
@@ -638,7 +701,7 @@ export function mountSong(root, { defaults, remount }) {
     save(PROGRESS_KEY, pr);
     drawChips();
     recordSession({
-      mode: 'instrument', kind: kind === 'timed' ? 'timed' : 'free', instr: 'violin', score: res.score, total: res.total, hits: res.hits, scale: song().title, pattern: 'song', bpm: tempo(),
+      mode: 'instrument', kind: kind === 'timed' ? 'timed' : 'free', instr: 'violin', score: res.score, total: res.total, hits: res.hits, scale: song().title, pattern: exMode ? 'exercise' : 'song', bpm: tempo(),
     });
   }
 
@@ -654,6 +717,7 @@ export function mountSong(root, { defaults, remount }) {
     if (e.key === 'Escape' && settingsOpen) { toggleDrawer(false); return; }
     if (isFormTarget(e) || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     if (e.key === 'Enter' && !run) start();
+    else if (e.key === 'Enter' && run) { e.preventDefault(); stop(); }
     else if (e.key === 'Escape' && run) stop();
     else if (e.key === ' ' && run?.mode === 'follow') { e.preventDefault(); hearNote(); }
     else if (e.key === 'ArrowRight' && run?.mode === 'follow') skip();
@@ -669,8 +733,11 @@ export function mountSong(root, { defaults, remount }) {
   function buildQuick() {
     rows.set(
       [
-      field('Música', select(SONGS.map((s) => [s.id, `${s.title} · ${s.pt}`]), cfg.songId, (v) => update({ songId: v, songTempo: 0, songRange: 'all' }))),
-      field('Acompanhamento', select(ACCOMP, cfg.songAccomp, (v) => update({ songAccomp: v }))),
+      field(exMode ? 'Exercício' : 'Música', exMode
+        ? select(exerciseFamilies().map((s) => [s.id, `${s.title} · ${s.pt}`]), variantsOf(song())[0].id, (v) => update({ exId: v, songTempo: 0, songRange: 'all' }))
+        : select(catalog.map((s) => [s.id, `${s.title} · ${s.pt}`]), cfg[idKey], (v) => update({ [idKey]: v, songTempo: 0, songRange: 'all' }))),
+      exMode && variantsOf(song()).length > 1 ? field('Figura do tempo', select(variantsOf(song()).map((s) => [s.id, s.variant]), cfg.exId, (v) => update({ exId: v, songTempo: 0, songRange: 'all' }))) : null,
+      field('Acompanhamento', exMode ? select(ACCOMP_EX, accomp(), (v) => update({ songAccomp: v })) : select(ACCOMP, cfg.songAccomp, (v) => update({ songAccomp: v }))),
       tempoField,
       ],
       [field('Trecho', select(ranges(), cfg.songRange, (v) => update({ songRange: v }))),
@@ -689,6 +756,7 @@ export function mountSong(root, { defaults, remount }) {
   function buildSettings() {
     drawerBody.replaceChildren(
       section('🎼', 'Pauta',
+        row('Mostrar o braço do violino', 'Desligue para ver só a pauta, bem maior, como numa partitura de verdade.', toggle(cfg.showBoard !== false, (v) => update({ showBoard: v }))),
         row('Mostrar o dedo sobre a nota', 'O número do dedo (0 = corda solta), como nos livros de iniciante.', toggle(cfg.songFingers, (v) => update({ songFingers: v }))),
         row('Mostrar o nome das notas', 'Esconda para treinar a leitura sem “colar”.', toggle(cfg.songNames, (v) => update({ songNames: v })))),
       section('🎯', 'Validação',
@@ -710,12 +778,15 @@ export function mountSong(root, { defaults, remount }) {
     );
   }
   function paintTabs() {
+    boardHost.hidden = cfg.showBoard === false;
+    staffCard.classList.toggle('no-board', cfg.showBoard === false);
+    btnStaff.paint();
     modeTabs.querySelectorAll('.seg-btn').forEach((b) => {
       const on = b.dataset.mode === cfg.songMode;
       b.classList.toggle('active', on);
       b.setAttribute('aria-selected', on);
     });
-    btnStart.textContent = { listen: '▶ Ouvir a música (Enter)', follow: '▶ Começar (Enter)', timed: '▶ Tocar junto (Enter)' }[cfg.songMode];
+    btnStart.textContent = kbd({ listen: exMode ? '▶ Ouvir o exercício (Enter)' : '▶ Ouvir a música (Enter)', follow: '▶ Começar (Enter)', timed: '▶ Tocar junto (Enter)' }[cfg.songMode]);
     btnSkip.hidden = true;
     btnHear.hidden = true;
   }
@@ -723,7 +794,7 @@ export function mountSong(root, { defaults, remount }) {
     Object.assign(cfg, patch);
     persist();
     if (patch.offset !== undefined && profile) saveProfile(profile.key, { offset: patch.offset });
-    if ('songId' in patch || 'songRange' in patch) buildQuick();
+    if (idKey in patch || 'songRange' in patch) buildQuick();
     paintTabs();
     buildSettings();
     if ('songTempo' in patch && patch.songTempo === 0) tempoSlider.set?.(tempo());

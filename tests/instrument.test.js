@@ -215,3 +215,13 @@ test('alignScale: qualquer oitava e nada tocado', () => {
   const none = alignScale([60, 62], []);
   assert.deepEqual(none.results.map((x) => x.status), ['miss', 'miss']);
 });
+
+test('NoteDetector: a altura do onset é a da nota firmada, não o deslize do ataque', () => {
+  const d = new NoteDetector();
+  const onsets = [];
+  // ataque 60 cents abaixo e sobe até a nota (Si3 = 59) em ~150 ms; depois segura firme
+  const pitches = [58.4, 58.6, 58.8, 59, 59.02, 58.98, 59, 59.01, 59, 58.99, 59, 59.02, 59, 59];
+  pitches.forEach((m, i) => { const out = d.update({ t: i * 40, freq: hz(m), clarity: 0.95, rms: 0.1 }); if (out.onset) onsets.push(out.onset); });
+  assert.equal(onsets.length, 1);
+  assert.ok(Math.abs(onsets[0].midi - 59) < 0.1, `midi ${onsets[0].midi}`);
+});

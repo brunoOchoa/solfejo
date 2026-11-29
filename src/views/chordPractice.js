@@ -32,8 +32,7 @@ import { openCalibration } from '../ui/calibration.js';
 import { openEchoCalibration } from '../ui/echoCalibration.js';
 import { createPracticeNav } from '../ui/practiceNav.js';
 import {
-  createPracticeBar, createExerciseRows, iconButton, micGroup,
-} from '../ui/practiceBar.js';
+  createPracticeBar, createExerciseRows, iconButton, micGroup, kbd } from '../ui/practiceBar.js';
 import { activeProfile, saveProfile, extraTolerance } from '../music/audioProfile.js';
 
 export const CHORD_DEFAULTS = {
@@ -149,7 +148,7 @@ export function mountChords(root, { defaults, remount }) {
   }
   const btnMic = h('button', { class: 'btn', onclick: async () => { if (mic.active) stopMic(); else await ensureMic(); } });
   function drawMicButton() {
-    btnMic.textContent = mic.active ? '🎤 Mic ligado' : '🎤 Ligar mic';
+    btnMic.replaceChildren('🎤', h('span', { class: 'mic-lbl', text: mic.active ? ' Mic ligado' : ' Ligar mic' }));
     btnMic.classList.toggle('active', mic.active);
   }
 
@@ -178,7 +177,7 @@ export function mountChords(root, { defaults, remount }) {
   const btnStart = h('button', { class: 'btn primary', onclick: () => start() });
   const btnListen = h('button', { class: 'btn', onclick: () => listen() }, '🔊 Ouvir');
   const btnSkip = h('button', { class: 'btn', onclick: () => skip() }, '⏭ Pular');
-  const btnStop = h('button', { class: 'btn', onclick: () => (run?.mode === 'open' ? finishOpen() : stop()), disabled: true }, '■ Parar');
+  const btnStop = h('button', { class: 'btn', onclick: () => (run?.mode === 'open' ? finishOpen() : stop()), disabled: true }, '■ Parar (Enter)');
   const btnNew = h('button', { class: 'btn', onclick: () => newExercise() }, '↻ Novo');
   const btnQuick = h('button', { class: 'btn quick-toggle', 'aria-expanded': 'false', onclick: () => {
     const open = quick.classList.toggle('open');
@@ -205,8 +204,9 @@ export function mountChords(root, { defaults, remount }) {
   root.classList.add('wide');
   root.append(
     nav.el,
-    createPracticeBar([modeTabs], [micGroup(btnMic, meter.el), createVolumeControl({ iconOnly: true }).el, focus.btn, btnQuick, btnCfg]),
+    createPracticeBar([modeTabs], [micGroup(btnMic, meter.el), createVolumeControl({ iconOnly: true }).el, focus.btn, rows.btn, btnQuick, btnCfg]),
     quick,
+    rows.fab,
     h('div', { class: 'inst-grid' }, staffCard, h('div', { class: 'inst-side' }, liveCard, result)),
     scrim, drawer, focus.exit,
   );
@@ -711,6 +711,7 @@ export function mountChords(root, { defaults, remount }) {
     if (isFormTarget(e) || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     if (e.key === 'Enter' && run?.mode === 'open') finishOpen();
     else if (e.key === 'Enter' && !run) start();
+    else if (e.key === 'Enter' && run) { e.preventDefault(); (run?.mode === 'open' ? finishOpen() : stop()); }
     else if (e.key === 'Escape' && run) stop();
     else if (e.key === ' ' && run?.mode === 'free') { e.preventDefault(); listen(); }
     else if (e.key === 'ArrowRight' && run?.mode === 'free') skip();
@@ -803,8 +804,8 @@ export function mountChords(root, { defaults, remount }) {
       b.classList.toggle('active', on);
       b.setAttribute('aria-selected', on);
     });
-    btnStart.textContent = { free: '▶ Começar (Enter)', open: '▶ Começar a tocar (Enter)', timed: '▶ Tocar no tempo (Enter)' }[mode()];
-    btnStop.textContent = mode() === 'open' ? '✓ Terminar' : '■ Parar';
+    btnStart.textContent = kbd({ free: '▶ Começar (Enter)', open: '▶ Começar a tocar (Enter)', timed: '▶ Tocar no tempo (Enter)' }[mode()]);
+    btnStop.textContent = kbd(mode() === 'open' ? '✓ Terminar' : '■ Parar (Enter)');
     btnSkip.hidden = true;
     bpmField.hidden = mode() !== 'timed';
     beatsField.hidden = mode() !== 'timed';

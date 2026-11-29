@@ -14,6 +14,20 @@ export function iconButton(name, label, onclick, extra = {}) {
   return b;
 }
 
+/**
+ * Botão "Só pauta": esconde o instrumento e os nomes das notas (e volta ao normal). get(): true se já está só a pauta; set(v).
+ */
+export function staffOnlyButton(get, set) {
+  const b = iconButton('pauta', 'Só pauta: esconde o instrumento e os nomes das notas', () => set(!get()), { 'aria-pressed': 'false' });
+  b.classList.add('staff-only-btn');
+  b.paint = () => { const on = get(); b.setAttribute('aria-pressed', String(on)); b.classList.toggle('active', on); };
+  b.paint();
+  return b;
+}
+
+/** No celular (sem mouse/teclado) o atalho "(Enter)" não faz sentido nos botões. */
+export const kbd = (t) => (window.matchMedia?.('(hover: none)').matches ? t.replace(' (Enter)', '') : t);
+
 /** Microfone e medidor de sinal juntos, como um botão só. */
 export const micGroup = (btnMic, meterEl) => h('div', { class: 'pbar-mic' }, btnMic, meterEl);
 
@@ -23,28 +37,65 @@ export function createPracticeBar(ctx, tools) {
 }
 
 /**
- * Faixa 2. set(primary, extra): primary fica sempre à vista; extra abre com "Mais opções" (a escolha é lembrada).
+ * Faixa 2. set(primary, extra): o primeiro campo de `primary` é "a escolha principal" (ex.: a música) e nunca some;
+ * o resto de `primary` fica sempre à vista; `extra` abre com "Mais opções" (a escolha é lembrada).
+ * Estados (botão `btn`): controles à vista ou ocultos (some a linha inteira, com animação). A escolha é lembrada.
  * No celular o painel inteiro abre pelo botão "Exercício" da barra e mostra tudo.
  */
+const MODES = ['full', 'off'];
+const MODE_TIP = {
+  full: 'Ocultar os controles (instrumento, abas, modos e opções) e ganhar espaço',
+  off: 'Mostrar os controles',
+};
 export function createExerciseRows() {
   const el = h('div', { class: 'pbar-rows collapsible' });
+  const rin = h('div', { class: 'pbar-rin' });
   const main = h('div', { class: 'pbar-ex' });
+  const xi = h('div', { class: 'pbar-xi' });
+  const xw = h('div', { class: 'pbar-xw' }, xi);
   const moreIn = h('div', { class: 'pbar-more-in' });
   const more = h('div', { class: 'pbar-more' }, moreIn);
   const btn = h('button', { class: 'btn pbar-morebtn', type: 'button', 'aria-expanded': 'false' }, 'Mais opções ', h('span', { class: 'chev', 'aria-hidden': 'true', text: '▾' }));
   let open = load('ui.moreOpts', false) === true;
+  let mode = load('ui.rowsMode', 'full');
+  if (!MODES.includes(mode)) mode = 'full'; // inclui o antigo estado "só a escolha principal", que foi removido
   const paint = () => {
     more.classList.toggle('open', open);
     btn.setAttribute('aria-expanded', String(open));
     btn.classList.toggle('on', open);
   };
   btn.addEventListener('click', () => { open = !open; save('ui.moreOpts', open); paint(); });
-  el.append(main, more);
+
+  // botão de ciclo (vai na barra de ferramentas)
+  const cyc = h('button', { class: 'btn icon-btn pbar-cycle', type: 'button' });
+  const paintMode = () => {
+    el.classList.toggle('off', mode === 'off');
+    cyc.innerHTML = icon(mode === 'full' ? 'recolher' : 'expandir', '1.2rem');
+    cyc.title = MODE_TIP[mode];
+    cyc.setAttribute('aria-label', MODE_TIP[mode]);
+    cyc.classList.toggle('active', false);
+    el.inert = mode === 'off'; // oculto: nada recebe foco
+  };
+  cyc.addEventListener('click', () => { mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length]; save('ui.rowsMode', mode); paintMode(); });
+  // botão flutuante: com tudo oculto (instrumento, abas, modos e opções) é a única coisa que sobra; devolve os controles
+  const fab = h('button', { class: 'pbar-fab', type: 'button', title: MODE_TIP.off, 'aria-label': MODE_TIP.off });
+  fab.innerHTML = icon('expandir', '1rem');
+  fab.addEventListener('click', () => { mode = 'full'; save('ui.rowsMode', mode); paintMode(); });
+
+  rin.append(main, more);
+  el.append(rin);
   paint();
+  paintMode();
   return {
     el,
+    btn: cyc,
+    fab,
     set(primary, extra = []) {
-      main.replaceChildren(...primary.filter(Boolean), extra.length ? btn : null);
+      const list = primary.filter(Boolean);
+      const [first, ...rest] = list;
+      first?.classList.add('keep');
+      xi.replaceChildren(...rest, extra.length ? btn : null);
+      main.replaceChildren(...[first, xw].filter(Boolean));
       moreIn.replaceChildren(...extra.filter(Boolean));
       more.toggleAttribute('hidden', !extra.length);
     },

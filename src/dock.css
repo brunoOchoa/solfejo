@@ -1,0 +1,24 @@
+/* ================= Painel de ação em faixa =================
+   Em telas largas, o painel da direita (nota alvo, feedback, Começar/Parar…) vira uma faixa fina acima da pauta,
+   e a pauta ganha a largura toda. Em telas estreitas segue como antes (empilhado, controles primeiro). */
+@media (min-width: 961px) {
+  .inst-grid:has(> .inst-side) { grid-template-columns: minmax(0, 1fr); }
+  .inst-grid:has(> .inst-side) > .inst-side { display: contents; }
+  .inst-grid > .inst-side > .live { order: -1; position: sticky; top: 8px; z-index: 6; box-shadow: 0 6px 18px -10px rgba(0, 0, 0, .35); }
+  .inst-grid > .inst-side > :not(.live) { order: 1; }
+
+  .inst-grid > .inst-side > .live {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: var(--s-4); row-gap: 0;
+    padding: var(--s-2) var(--s-3);
+  }
+  .inst-grid .live > .live-top { grid-column: 1; grid-row: 1 / span 2; }
+  .inst-grid .live > :not(.live-top):not(.hold-bar):not(.actions) { grid-column: 2; min-width: 0; text-align: left; }
+  .inst-grid .live > .feedback { min-height: 0; }
+  .inst-grid .live > .actions { grid-column: 3; grid-row: 1 / span 2; display: flex; flex-wrap: nowrap; align-items: center; gap: var(--s-2); }
+  .inst-grid .live > .hold-bar { grid-column: 1 / -1; grid-row: 3; height: 6px; margin-top: var(--s-2); }
+  .inst-grid .live .actions-sub { display: contents; }
+  .inst-grid .live .actions .btn.primary { padding: 10px 18px; font-size: .95rem; white-space: nowrap; }
+  .inst-grid .live .actions-sub .btn { flex: none; padding: 9px 12px; font-size: .8rem; }
+  .inst-grid .live .live-top .target-badge { min-width: 0; }
+  .inst-grid .live .live-top .tb-name { font-size: 2rem; }
+}

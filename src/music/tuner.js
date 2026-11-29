@@ -71,6 +71,12 @@ export class FreqSmoother {
     const s = [...this.buf].sort((a, b) => a - b);
     return s[s.length >> 1];
   }
+
+  /** Leituras recentes concordam (menos de ~60 cents entre a menor e a maior)? */
+  steady() {
+    if (this.buf.length < 3) return false;
+    return Math.max(...this.buf) / Math.min(...this.buf) < 1.035;
+  }
 }
 
 /** Troca de corda só depois de `need` leituras seguidas apontando para outra (evita pular entre cordas). */

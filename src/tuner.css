@@ -66,3 +66,44 @@
 }
 @media (prefers-reduced-motion: reduce) { .needle-bar, .str, .tn-display.done .tn-note { transition: none !important; animation: none !important; } }
 .tn-card .pg-readout { display: none; }
+
+/* ================= Aba Afinar: seletor de ferramenta e metrônomo ================= */
+.tn-tool { display: flex; width: fit-content; margin: 4px auto 10px; }
+.mt-card { max-width: 540px; margin: 4px auto; padding: 14px 18px 16px; display: grid; gap: var(--s-3); text-align: center; }
+.mt-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 40px; }
+.mt-top .vol-wrap .btn { width: 40px; height: 40px; min-height: 40px; padding: 0; display: inline-grid; place-items: center; }
+.mt-name { color: var(--muted); font-size: .95rem; font-weight: 600; }
+.mt-main { display: flex; align-items: center; justify-content: center; gap: var(--s-4); }
+.mt-num { display: grid; justify-items: center; min-width: 150px; }
+.mt-bpm { font: 800 4.6rem/1 var(--font-num); letter-spacing: -.03em; color: var(--ink); }
+.mt-unit { color: var(--muted); font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; margin-top: 2px; }
+.mt-step { width: 56px; height: 56px; border-radius: 50%; border: 1px solid var(--line); background: var(--card-2); color: var(--ink); font: 700 1.8rem/1 var(--font); cursor: pointer; touch-action: manipulation; transition: background var(--dur-base), transform .08s; }
+.mt-step:hover { background: color-mix(in srgb, var(--brand) 16%, var(--card-2)); }
+.mt-step:active { transform: scale(.93); }
+.mt-sl { display: flex; align-items: center; gap: var(--s-3); }
+.mt-sl .slider { flex: 1; min-width: 0; }
+.mt-tap { min-height: 40px; padding: 0 14px; flex: none; }
+.mt-dots { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; min-height: 24px; align-items: center; }
+.mt-dot { width: 20px; height: 20px; border-radius: 50%; background: var(--card-2); border: 2px solid var(--line); transition: transform .08s, background .08s, box-shadow .08s; }
+.mt-dot.acc { border-color: var(--brand); }
+.mt-dot.on { background: var(--brand-2); border-color: var(--brand-2); transform: scale(1.3); box-shadow: 0 0 14px color-mix(in srgb, var(--brand-2) 60%, transparent); }
+.mt-dot.acc.on { background: var(--brand); border-color: var(--brand); }
+.mt-go { min-height: 54px; font-size: 1.12rem; font-weight: 800; }
+.mt-go.on { background: var(--err); border-color: var(--err); }
+.mt-opts { display: grid; grid-template-columns: 1fr 1fr auto; gap: var(--s-3); text-align: left; align-items: end; }
+.mt-acc { display: grid; gap: 6px; justify-items: start; min-width: 96px; }
+.mt-hint { margin: 0; font-size: .75rem; color: var(--muted); }
+html.lite .mt-dot, html.lite .mt-step { transition: none; }
+@media (max-width: 560px) { .mt-bpm { font-size: 3.8rem; } .mt-opts { grid-template-columns: 1fr 1fr; } .mt-acc { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; } }
+.mt-sl .sl-step { display: none; }
+
+/* afinador: os dois cartões têm a mesma altura (antes o da esquerda ficava mais curto) */
+.inst-grid:has(.tn-card) { align-items: stretch; }
+.tn-card { display: flex; flex-direction: column; }
+.tn-card .pgraph { margin-top: auto; padding-top: 10px; }
+
+/* afinador: espaço entre a barra de ferramentas e os cartões; corda clicável para focar */
+.tn-body { display: flex; flex-direction: column; gap: 12px; }
+.str.pick { cursor: pointer; }
+.str.pick:hover { border-color: var(--brand); }
+.tn-side .btn.on { background: var(--brand-soft); border-color: var(--brand); }

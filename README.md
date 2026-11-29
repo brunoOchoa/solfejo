@@ -105,7 +105,7 @@ do acorde (com inversões próximas e baixo na mão esquerda, se quiser). O micr
 notas do acorde acendem em verde conforme soam; notas de fora aparecem em vermelho. Guiado espera cada acorde;
 Metrônomo conta 4 tempos e avalia a troca no tempo. Regras de acordes e formas do violão: `src/music/chords.js`.
 
-As notas tocadas pelo app (Notas e Cantar) usam **piano real** por padrão, com a opção de voltar ao
+As notas tocadas pelo app (Leitura e solfejo) usam **piano real** por padrão, com a opção de voltar ao
 sintetizador simples nas configurações ("Instrumento"; a escolha vale para todas as telas). As amostras
 estão em `public/samples/piano` (17 MP3, ~1,3 MB) e o PWA as guarda para uso offline. Para somar outro
 instrumento, coloque as amostras em outra pasta e registre em `src/music/audio.js`.
@@ -121,7 +121,7 @@ src/music/audio.js    Web Audio (nota, metrônomo)
 src/render/*          VexFlow (pauta de notas e de ritmo)
 src/music/pitch.js    detector de afinação (YIN); smooth.js: suavização e nota sustentada
 src/ui/pitchGraph.js  gráfico de afinação em canvas
-src/views/*           telas: notas, ritmo, cantar (melodia / nota única), progresso
+src/views/*           telas: leitura e solfejo (notas e cantar), ritmo, praticar, afinar, progresso
 src/storage.js        persistência e estatísticas
 ```
 

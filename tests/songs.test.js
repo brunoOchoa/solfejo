@@ -60,3 +60,27 @@ test('buildSong rejeita acordes em número errado', () => {
     id: 'x', meter: [2, 4], notation: 'A4q A4q | A4q A4q', harmony: ['A'],
   }), /acordes para 2 compassos/);
 });
+
+test('acompanhamento de piano escrito: compassos fecham e cada música tem as duas mãos', async () => {
+  const { parsePianoHand } = await import('../src/music/songs.js');
+  const ev = parsePianoHand('C#5+E5q rq | A2e E3e A3e re', [2, 4], 2);
+  assert.equal(ev.length, 4);
+  assert.deepEqual(ev[0].midis, [73, 76]);
+  assert.throws(() => parsePianoHand('A2q | A2q rq', [2, 4], 2), /não fecha/);
+  assert.throws(() => parsePianoHand('A2q rq', [2, 4], 2), /1 compassos/);
+  const s = getSong('song-of-the-wind');
+  assert.ok(s.piano.some((e) => e.hand === 'lh') && s.piano.some((e) => e.hand === 'rh'));
+});
+
+test('ligaduras: parênteses viram pares de eventos e o exercício de legato fecha', async () => {
+  const { EXERCISES } = await import('../src/music/songs.js');
+  const s = buildSong({
+    id: 'x', title: 'x', pt: 'x', keyN: 0, meter: [3, 4], tempo: 60, notation: '(C4q D4q E4q) | G4h.',
+  });
+  assert.deepEqual(s.slurs, [[0, 2]]);
+  const ex = EXERCISES[0];
+  assert.equal(ex.bars, 61);
+  assert.equal(ex.slurs.length, 60);
+  assert.equal(ex.notes[0].midi, 55); // Sol3, a corda solta mais grave
+  assert.ok(ex.notes.every((n) => n.string != null && n.finger != null));
+});

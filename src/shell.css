@@ -287,3 +287,17 @@ html.lite .brand-mark, html.lite .nav-pill, html.lite .btn.primary, html.lite .c
 html.lite .lvlup { background: #050612e6; }
 html.lite .inst-grid .staff-card .graph-host { background: var(--card); box-shadow: none; }
 @media (max-width: 760px) { html.lite nav { background: var(--card); } }
+
+/* aba "Leitura e solfejo": no celular a barra inferior usa o nome curto */
+nav a .nl-short { display: none; }
+@media (max-width: 760px) { nav a .nl-full { display: none; } nav a .nl-short { display: inline; } }
+
+/* "Só pauta": sem o instrumento, a pauta ocupa a altura que sobra na tela e fica grande e legível */
+.staff-card.no-board .graph-host { display: none; }
+.inst-grid .staff-card.no-board .staff.wide.paper,
+body.focus-mode .inst-grid .staff-card.no-board .staff.wide.paper { --staff-max: max(280px, calc(100dvh - 300px)); }
+body.focus-mode .inst-grid .staff-card.no-board .staff.wide.paper { --staff-max: max(300px, calc(100dvh - 120px)); }
+@media (max-width: 720px) {
+  .inst-grid .staff-card.no-board .staff.wide.paper, body.focus-mode .inst-grid .staff-card.no-board .staff.wide.paper { --staff-max: max(260px, calc(100dvh - 330px)); }
+}
+.staff-only-btn.active { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }

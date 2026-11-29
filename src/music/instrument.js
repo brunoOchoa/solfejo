@@ -46,6 +46,7 @@ export class NoteDetector {
     this.rmsHist = [];
     this.attack = null;
     this.lastOnsetT = -Infinity;
+    this.cur = null;
   }
 
   trackEnergy(frame) {
@@ -95,11 +96,20 @@ export class NoteDetector {
       const t0 = recent[0].t;
       const t = this.attack && Math.abs(t0 - this.attack.t) <= 300 ? Math.min(t0, this.attack.t) : t0;
       onset = { t, midi: est };
+      this.cur = { onset, vals: [] };
       this.active = { midi: est };
       this.lastOnsetT = frame.t;
       this.attack = null;
     } else {
       this.active.midi = est;
+    }
+    // a altura de uma nota é a que ela firma (mediana depois dos primeiros ~100 ms), não o deslize do ataque
+    const c = this.cur;
+    if (c && !onset && frame.t - c.onset.t <= 600) {
+      if (frame.t - c.onset.t >= 100) {
+        c.vals.push(m);
+        if (c.vals.length >= 3) c.onset.midi = median(c.vals);
+      }
     }
     return { t: frame.t, midi: est, shown, onset };
   }

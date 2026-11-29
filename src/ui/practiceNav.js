@@ -5,9 +5,9 @@ import { h } from '../dom.js';
 const INSTR_DESC = { piano: 'acordes e notas', violin: 'escalas e músicas', guitar: 'acordes e notas' };
 
 /** Áreas de cada instrumento: [id, rótulo]. */
-export const areasFor = (instr) => (instr === 'violin' ? [['scales', 'Escalas'], ['songs', 'Músicas']] : [['chords', 'Acordes'], ['notes', 'Notas soltas']]);
+export const areasFor = (instr) => (instr === 'violin' ? [['scales', 'Escalas'], ['songs', 'Músicas'], ['exercises', 'Exercícios']] : [['chords', 'Acordes'], ['notes', 'Notas soltas']]);
 /** Área ativa, a partir da configuração. */
-export const areaOf = (cfg) => (cfg.instr === 'violin' ? (cfg.area === 'songs' ? 'songs' : 'scales') : (cfg.content === 'notes' ? 'notes' : 'chords'));
+export const areaOf = (cfg) => (cfg.instr === 'violin' ? (['songs', 'exercises'].includes(cfg.area) ? cfg.area : 'scales') : (cfg.content === 'notes' ? 'notes' : 'chords'));
 
 /**
  * instruments: { id: { label, icon } }. getCfg(): configuração atual. onInstrument(id) e onArea(id) fazem a troca.

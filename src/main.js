@@ -17,8 +17,10 @@ import './chords.css';
 import './audio.css';
 import './pbar.css';
 import './psub.css';
+import './dock.css';
+import './mobile.css';
 import { setAudioTab } from './music/audio.js';
-import { getStats, streakDays } from './storage.js';
+import { getStats, streakDays, save } from './storage.js';
 import { getCombo, resetCombo } from './ui/fx.js';
 import { toast, levelUp } from './ui/toast.js';
 import { icon } from './ui/icons.js';
@@ -28,12 +30,13 @@ import { levelInfo, BADGES, DAILY_GOAL } from './music/xp.js';
 import { initTheme, getTheme, THEME_LABEL, getPaletteId, PALETTES } from './theme.js';
 import { toggleThemePicker } from './ui/themePicker.js';
 import { initPerf, isLite, sampleFrames } from './perf.js';
+import { initCtrlGrab } from './ui/ctrlGrab.js';
+import { initSegPill } from './ui/segPill.js';
 
 // cada tela é carregada sob demanda (o VexFlow e o resto só vêm quando a aba é aberta)
 const ROUTES = {
-  notas: { label: 'Notas', icon: 'notas', load: () => import('./views/notes.js').then((m) => m.mountNotes) },
+  leitura: { label: 'Leitura e solfejo', short: 'Leitura', icon: 'notas', load: () => import('./views/reading.js').then((m) => m.mountReading) },
   ritmo: { label: 'Ritmo', icon: 'ritmo', load: () => import('./views/rhythm.js').then((m) => m.mountRhythm) },
-  cantar: { label: 'Cantar', icon: 'cantar', load: () => import('./views/sing.js').then((m) => m.mountSing) },
   instrumento: { label: 'Praticar', icon: 'praticar', load: () => import('./views/instrument.js').then((m) => m.mountInstrument) },
   afinador: { label: 'Afinar', icon: 'afinar', load: () => import('./views/tuner.js').then((m) => m.mountTuner) },
   progresso: { label: 'Progresso', icon: 'progresso', load: () => import('./views/progress.js').then((m) => m.mountProgress) },
@@ -61,7 +64,9 @@ const play = (frames, opts) => movers().map((el) => el.animate(frames, opts));
 // troca de aba: a tela atual sai deslizando para o lado da aba, a nova entra do lado oposto (mesma mola da pílula do menu)
 async function route() {
   const raw = location.hash.replace(/^#\/?/, '');
-  const name = raw in ROUTES ? raw : 'notas';
+  // endereços antigos: #/notas e #/cantar agora são as duas ferramentas da aba Leitura e solfejo
+  if (raw === 'notas' || raw === 'cantar') { save('pref.readingTool', raw === 'cantar' ? 'sing' : 'read'); location.replace('#/leitura'); return; }
+  const name = raw in ROUTES ? raw : 'leitura';
   const mine = ++token;
   const dir = current ? Math.sign(ORDER.indexOf(name) - ORDER.indexOf(current)) : 0;
   const animate = !reducedMotion();
@@ -156,7 +161,8 @@ for (const [name, r] of Object.entries(ROUTES)) {
   const a = document.createElement('a');
   a.href = `#/${name}`;
   a.dataset.route = name;
-  a.innerHTML = `<span class="ni" aria-hidden="true">${icon(r.icon, '1em')}</span><span>${r.label}</span>`;
+  a.innerHTML = `<span class="ni" aria-hidden="true">${icon(r.icon, '1em')}</span>${r.short ? `<span class="nl-full">${r.label}</span><span class="nl-short" aria-hidden="true">${r.short}</span>` : `<span>${r.label}</span>`}`;
+  if (r.short) a.setAttribute('aria-label', r.label);
   nav.append(a);
 }
 nav.prepend(pill);
@@ -190,6 +196,24 @@ function paintFxBtn() {
 fxBtn.addEventListener('click', () => { setFxEnabled(!fxEnabled()); paintFxBtn(); sfx('ok'); });
 initPerf();
 initTheme();
+initSegPill();
+initCtrlGrab();
+
+// celular: cabeçalho e abas inferiores saem da frente ao rolar para baixo e voltam ao rolar para cima
+(() => {
+  let lastY = window.scrollY;
+  const small = window.matchMedia('(max-width: 760px)');
+  window.addEventListener('scroll', () => {
+    const y = window.scrollY;
+    if (!small.matches) { document.body.classList.remove('chrome-hide'); lastY = y; return; }
+    const d = y - lastY;
+    if (Math.abs(d) < 10) return;
+    if (d > 0 && y > 90) document.body.classList.add('chrome-hide');
+    else if (d < 0 || y <= 90) document.body.classList.remove('chrome-hide');
+    lastY = y;
+  }, { passive: true });
+  window.addEventListener('hashchange', () => document.body.classList.remove('chrome-hide'));
+})();
 paintThemeBtn();
 paintFxBtn();
 

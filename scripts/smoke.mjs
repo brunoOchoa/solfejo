@@ -8,7 +8,7 @@ import { chromium } from 'playwright-core';
 const VITE = fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url));
 const PORT = 4173;
 const BASE = `http://localhost:${PORT}/`;
-const ROUTES = ['notas', 'ritmo', 'cantar', 'instrumento', 'afinador', 'progresso'];
+const ROUTES = ['leitura', 'ritmo', 'instrumento', 'afinador', 'progresso'];
 const falhas = [];
 const falha = (msg) => { falhas.push(msg); console.log(`  ✗ ${msg}`); };
 
@@ -54,7 +54,7 @@ try {
   const page = await ctx.newPage();
   const erros = [];
   page.on('pageerror', (e) => erros.push(`erro na página: ${e.message}`));
-  await page.goto(`${BASE}#/notas`);
+  await page.goto(`${BASE}#/leitura`);
   await page.waitForSelector('#nav a');
   for (const r of [...ROUTES, ...ROUTES.slice().reverse()]) {
     await page.click(`#nav a[data-route="${r}"]`);

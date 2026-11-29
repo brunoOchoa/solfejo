@@ -18,6 +18,7 @@ import {
 import { createSlider } from '../ui/slider.js';
 import { createVolumeControl } from '../ui/volume.js';
 import { load, save } from '../storage.js';
+import { swap, movers } from '../ui/motion.js';
 
 const DEFAULTS = {
   instr: 'guitar', mode: 'auto', tuning: 'standard', sel: 0, pianoMidi: 69,
@@ -29,8 +30,9 @@ const fmtHz = (f) => `${f.toFixed(1).replace('.', ',')} Hz`;
 const sgn = (c) => `${c > 0 ? '+' : c < 0 ? '−' : ''}${Math.abs(Math.round(c))}`;
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-export function mountTuner(root) {
+function mountTunerCore(root) {
   const cfg = load('cfg.tuner', DEFAULTS);
+  cfg.mode = 'auto'; // começa reconhecendo a corda sozinho; clicar numa corda/nota da lista foca nela
   const persist = () => save('cfg.tuner', cfg);
   if (!TUNERS[cfg.instr]) cfg.instr = 'guitar';
   const prof = () => TUNERS[cfg.instr];
@@ -41,13 +43,16 @@ export function mountTuner(root) {
   let tuned = new Set(); // cordas (índice) ou notas (midi) já confirmadas nesta sessão
   let lastIdx = null; // última corda reconhecida (modo automático)
   let muteUntil = 0;
-  let drone = 0;
+  let playing = false; // referência sonora tocando
+  let playTimer = 0;
+  let playText = '🔊 Tocar a nota';
   let sinceVoiced = -Infinity;
   let shownCents = null;
   let allDoneTimer = 0;
   let lastTargetKey = '';
 
   const smoother = new FreqSmoother();
+  let runStart = 0;
   const lock = new StringLock(4);
   let tracker = new HoldTracker({ tolCents: cfg.tol, holdMs: 900, graceMs: 250 });
 
@@ -81,7 +86,6 @@ export function mountTuner(root) {
   // ---- elementos -------------------------------------------------------------------------------
   const instrTabs = h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Instrumento' }, Object.entries(TUNERS).map(([id, p]) =>
     h('button', { class: 'seg-btn', role: 'tab', 'data-instr': id, onclick: () => update({ instr: id }) }, h('span', { text: p.icon }), h('span', { class: 'lbl', text: ` ${p.label}` }))));
-  const modeTabs = h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Modo' });
   const chips = h('div', { class: 'info-row' });
   const noteEl = h('span', { class: 'nm', text: '—' });
   const octEl = h('sub', { class: 'oc' });
@@ -98,21 +102,18 @@ export function mountTuner(root) {
 
   const listEl = h('div', { class: 'str-list' });
   const btnPlay = h('button', { class: 'btn primary', onclick: () => playRef() }, '🔊 Tocar a nota');
-  const btnDrone = h('button', { class: 'btn', 'aria-pressed': 'false', onclick: () => toggleDrone() }, '🔁 Repetir');
   const btnAll = h('button', { class: 'btn', onclick: () => playAll() }, '🎼 Todas');
-  const btnClear = h('button', { class: 'btn', onclick: () => { tuned = new Set(); lastIdx = null; drawList(); paintIdle(); } }, '↺ Limpar ✓');
   const side = h('section', { class: 'card tn-side' },
     h('div', { class: 'side-title' }, h('b', { class: 'st-name' }), h('span', { class: 'st-count' })),
     listEl,
-    h('div', { class: 'actions' }, btnPlay, h('div', { class: 'actions-sub' }, btnDrone, btnAll, btnClear)));
+    h('div', { class: 'actions' }, btnPlay, h('div', { class: 'actions-sub' }, btnAll)));
   const sideName = side.querySelector('.st-name');
   const sideCount = side.querySelector('.st-count');
 
   const btnCfg = h('button', { class: 'btn', 'aria-haspopup': 'dialog', onclick: () => dr.set(true) }, '⚙ Ajustes');
   const dr = createDrawer('Ajustes do afinador', btnCfg);
-  root.classList.add('wide');
   root.append(
-    h('div', { class: 'inst-bar' }, instrTabs, modeTabs, h('span', { class: 'grow' }), btnMic, createVolumeControl({ click: false }).el, btnCfg),
+    h('div', { class: 'inst-bar' }, instrTabs, h('span', { class: 'grow' }), btnMic, createVolumeControl({ click: false }).el, btnCfg),
     h('div', { class: 'inst-grid tuner-grid' }, mainCard, side),
     dr.scrim, dr.drawer,
   );
@@ -132,38 +133,35 @@ export function mountTuner(root) {
   function playMidi(midi, at, dur) {
     scheduleFreq(freqOfMidi(midi, cfg.refA), at, dur, { bank: bank(), gain: 0.32 });
   }
-  function playRef() {
-    stopAll();
-    const dur = 2.6;
-    playMidi(targetMidi(), getCtx().currentTime + 0.03, dur);
-    if (!cfg.hear) muteUntil = performance.now() + dur * 1000 + 350;
+  // um toque inicia, outro toque para
+  function paintPlay() {
+    btnPlay.textContent = playing ? '■ Parar' : playText;
+    btnPlay.classList.toggle('on', playing);
+    btnAll.textContent = playing ? '■ Parar' : '🎼 Todas';
   }
-  function playAll() {
-    stopAll();
-    const c = getCtx();
-    const s = strings();
-    s.forEach((st, i) => playMidi(st.midi, c.currentTime + 0.05 + i * 1.1, 1.6));
-    if (!cfg.hear) muteUntil = performance.now() + s.length * 1100 + 700;
-  }
-  function toggleDrone() {
-    if (drone) { stopDrone(); return; }
-    btnDrone.classList.add('active');
-    btnDrone.setAttribute('aria-pressed', 'true');
-    const tick = () => {
-      playMidi(targetMidi(), getCtx().currentTime + 0.02, 3.2);
-    };
-    tick();
-    drone = setInterval(tick, 3000);
-    if (!cfg.hear) muteUntil = Infinity;
-    paintIdle();
-  }
-  function stopDrone() {
-    clearInterval(drone);
-    drone = 0;
+  function stopPlay() {
+    clearTimeout(playTimer);
+    playing = false;
     stopAll();
     muteUntil = 0;
-    btnDrone.classList.remove('active');
-    btnDrone.setAttribute('aria-pressed', 'false');
+    paintPlay();
+  }
+  function startPlay(schedule, dur) {
+    stopPlay();
+    schedule(getCtx().currentTime);
+    playing = true;
+    if (!cfg.hear) muteUntil = performance.now() + dur * 1000 + 350;
+    playTimer = setTimeout(() => { playing = false; paintPlay(); paintIdle(); }, dur * 1000);
+    paintPlay();
+  }
+  function playRef() {
+    if (playing) { stopPlay(); paintIdle(); return; }
+    startPlay((t) => playMidi(targetMidi(), t + 0.03, 2.6), 2.6);
+  }
+  function playAll() {
+    if (playing) { stopPlay(); paintIdle(); return; }
+    const s = strings();
+    startPlay((t) => s.forEach((st, i) => playMidi(st.midi, t + 0.05 + i * 1.1, 1.6)), s.length * 1.1 + 0.6);
   }
 
   // ---- leitura do microfone ---------------------------------------------------------------------
@@ -175,8 +173,11 @@ export function mountTuner(root) {
       if (frame.t - sinceVoiced > 500 && shownCents !== null) { shownCents = null; tracker.update(frame.t, null); paintIdle(); }
       return;
     }
+    if (frame.t - sinceVoiced > 300) runStart = frame.t; // começo de uma nota nova
     sinceVoiced = frame.t;
     const f = smoother.push(frame.t, frame.freq);
+    // o ataque do arco costuma ser lido como outra nota (harmônico): só mostra depois de ~150 ms e com a leitura estável
+    if (frame.t - runStart < 150 || !smoother.steady()) { graph.push({ t: frame.t, midi: null }); return; }
     graph.push({ t: frame.t, midi: midiFloat(f, cfg.refA) });
 
     let midi;
@@ -253,8 +254,8 @@ export function mountTuner(root) {
       subEl.textContent = `${fmtHz(f)} · isso soa como ${pitchClassName(heard)}${octaveNumber(heard)}`;
       const s = chromatic() ? null : strings().find((x) => x.midi === heard);
       adviceEl.textContent = chromatic()
-        ? `Você escolheu ${pitchClassName(midi)}${octaveNumber(midi)}. Toque essa nota ou use o modo Automático.`
-        : `Você escolheu a ${strLabel(strings().find((x) => x.midi === midi))}. ${s ? `Isso parece a ${strLabel(s)}.` : ''} Use o modo Automático para reconhecer a corda.`;
+        ? `Você escolheu ${pitchClassName(midi)}${octaveNumber(midi)}. Toque essa nota, ou toque nela de novo na lista para voltar ao automático.`
+        : `Você escolheu a ${strLabel(strings().find((x) => x.midi === midi))}. ${s ? `Isso parece a ${strLabel(s)}.` : ''} Toque de novo na corda escolhida para voltar ao automático.`;
       holdFill.style.width = '0%';
       holdFill.classList.remove('in');
       return;
@@ -277,7 +278,7 @@ export function mountTuner(root) {
     if (chromatic()) setNote(cfg.mode === 'manual' ? cfg.pianoMidi : null, true);
     else if (cfg.mode === 'manual') setNote(targetMidi(), true);
     else setNote(lastIdx != null ? strings()[lastIdx].midi : null, true);
-    if (!mic.active && drone === 0) {
+    if (!mic.active && !playing) {
       subEl.replaceChildren(h('button', { class: 'btn cta', onclick: () => toggleMic() }, '🎤 Ligar o microfone para afinar'));
       adviceEl.textContent = 'Ou toque a nota de referência (🔊) e afine de ouvido.';
     } else {
@@ -303,23 +304,20 @@ export function mountTuner(root) {
     if (chromatic()) {
       sideName.textContent = 'Notas';
       sideCount.textContent = '';
-      if (!manual) {
-        listEl.replaceChildren(h('p', { class: 'hint pad', text: 'Toque uma tecla: o afinador reconhece a nota e mostra se está alta ou baixa. Para ouvir uma referência, escolha “Escolher nota”.' }));
-        btnPlay.textContent = '🔊 Tocar o Lá';
-        return;
-      }
       const oct = octaveNumber(cfg.pianoMidi);
       const pc = ((cfg.pianoMidi % 12) + 12) % 12;
       listEl.replaceChildren(
         h('div', { class: 'note-grid' }, PIANO_NOTES.map((i) => h('button', {
-          class: `note-btn${i === pc ? ' sel' : ''}${tuned.has(12 * (oct + 1) + i) ? ' tuned' : ''}${[1, 3, 6, 8, 10].includes(i) ? ' black' : ''}`,
-          onclick: () => { cfg.pianoMidi = 12 * (oct + 1) + i; persist(); lastTargetKey = ''; drawList(); paintIdle(); playRef(); },
+          class: `note-btn${manual && i === pc ? ' sel' : ''}${tuned.has(12 * (oct + 1) + i) ? ' tuned' : ''}${[1, 3, 6, 8, 10].includes(i) ? ' black' : ''}`,
+          onclick: () => focusNote(12 * (oct + 1) + i),
         }, pitchClassName(i)))),
         h('div', { class: 'oct-row' }, h('span', { text: 'Oitava' }), segmented([2, 3, 4, 5, 6].map((o) => [o, o]), oct, (v) => {
           cfg.pianoMidi = 12 * (Number(v) + 1) + pc; persist(); lastTargetKey = ''; drawList(); paintIdle();
         })),
+        h('p', { class: 'hint pad', text: manual ? 'Foco na nota escolhida. Toque nela de novo para voltar ao automático.' : 'Toque uma tecla e o afinador reconhece a nota. Escolha uma nota aqui para focar nela e ouvir a referência.' }),
       );
-      btnPlay.textContent = `🔊 Tocar ${pitchClassName(cfg.pianoMidi)}${octaveNumber(cfg.pianoMidi)}`;
+      playText = manual ? `🔊 Tocar ${pitchClassName(cfg.pianoMidi)}${octaveNumber(cfg.pianoMidi)}` : '🔊 Tocar o Lá';
+      paintPlay();
       return;
     }
     const s = strings();
@@ -327,28 +325,32 @@ export function mountTuner(root) {
     sideCount.textContent = `${tuned.size}/${s.length} afinadas`;
     const cur = manual ? Math.min(cfg.sel, s.length - 1) : lastIdx;
     listEl.replaceChildren(...s.map((st, i) => h('div', {
-      class: `str${i === cur ? (manual ? ' sel' : ' hit') : ''}${tuned.has(i) ? ' tuned' : ''}`,
-      role: manual ? 'button' : null,
-      tabindex: manual ? '0' : null,
-      onclick: manual ? () => selectString(i) : null,
-      onkeydown: manual ? (e) => { if (e.key === 'Enter') selectString(i); } : null,
+      class: `str pick${i === cur ? (manual ? ' sel' : ' hit') : ''}${tuned.has(i) ? ' tuned' : ''}`,
+      role: 'button',
+      tabindex: '0',
+      title: manual && i === cur ? 'Foco nesta corda — toque de novo para voltar ao automático' : 'Focar nesta corda e ouvir a nota',
+      onclick: () => focusString(i),
+      onkeydown: (e) => { if (e.key === 'Enter') focusString(i); },
     },
     h('span', { class: 'num', text: st.num }),
     h('span', { class: 'nt' }, pitchClassName(st.midi), h('sub', { text: octaveNumber(st.midi) })),
     h('span', { class: 'hz', text: fmtHz(freqOfMidi(st.midi, cfg.refA)) }),
     h('span', { class: 'ck', 'aria-label': tuned.has(i) ? 'afinada' : '', text: tuned.has(i) ? '✓' : '' }),
-    h('button', { class: 'str-play', 'aria-label': `Tocar ${strLabel(st)}`, title: 'Ouvir esta corda', onclick: (e) => { e.stopPropagation(); stopAll(); playMidi(st.midi, getCtx().currentTime + 0.03, 2.4); if (!cfg.hear) muteUntil = performance.now() + 2750; } }, '🔊'),
+    h('button', { class: 'str-play', 'aria-label': `Tocar ${strLabel(st)}`, title: 'Ouvir esta corda', onclick: (e) => { e.stopPropagation(); startPlay((t) => playMidi(st.midi, t + 0.03, 2.4), 2.4); } }, '🔊'),
     )));
-    btnPlay.textContent = manual ? `🔊 Tocar a ${strLabel(s[Math.min(cfg.sel, s.length - 1)])}` : '🔊 Tocar a nota';
+    playText = manual ? `🔊 Tocar a ${strLabel(s[Math.min(cfg.sel, s.length - 1)])}` : '🔊 Tocar a nota';
+    paintPlay();
   }
 
-  function selectString(i) {
-    cfg.sel = i;
-    persist();
-    lastTargetKey = '';
-    drawList();
-    paintIdle();
-    playRef();
+  // clicar numa corda (ou nota) é focar nela; clicar de novo volta ao automático
+  function refocus() { persist(); lastTargetKey = ''; lock.reset(); drawList(); paintIdle(); }
+  function focusString(i) {
+    if (cfg.mode === 'manual' && cfg.sel === i) { cfg.mode = 'auto'; lastIdx = null; stopPlay(); refocus(); return; }
+    cfg.mode = 'manual'; cfg.sel = i; refocus(); playRef();
+  }
+  function focusNote(midi) {
+    if (cfg.mode === 'manual' && cfg.pianoMidi === midi) { cfg.mode = 'auto'; stopPlay(); refocus(); return; }
+    cfg.mode = 'manual'; cfg.pianoMidi = midi; refocus(); playRef();
   }
 
   // ---- ajustes -----------------------------------------------------------------------------------
@@ -373,7 +375,7 @@ export function mountTuner(root) {
       h('div', { class: 'set-tips' },
         h('p', { text: '🎧 Para afinar tocando a referência ao mesmo tempo, use fones de ouvido.' }),
         h('p', { text: '🎸 Violão: as alturas são as que soam (Mi2 = 82,4 Hz).' }),
-        h('p', { text: '⌨ Espaço toca a nota · ← → trocam de corda (modo Escolher) · Esc fecha.' }),
+        h('p', { text: '⌨ Espaço toca a nota · ← → trocam de corda focada · Esc fecha.' }),
       ),
     );
   }
@@ -384,11 +386,6 @@ export function mountTuner(root) {
       b.classList.toggle('active', on);
       b.setAttribute('aria-selected', on);
     });
-    const manualLabel = chromatic() ? 'Escolher nota' : 'Escolher corda';
-    modeTabs.replaceChildren(...[['auto', 'Automático'], ['manual', manualLabel]].map(([id, label]) =>
-      h('button', {
-        class: `seg-btn${cfg.mode === id ? ' active' : ''}`, role: 'tab', 'aria-selected': cfg.mode === id, onclick: () => update({ mode: id }),
-      }, label)));
     btnAll.hidden = chromatic();
   }
 
@@ -396,8 +393,8 @@ export function mountTuner(root) {
     const instrChanged = patch.instr && patch.instr !== cfg.instr;
     Object.assign(cfg, patch);
     if (instrChanged) { cfg.tuning = 'standard'; cfg.sel = 0; }
-    if (patch.hear !== undefined && drone) muteUntil = cfg.hear ? 0 : Infinity;
-    if (instrChanged || patch.tuning || patch.mode || patch.refA) { tuned = new Set(); lastIdx = null; lock.reset(); }
+    if (patch.hear !== undefined && playing) muteUntil = cfg.hear ? 0 : Infinity;
+    if (instrChanged || patch.tuning || patch.refA) { tuned = new Set(); lastIdx = null; lock.reset(); }
     tracker = new HoldTracker({ tolCents: cfg.tol, holdMs: 900, graceMs: 250 });
     mic.detect = prof().mic;
     lastTargetKey = '';
@@ -420,7 +417,7 @@ export function mountTuner(root) {
     if (e.key === ' ') { e.preventDefault(); playRef(); }
     else if (cfg.mode === 'manual' && !chromatic() && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
       const n = strings().length;
-      selectString((cfg.sel + (e.key === 'ArrowRight' ? 1 : n - 1)) % n);
+      { cfg.sel = (cfg.sel + (e.key === 'ArrowRight' ? 1 : n - 1)) % n; refocus(); playRef(); }
     }
   }
   document.addEventListener('keydown', onKey);
@@ -430,11 +427,50 @@ export function mountTuner(root) {
   update({});
 
   return () => {
-    stopDrone();
+    stopPlay();
     mic.stop();
     graph.destroy();
     clearTimeout(allDoneTimer);
     document.removeEventListener('keydown', onKey);
-    root.classList.remove('wide');
   };
+}
+
+/**
+ * Aba Afinar: o afinador e o metrônomo livre. A escolha fica lembrada.
+ */
+export function mountTuner(root) {
+  const tools = [['tuner', 'Afinador'], ['metro', 'Metrônomo']];
+  let tool = load('pref.tunerTool', 'tuner') === 'metro' ? 'metro' : 'tuner';
+  const seg = h('div', { class: 'seg tn-tool', role: 'tablist', 'aria-label': 'Ferramenta' });
+  const body = h('div', { class: 'tn-body' });
+  root.append(seg, body);
+  let off = null;
+  let token = 0;
+  let shownTool = null;
+  async function show() {
+    const my = ++token;
+    const dir = shownTool ? Math.sign(tools.findIndex(([id]) => id === tool) - tools.findIndex(([id]) => id === shownTool)) : 0;
+    const paintSeg = () => seg.replaceChildren(...tools.map(([id, label]) => h('button', {
+      class: `seg-btn${id === tool ? ' active' : ''}`, role: 'tab', type: 'button', 'aria-selected': String(id === tool),
+      onclick: () => { if (id === tool) return; tool = id; save('pref.tunerTool', tool); show(); },
+    }, label)));
+    paintSeg(); // a pílula do seletor já desliza para a ferramenta nova
+    const change = async () => {
+      off?.();
+      off = null;
+      body.replaceChildren();
+      root.classList.toggle('wide', tool === 'tuner');
+      if (tool === 'tuner') off = mountTunerCore(body);
+      else {
+        const { mountMetronome } = await import('./metronome.js');
+        if (my === token) off = mountMetronome(body);
+      }
+    };
+    const first = !shownTool;
+    shownTool = tool;
+    if (first) await change();
+    else await swap(body, dir, change, () => movers(body));
+  }
+  show();
+  return () => { token += 1; off?.(); root.classList.remove('wide'); };
 }
