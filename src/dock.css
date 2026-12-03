@@ -50,3 +50,33 @@
   .inst-grid .live .actions-sub .btn { padding: 0 16px; font-size: .88rem; }
   .inst-grid .live > .hold-bar { grid-column: 1 / -1; grid-row: 4; height: 4px; margin: 0 calc(-1 * var(--s-4)) calc(-1 * (var(--s-4) + 4px)); border-radius: 0; background: color-mix(in srgb, var(--line) 70%, transparent); align-self: end; }
 }
+
+/* ================= Músicas e exercícios (PC): braço no alto, ao lado o painel de tocar junto; a pauta embaixo, larga ================= */
+@media (min-width: 961px) {
+  .inst-grid.song-grid:has(> .inst-side) {
+    grid-template-columns: minmax(0, 1.55fr) minmax(330px, 1fr); grid-auto-rows: auto; gap: var(--s-4); align-items: stretch;
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg, 18px); padding: var(--s-4);
+  }
+  .song-grid > .staff-card { display: contents; }
+  .song-grid > .staff-card > .graph-host { grid-column: 1; grid-row: 1; position: static; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0; min-width: 0; align-self: center; }
+  .song-grid > .staff-card > .info-row { grid-column: 1 / -1; grid-row: 2; }
+  .song-grid > .staff-card > .staff { grid-column: 1 / -1; grid-row: 3; max-width: none; width: 100%; margin: 0; }
+  .song-grid > .inst-side > .result-card { grid-column: 1 / -1; grid-row: 4; }
+  /* sem o instrumento (só pauta): o painel vira a faixa larga de antes */
+  .song-grid:has(.no-board) > .inst-side > .live { grid-column: 1 / -1; grid-row: 1; }
+
+  /* o painel, em coluna */
+  .inst-grid.song-grid:not(:has(.no-board)) > .inst-side > .live {
+    grid-column: 2; grid-row: 1; position: static; order: 0; box-shadow: none; background: var(--bg);
+    grid-template-columns: 112px minmax(0, 1fr); grid-template-rows: auto auto auto auto 4px; min-height: 0; padding: var(--s-4) var(--s-4) calc(var(--s-4) + 4px);
+    row-gap: var(--s-2); align-content: start;
+  }
+  .song-grid:not(:has(.no-board)) .live .live-top .target-badge { grid-column: 1; grid-row: 1 / span 2; width: 112px; background: var(--card); }
+  .song-grid:not(:has(.no-board)) .live > .live-top > .live-info { grid-column: 2; grid-row: 1; align-self: end; }
+  .song-grid:not(:has(.no-board)) .live > .feedback, .song-grid:not(:has(.no-board)) .live > .feedback:empty { grid-column: 2; grid-row: 2; }
+  .song-grid:not(:has(.no-board)) .live > .chord-msg:not(:empty) { grid-column: 1 / -1; grid-row: 3; }
+  .song-grid:not(:has(.no-board)) .live > .actions { grid-column: 1 / -1; grid-row: 4; flex-wrap: wrap; margin-top: var(--s-2); }
+  .song-grid:not(:has(.no-board)) .live .actions .btn.primary { flex: 1 1 100%; justify-content: center; }
+  .song-grid:not(:has(.no-board)) .live .actions-sub .btn { flex: 1 1 auto; }
+  .song-grid:not(:has(.no-board)) .live > .hold-bar { grid-row: 5; }
+}

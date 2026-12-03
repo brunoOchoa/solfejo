@@ -235,7 +235,7 @@ export function mountSong(root, { defaults, remount }) {
     createPracticeBar([modeTabs], [micGroup(btnMic, meter.el), createVolumeControl({ iconOnly: true, song: true }).el, focus.btn, btnStaff, rows.btn, btnQuick, btnCfg]),
     quick,
     rows.fab,
-    h('div', { class: 'inst-grid' }, staffCard, h('div', { class: 'inst-side' }, liveCard, result)),
+    h('div', { class: 'inst-grid song-grid' }, staffCard, h('div', { class: 'inst-side' }, liveCard, result)),
     scrim, drawer, focus.exit,
   );
 
