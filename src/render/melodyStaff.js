@@ -1,6 +1,5 @@
 import { Renderer, Stave, StaveNote, Voice, Formatter, Accidental, Annotation } from 'vexflow';
 import { vexKey, vexKeySignature, noteName } from '../music/theory.js';
-import { highlight } from '../theme.js';
 
 const COLORS = { perfect: '#22c55e', good: '#65a30d', ok: '#f59e0b', miss: '#f43f5e' };
 const ROW_H = 150;
@@ -27,6 +26,9 @@ export function renderMelody(el, { notes, keyN, grades = null, names = true, act
   const ctx = renderer.getContext();
 
   let idx = 0;
+  const xs = [];
+  const rowOfNote = [];
+  const boxes = [];
   measures.forEach((group, m) => {
     const row = Math.floor(m / perRow);
     const col = m % perRow;
@@ -40,7 +42,7 @@ export function renderMelody(el, { notes, keyN, grades = null, names = true, act
 
     const vexNotes = group.map((pitch) => {
       const n = new StaveNote({ keys: [vexKey(pitch)], duration: 'q', clef: 'treble' });
-      const color = grades ? COLORS[grades[idx]] : idx === active ? highlight() : null;
+      const color = grades ? COLORS[grades[idx]] : null;
       if (color) n.setStyle({ fillStyle: color, strokeStyle: color });
       if (names) {
         n.addModifier(new Annotation(noteName(pitch)).setVerticalJustification(Annotation.VerticalJustify.BOTTOM), 0);
@@ -52,6 +54,12 @@ export function renderMelody(el, { notes, keyN, grades = null, names = true, act
     Accidental.applyAccidentals([voice], keySig);
     new Formatter().joinVoices([voice]).format([voice], staveW - (stave.getNoteStartX() - x) - 14);
     voice.draw(ctx, stave);
+    vexNotes.forEach((n) => {
+      let cx = null;
+      try { cx = (n.getNoteHeadBeginX() + n.getNoteHeadEndX()) / 2; } catch { /* sem posição */ }
+      xs.push(cx); rowOfNote.push(row);
+    });
+    boxes[row] = { top: stave.getYForLine(0) - 16, bottom: stave.getYForLine(4) + 16, end: x + staveW - 6 };
   });
 
   el.style.removeProperty('width'); // o VexFlow grava a largura no contêiner; sem isso a pauta trava no tamanho medido e encolhe a cada redesenho
@@ -64,4 +72,33 @@ export function renderMelody(el, { notes, keyN, grades = null, names = true, act
   svg.style.height = 'auto';
   svg.setAttribute('role', 'img');
   svg.setAttribute('aria-label', 'Melodia para solfejar');
+
+  // barra de posição (no lugar do destaque colorido da nota atual)
+  const NS = 'http://www.w3.org/2000/svg';
+  const ph = document.createElementNS(NS, 'g');
+  ph.setAttribute('class', 'playhead');
+  ph.style.display = 'none';
+  const glow = document.createElementNS(NS, 'rect');
+  glow.setAttribute('class', 'ph-glow'); glow.setAttribute('width', '22'); glow.setAttribute('x', '-11'); glow.setAttribute('rx', '11');
+  const bar = document.createElementNS(NS, 'rect');
+  bar.setAttribute('class', 'ph-bar'); bar.setAttribute('width', '2.5'); bar.setAttribute('x', '-1.25'); bar.setAttribute('rx', '1.25');
+  ph.append(glow, bar);
+  svg.appendChild(ph);
+  el.__playhead = (i, frac) => {
+    const x0 = xs[i];
+    const box = boxes[rowOfNote[i]];
+    if (x0 == null || !box) { ph.style.display = 'none'; return; }
+    const nx = rowOfNote[i + 1] === rowOfNote[i] ? xs[i + 1] : null;
+    const x1 = nx ?? Math.min(box.end, x0 + 30);
+    const x = x0 + Math.max(0, Math.min(1, frac)) * (x1 - x0);
+    ph.style.display = '';
+    ph.setAttribute('transform', `translate(${x.toFixed(1)},0)`);
+    for (const r of [bar, glow]) { r.setAttribute('y', box.top); r.setAttribute('height', box.bottom - box.top); }
+  };
+  if (active >= 0) el.__playhead(active, 0);
 }
+
+/** Move a barra de posição da pauta já desenhada: nota `i` e fração (0–1) percorrida dela. */
+export const movePlayhead = (el, i, frac) => el.__playhead?.(i, frac);
+/** Faz a barra aparecer aos poucos (0–1), por exemplo durante a contagem. */
+export const fadePlayhead = (el, p) => { const g = el.querySelector('.playhead'); if (g) g.style.opacity = String(Math.max(0, Math.min(1, p))); };

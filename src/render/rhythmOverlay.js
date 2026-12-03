@@ -58,10 +58,15 @@ export function createOverlay(svg, layout, { showBeats = true, showMs = true } =
     }
   }
 
+  // mesma barra elegante das outras pautas: fina, translúcida, com brilho suave na cor do tema
+  const glowLine = node('line', { 'stroke-width': 18, 'stroke-linecap': 'round', visibility: 'hidden', opacity: 0.14 });
+  glowLine.style.stroke = 'var(--brand)';
+  glowLine.style.filter = 'blur(5px)';
   const playhead = node('line', {
-    stroke: COLORS.listen, 'stroke-width': 3, 'stroke-linecap': 'round', visibility: 'hidden', opacity: 0.95,
+    'stroke-width': 2.5, 'stroke-linecap': 'round', visibility: 'hidden', opacity: 0.55,
   });
-  g.append(playhead);
+  playhead.style.stroke = 'var(--brand)';
+  g.append(glowLine, playhead);
 
   const markers = layout.onsets.map((o) => {
     const y = layout.rowLineY[o.row] + 36;
@@ -83,14 +88,17 @@ export function createOverlay(svg, layout, { showBeats = true, showMs = true } =
     setPlayhead(u) {
       if (u === null) {
         playhead.setAttribute('visibility', 'hidden');
+        glowLine.setAttribute('visibility', 'hidden');
         return;
       }
       const p = posAt(u);
-      playhead.setAttribute('x1', p.x);
-      playhead.setAttribute('x2', p.x);
-      playhead.setAttribute('y1', p.lineY - 46);
-      playhead.setAttribute('y2', p.lineY + 56);
-      playhead.setAttribute('visibility', 'visible');
+      for (const l of [playhead, glowLine]) {
+        l.setAttribute('x1', p.x);
+        l.setAttribute('x2', p.x);
+        l.setAttribute('y1', p.lineY - 46);
+        l.setAttribute('y2', p.lineY + 56);
+        l.setAttribute('visibility', 'visible');
+      }
     },
     /** Marca uma nota esperada: grade perfect|good|ok|miss, delta em ms (tap − esperado). */
     markOnset(i, grade, delta = null) {

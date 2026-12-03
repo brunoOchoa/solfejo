@@ -1,8 +1,8 @@
 import { h, field, select, isFormTarget } from '../dom.js';
 import { MAX_ACCIDENTALS, keyLabel, noteName, midiOf, transpose } from '../music/theory.js';
 import { generateMelody, evaluateSung, MELODY_LEVELS } from '../music/melody.js';
-import { renderMelody } from '../render/melodyStaff.js';
-import { getCtx, scheduleClick, scheduleNote, stopAll } from '../music/audio.js';
+import { renderMelody, movePlayhead, fadePlayhead } from '../render/melodyStaff.js';
+import { getCtx, scheduleClick, scheduleNote, stopAll, outputLatencyMs } from '../music/audio.js';
 import { recordSession } from '../storage.js';
 import { createTargetBadge } from '../ui/targetBadge.js';
 import {
@@ -131,6 +131,8 @@ export function mountMelodyMode(host, ctx) {
     if (now < run.countStart) {
       badge.set({ name: noteName(melody.tonic), sub: 'tônica', state: 'listen', label: '🔊 Ouça a tônica' });
     } else if (now < run.singStartPerf) {
+      if (!run.phShown) { run.phShown = true; renderMelody(staff, { notes: melody.notes, keyN: melody.keyN, names: cfg.names, active: 0 }); }
+      fadePlayhead(staff, (now - run.countStart) / (run.singStartPerf - run.countStart)); // a barra surge aos poucos durante a contagem
       const k = Math.floor((now - run.countStart) / bMs) + 1;
       badge.set({ name: String(k), sub: 'contagem', state: 'count', label: 'Prepare-se' });
     } else {
@@ -143,8 +145,12 @@ export function mountMelodyMode(host, ctx) {
       });
       if (i !== shownActive) {
         shownActive = i;
-        renderMelody(staff, { notes: melody.notes, keyN: melody.keyN, names: cfg.names, active: i });
+        if (!run.phShown) { run.phShown = true; renderMelody(staff, { notes: melody.notes, keyN: melody.keyN, names: cfg.names, active: i }); }
       }
+      fadePlayhead(staff, 1);
+      const tv = Math.max(0, now - outputLatencyMs() - run.singStartPerf) / bMs; // o que se ouve agora, não o que foi agendado
+      const j = Math.min(run.n - 1, Math.floor(tv));
+      movePlayhead(staff, j, tv - j);
     }
     raf = requestAnimationFrame(loop);
   }
@@ -154,6 +160,7 @@ export function mountMelodyMode(host, ctx) {
     stopAll();
     run = null;
     shownActive = -2;
+    staff.querySelector('.playhead')?.remove();
     setRunning(false);
     graph.setTargets([]);
     badge.set();
