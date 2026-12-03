@@ -64,14 +64,6 @@
   .song-grid > .inst-side > .result-card { grid-column: 1 / -1; grid-row: 5; margin-top: var(--s-4); }
   /* sem o instrumento (só pauta): o painel vira a faixa larga de antes */
   .song-grid:has(.no-board) > .inst-side > .live { grid-column: 1 / -1; grid-row: 1; margin-bottom: var(--s-3); }
-  /* ocultar o braço: ele se recolhe (altura e transparência) e a pauta sobe; ao mostrar, o caminho inverso */
-  .song-grid > .staff-card > .graph-host, .song-grid > .staff-card.no-board > .graph-host {
-    display: block; overflow: hidden; max-height: 420px; opacity: 1; transform: none;
-    transition: max-height .42s var(--ease-out), opacity .28s var(--ease-out), transform .42s var(--ease-out);
-  }
-  .song-grid > .staff-card.no-board > .graph-host { max-height: 0; opacity: 0; transform: translateY(-14px); pointer-events: none; }
-  .song-grid:has(.no-board) > .staff-card > .graph-host { grid-column: 1 / -1; }
-  .song-grid > .staff-card > .staff { transition: margin .42s var(--ease-out); }
 
   /* o painel, em coluna: ocupa a altura toda do braço, com o conteúdo centralizado */
   .inst-grid.song-grid:not(:has(.no-board)) > .inst-side > .live {
@@ -98,6 +90,10 @@
     display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; height: 2.7em; min-height: 2.7em; align-items: center;
   }
   .song-grid:not(:has(.no-board)) .live > .live-top > .live-info { min-height: 2.7em; }
-  html.lite .song-grid > .staff-card > .graph-host { transition: none; }
 }
-@media (min-width: 961px) and (prefers-reduced-motion: reduce) { .song-grid > .staff-card > .graph-host { transition: none !important; } }
+/* ocultar/mostrar o braço: transição de tela (View Transitions), o painel e a pauta deslizam para o novo lugar sem tremer */
+html.vt-staff .song-grid .live { view-transition-name: sg-live; }
+html.vt-staff .song-grid .staff { view-transition-name: sg-staff; }
+html.vt-staff .song-grid .graph-host { view-transition-name: sg-board; }
+html.vt-staff::view-transition-group(*) { animation-duration: .42s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+html.vt-staff::view-transition-old(sg-staff), html.vt-staff::view-transition-new(sg-staff) { height: 100%; object-fit: none; object-position: top left; }

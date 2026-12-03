@@ -206,7 +206,14 @@ export function mountSong(root, { defaults, remount }) {
   const btnHear = h('button', { class: 'btn', onclick: () => hearNote() }, '🔊 Ouvir a nota');
   const btnSkip = h('button', { class: 'btn', onclick: () => skip() }, '⏭ Pular');
   const staffOnly = () => cfg.showBoard === false && !cfg.songNames;
-  const btnStaff = staffOnlyButton(staffOnly, (v) => update(v ? { showBoard: false, songNames: false } : { showBoard: true, songNames: true }));
+  const btnStaff = staffOnlyButton(staffOnly, (v) => {
+    const go = () => update(v ? { showBoard: false, songNames: false } : { showBoard: true, songNames: true });
+    // PC: transição de tela suave (o painel e a pauta deslizam); onde não há suporte ou com "reduzir movimento", troca direto
+    if (!document.startViewTransition || !matchMedia('(min-width: 961px)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) { go(); return; }
+    const root = document.documentElement;
+    root.classList.add('vt-staff');
+    document.startViewTransition(go).finished.finally(() => root.classList.remove('vt-staff'));
+  });
   const btnCfg = iconButton('ajustes', 'Ajustes', () => toggleDrawer(true), { 'aria-haspopup': 'dialog' });
   const focus = createFocusMode({ iconOnly: true, onChange: () => setTimeout(() => drawStaff(), 60) });
   const rows = createExerciseRows();
