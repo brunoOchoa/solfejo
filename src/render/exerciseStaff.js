@@ -90,6 +90,14 @@ export function renderExercise(el, {
     const voice = new Voice({ numBeats: 4, beatValue: 4 }).setStrict(false).addTickables(vexNotes);
     Accidental.applyAccidentals([voice], keySig);
     new Formatter().joinVoices([voice]).format([voice], staveW - (stave.getNoteStartX() - x) - 14);
+    // centraliza as notas no compasso (mesma folga nas duas pontas)
+    const tcs = vexNotes.map((n) => n.getTickContext());
+    if (tcs.length) {
+      const inner = x + staveW - stave.getNoteStartX() - 8;
+      const left = tcs[0].getX();
+      const span = tcs[tcs.length - 1].getX() + 29 - left;
+      tcs.forEach((tc) => tc.setX(tc.getX() + (inner - span) / 2 - left));
+    }
     const beams = figure === '8' || figure === '16' ? Beam.generateBeams(vexNotes, { groups: [new Fraction(1, 4)] }) : [];
     voice.draw(ctx, stave);
     beams.forEach((b) => b.setContext(ctx).draw());
