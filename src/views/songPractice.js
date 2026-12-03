@@ -443,7 +443,7 @@ export function mountSong(root, { defaults, remount }) {
       const beat = (now - vlat() - run.startPerf) / beatMs();
       if (beat < 0) {
         badge.set({ name: countShow(run.countStart), sub: 'contagem', state: 'count', label: 'Prepare-se' });
-        if (!run.shownCount) { run.shownCount = true; const f = run.evs.find((e) => !e.rest) || run.evs[0]; if (f) setActive(f.idx); }
+        if (!run.shownCount) { run.shownCount = true; const f = run.evs.find((e) => !e.rest) || run.evs[0]; if (f) { setActive(f.idx); ctrl?.setActive(f.idx, true); } }
         raf = requestAnimationFrame(loop);
         return;
       }
@@ -608,10 +608,10 @@ export function mountSong(root, { defaults, remount }) {
     if (now >= r.end) { finishTimed(); return; }
     const b = beatMs();
     if (now < r.startPerf) {
-      if (!r.shownCount) { r.shownCount = true; const f = r.evs.find((e) => !e.rest) || r.evs[0]; if (f) setActive(f.idx); }
+      if (!r.shownCount) { r.shownCount = true; const f = r.evs.find((e) => !e.rest) || r.evs[0]; if (f) { setActive(f.idx); ctrl?.setActive(f.idx, true); } }
       badge.set({ name: countShow(r.countStart), sub: 'contagem', state: 'count', label: 'Prepare-se' });
     } else {
-      const beat = (now - r.startPerf) / b;
+      const beat = (now - vlat() - r.startPerf) / b; // o que se ouve agora, não o que foi agendado
       movePlayhead(r.evs, beat);
       let cur = null;
       for (const e of r.evs) { if (!e.rest && e.startBeat <= beat + 1e-6 && beat < e.startBeat + e.beats) { cur = e; break; } }

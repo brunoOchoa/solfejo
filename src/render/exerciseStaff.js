@@ -132,13 +132,16 @@ export function renderExercise(el, {
   bar.setAttribute('class', 'ph-bar'); bar.setAttribute('width', '2.5'); bar.setAttribute('x', '-1.25'); bar.setAttribute('rx', '1.25');
   ph.append(glow, bar);
   svg.appendChild(ph);
-  el.__playhead = (i, frac) => {
+  const easeBeat = (f) => { const t = Math.max(0, Math.min(1, (f - 0.55) / 0.45)); return t * t * (3 - 2 * t); }; // fica sobre a nota na hora do tempo e só desliza no fim
+  el.__playhead = (i, frac, wait) => {
     const x0 = xs[i];
     const box = boxes[rowOfNote[i]];
     if (x0 == null || !box) { ph.style.display = 'none'; return; }
     const nx = rowOfNote[i + 1] === rowOfNote[i] ? xs[i + 1] : null;
     const x1 = nx ?? Math.min(box.end, x0 + 30);
-    const x = x0 + Math.max(0, Math.min(1, frac)) * (x1 - x0);
+    const x = x0 + easeBeat(frac) * (x1 - x0);
+    ph.classList.toggle('wait', !!wait);
+    if (ph.style.display === 'none') { ph.classList.remove('enter'); void ph.getBoundingClientRect(); ph.classList.add('enter'); }
     ph.style.display = '';
     ph.setAttribute('transform', `translate(${x.toFixed(1)},0)`);
     for (const r of [bar, glow]) { r.setAttribute('y', box.top); r.setAttribute('height', box.bottom - box.top); }
@@ -147,4 +150,4 @@ export function renderExercise(el, {
 }
 
 /** Move a barra de posição da pauta já desenhada: nota `i` e fração (0–1) percorrida dela. */
-export const movePlayhead = (el, i, frac) => el.__playhead?.(i, frac);
+export const movePlayhead = (el, i, frac, wait = false) => el.__playhead?.(i, frac, wait);

@@ -150,15 +150,18 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
   phGlow.setAttribute('width', '22'); phGlow.setAttribute('x', '-11'); phGlow.setAttribute('rx', '11');
   ph.append(phGlow, phBar);
   svg.appendChild(ph);
-  const place = (idx, frac, glide) => {
+  const easeBeat = (f) => { const t = Math.max(0, Math.min(1, (f - 0.55) / 0.45)); return t * t * (3 - 2 * t); }; // fica sobre a nota na hora do tempo e só desliza no fim
+  const place = (idx, frac, glide, wait) => {
     const row = rowOfIdx.get(idx);
     const x0 = xOf.get(idx);
     const box = rowBox.get(row);
     if (x0 == null || !box) return;
     const nx = rowOfIdx.get(idx + 1) === row ? xOf.get(idx + 1) : null;
     const x1 = nx ?? Math.min(box.end, x0 + 30);
-    const x = x0 + Math.max(0, Math.min(1, frac)) * (x1 - x0);
+    const x = x0 + (glide ? Math.max(0, Math.min(1, frac)) : easeBeat(frac)) * (x1 - x0);
     ph.classList.toggle('glide', !!glide);
+    ph.classList.toggle('wait', !!wait);
+    if (ph.style.display === 'none') { ph.classList.remove('enter'); void ph.getBoundingClientRect(); ph.classList.add('enter'); }
     ph.style.display = '';
     ph.setAttribute('transform', `translate(${x.toFixed(1)},0)`);
     for (const r of [phBar, phGlow]) { r.setAttribute('y', box.top); r.setAttribute('height', box.bottom - box.top); }
@@ -168,12 +171,12 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
   let detailG = null;
   const colorOf = (idx) => (grades[idx] ? GRADE_COLOR[grades[idx]] : null);
   return {
-    setActive(idx) {
+    setActive(idx, wait = false) {
       const prev = active;
       active = idx;
       if (prev >= 0) paint(prev, colorOf(prev));
       if (idx >= 0) paint(idx, colorOf(idx));
-      if (idx >= 0) place(idx, 0, true); else ph.style.display = 'none';
+      if (idx >= 0) place(idx, 0, true, wait); else ph.style.display = 'none';
     },
     /** posição por tempo: a nota idx e a fração (0–1) já percorrida dela; a barra desliza até a próxima nota */
     setPlayhead(idx, frac) { if (idx >= 0) place(idx, frac, false); },
