@@ -65,18 +65,23 @@
   /* sem o instrumento (só pauta): o painel vira a faixa larga de antes */
   .song-grid:has(.no-board) > .inst-side > .live { grid-column: 1 / -1; grid-row: 1; }
 
-  /* o painel, em coluna */
+  /* o painel, em coluna: ocupa a altura toda do braço, com o conteúdo centralizado */
   .inst-grid.song-grid:not(:has(.no-board)) > .inst-side > .live {
-    grid-column: 2; grid-row: 1; position: static; order: 0; box-shadow: none; background: var(--bg);
-    grid-template-columns: 112px minmax(0, 1fr); grid-template-rows: auto auto auto auto 4px; min-height: 0; padding: var(--s-4) var(--s-4) calc(var(--s-4) + 4px);
-    row-gap: var(--s-2); align-content: start;
+    grid-column: 2; grid-row: 1; position: relative; order: 0; box-shadow: none; background: var(--bg);
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: auto; min-height: 0; align-content: center; justify-items: center;
+    padding: var(--s-5, 24px) var(--s-4) calc(var(--s-5, 24px) + 4px); row-gap: var(--s-2); text-align: center;
   }
-  .song-grid:not(:has(.no-board)) .live .live-top .target-badge { grid-column: 1; grid-row: 1 / span 2; width: 112px; background: var(--card); }
-  .song-grid:not(:has(.no-board)) .live > .live-top > .live-info { grid-column: 2; grid-row: 1; align-self: end; }
-  .song-grid:not(:has(.no-board)) .live > .feedback, .song-grid:not(:has(.no-board)) .live > .feedback:empty { grid-column: 2; grid-row: 2; }
-  .song-grid:not(:has(.no-board)) .live > .chord-msg:not(:empty) { grid-column: 1 / -1; grid-row: 3; }
-  .song-grid:not(:has(.no-board)) .live > .actions { grid-column: 1 / -1; grid-row: 4; flex-wrap: wrap; margin-top: var(--s-2); }
+  .song-grid:not(:has(.no-board)) .live > * { grid-column: 1; grid-row: auto; width: 100%; text-align: center; }
+  .song-grid:not(:has(.no-board)) .live .live-top .target-badge { grid-column: 1; grid-row: auto; width: min(100%, 220px); min-height: 104px; height: auto; background: var(--card); margin-bottom: var(--s-2); }
+  .song-grid:not(:has(.no-board)) .live .live-top .tb-name { font-size: 3rem; }
+  .song-grid:not(:has(.no-board)) .live .live-top .tb-sub { font-size: .76rem; }
+  .song-grid:not(:has(.no-board)) .live .live-top .target-badge:has(.pill[hidden]):has(.tb-name[hidden])::before { font-size: 2.4rem; }
+  .song-grid:not(:has(.no-board)) .live > .live-top > .live-info { grid-column: 1; grid-row: auto; align-self: auto; justify-self: center; text-align: center; }
+  .song-grid:not(:has(.no-board)) .live .live-info .status.big { text-align: center; justify-content: center; }
+  .song-grid:not(:has(.no-board)) .live > .feedback, .song-grid:not(:has(.no-board)) .live > .feedback:empty { grid-column: 1; grid-row: auto; text-align: center; }
+  .song-grid:not(:has(.no-board)) .live > .chord-msg:not(:empty) { grid-column: 1; grid-row: auto; text-align: center; }
+  .song-grid:not(:has(.no-board)) .live > .actions { grid-column: 1; grid-row: auto; flex-wrap: wrap; justify-content: center; margin-top: var(--s-3); }
   .song-grid:not(:has(.no-board)) .live .actions .btn.primary { flex: 1 1 100%; justify-content: center; }
   .song-grid:not(:has(.no-board)) .live .actions-sub .btn { flex: 1 1 auto; }
-  .song-grid:not(:has(.no-board)) .live > .hold-bar { grid-row: 5; }
+  .song-grid:not(:has(.no-board)) .live > .hold-bar { position: absolute; left: 0; right: 0; bottom: 0; width: auto; margin: 0; grid-row: auto; }
 }
