@@ -266,6 +266,18 @@ export function mountSong(root, { defaults, remount }) {
     ctrl.setGrades(grades);
     ctrl.setDetails(details);
     ctrl.setActive(activeIdx);
+    fitTwoRows();
+  }
+  /** a janela da pauta mostra exatamente duas linhas: a atual e a próxima (nunca corta uma no meio) */
+  const rowPx = () => {
+    const svg = staff.querySelector('svg');
+    const vb = svg?.viewBox?.baseVal;
+    return svg && vb?.width ? (ctrl.rowH * svg.clientWidth) / vb.width : 0;
+  };
+  function fitTwoRows() {
+    const px = rowPx();
+    if (!px || ctrl.rows <= 2) { staff.style.removeProperty('max-height'); return; }
+    staff.style.maxHeight = `min(${Math.round(px * 2 + 10)}px, 62dvh)`;
   }
   /** barra de posição em tempo real: acha o evento (pausas inclusive) do tempo `beat` e a fração percorrida */
   function movePlayhead(evs, beat) {
@@ -275,6 +287,13 @@ export function mountSong(root, { defaults, remount }) {
     if (cur) ctrl.setPlayhead(cur.idx, (Math.max(0, beat) - cur.startBeat) / cur.beats);
   }
   function followStaff(idx) {
+    const px = rowPx();
+    if (px && ctrl.rows > 2) {
+      // a linha da nota vai para o topo e a seguinte aparece logo abaixo
+      const want = Math.round(ctrl.rowOf(idx) * px);
+      if (Math.abs(staff.scrollTop - want) > 4) staff.scrollTo({ top: want, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      return;
+    }
     const el = ctrl?.noteEl(idx);
     if (!el || staff.scrollHeight <= staff.clientHeight + 2) return;
     const sr = staff.getBoundingClientRect();

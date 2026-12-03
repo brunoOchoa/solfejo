@@ -224,6 +224,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
       });
     },
     clear() { this.setGrades({}); this.setActive(-1); this.setDetails({}); },
+    rows, rowH, // para a tela mostrar sempre duas linhas (a atual e a próxima)
     rowOf: (idx) => rowOfIdx.get(idx) ?? 0,
     noteEl: (idx) => noteEls.get(idx) ?? null,
   };
