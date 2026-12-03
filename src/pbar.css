@@ -88,7 +88,7 @@ html.lite .pbar-rows, html.lite .pbar-xw { transition: none; }
 }
 .pbar-fab:hover { border-color: var(--brand); background: var(--card-2); }
 @keyframes fab-in { from { opacity: 0; transform: translateY(-6px) scale(.8); } }
-@media (min-width: 761px) { .pbar-rows.off ~ .pbar-fab { display: inline-grid; } }
+@media (min-width: 761px) { #view:has(.pbar-rows.off) .pbar-fab { display: inline-grid; } } /* :has porque o botão e as opções não são mais irmãos no DOM */
 body.focus-mode .pbar-fab { display: none !important; }
 html.lite .pbar-fab { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--card); box-shadow: none; animation: none; }
 html.lite .psub, html.lite .pbar-bar { transition: none; }
