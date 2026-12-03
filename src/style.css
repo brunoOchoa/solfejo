@@ -218,12 +218,7 @@ html.lite .seg-pill { transition: none; box-shadow: none; }
 
 /* barra de posição sobre a pauta: acompanha o tempo, no lugar do destaque azul da nota */
 .staff svg .playhead { pointer-events: none; }
-.staff svg .playhead .ph-bar { fill: var(--brand); }
-.staff svg .playhead .ph-glow { fill: var(--brand); opacity: .22; filter: blur(5px); }
+.staff svg .playhead .ph-bar { fill: var(--brand); opacity: .55; }
+.staff svg .playhead .ph-glow { fill: var(--brand); opacity: .14; filter: blur(5px); }
 .staff svg .playhead.glide { transition: transform .16s ease-out; }
 @media (prefers-reduced-motion: reduce) { .staff svg .playhead.glide { transition: none; } }
-.staff svg .playhead.enter { animation: ph-in .45s cubic-bezier(.2,.8,.2,1); }
-.staff svg .playhead.wait .ph-glow { animation: ph-wait 1.1s ease-in-out infinite; }
-@keyframes ph-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes ph-wait { 0%, 100% { opacity: .15; } 50% { opacity: .5; } }
-@media (prefers-reduced-motion: reduce) { .staff svg .playhead.enter, .staff svg .playhead.wait .ph-glow { animation: none; } }

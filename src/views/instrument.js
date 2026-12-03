@@ -14,7 +14,7 @@ import {
   getCtx, scheduleClick, scheduleNote, stopAll, setInstrument, outputLatencyMs,
 } from '../music/audio.js';
 import {
-  renderExercise, movePlayhead, clefFor, FIGURES, FIGURE_BEATS, FIGURE_NAME,
+  renderExercise, movePlayhead, fadePlayhead, clefFor, FIGURES, FIGURE_BEATS, FIGURE_NAME,
 } from '../render/exerciseStaff.js';
 import { createPitchGraph } from '../ui/pitchGraph.js';
 import { createFingerboard } from '../ui/fingerboard.js';
@@ -821,7 +821,8 @@ function mountNotes(root, { remount }) {
     if (now < r.countStart) {
       badge.set({ name: noteName(ex.notes[0]), sub: 'tônica', state: 'listen', label: '🔊 Ouça a tônica' });
     } else if (now < r.startPerf) {
-      if (!r.waitShown) { r.waitShown = true; movePlayhead(staff, 0, 0, true); }
+      if (!r.waitShown) { r.waitShown = true; movePlayhead(staff, 0, 0); }
+      fadePlayhead(staff, (now - r.countStart) / (r.startPerf - r.countStart));
       const k = Math.floor((now - r.countStart) / r.b) + 1;
       badge.set({ name: String(k), sub: 'contagem', state: 'count', label: 'Prepare-se' });
     } else {
@@ -833,6 +834,7 @@ function mountNotes(root, { remount }) {
         name: nameOf(i), sub: `nota ${i + 1} de ${r.n}`, state: r.mode === 'timed' ? 'sing' : 'listen',
         label: r.mode === 'timed' ? `${instrIcon()} Toque!` : '🔊 Ouvindo',
       });
+      fadePlayhead(staff, 1);
       const tv = Math.max(0, now - outputLatencyMs() - r.startPerf); // posição ouvida, não a agendada
       const j = Math.min(r.n - 1, Math.floor(tv / r.slot));
       movePlayhead(staff, j, (tv - j * r.slot) / r.slot);

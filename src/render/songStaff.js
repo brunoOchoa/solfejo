@@ -150,7 +150,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
   phGlow.setAttribute('width', '22'); phGlow.setAttribute('x', '-11'); phGlow.setAttribute('rx', '11');
   ph.append(phGlow, phBar);
   svg.appendChild(ph);
-  const easeBeat = (f) => { const t = Math.max(0, Math.min(1, (f - 0.55) / 0.45)); return t * t * (3 - 2 * t); }; // fica sobre a nota na hora do tempo e só desliza no fim
+  const easeBeat = (f) => Math.max(0, Math.min(1, f)); // movimento contínuo, sem parar sobre a nota
   const place = (idx, frac, glide, wait) => {
     const row = rowOfIdx.get(idx);
     const x0 = xOf.get(idx);
@@ -161,7 +161,6 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
     const x = x0 + (glide ? Math.max(0, Math.min(1, frac)) : easeBeat(frac)) * (x1 - x0);
     ph.classList.toggle('glide', !!glide);
     ph.classList.toggle('wait', !!wait);
-    if (ph.style.display === 'none') { ph.classList.remove('enter'); void ph.getBoundingClientRect(); ph.classList.add('enter'); }
     ph.style.display = '';
     ph.setAttribute('transform', `translate(${x.toFixed(1)},0)`);
     for (const r of [phBar, phGlow]) { r.setAttribute('y', box.top); r.setAttribute('height', box.bottom - box.top); }
@@ -179,6 +178,8 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
       if (idx >= 0) place(idx, 0, true, wait); else ph.style.display = 'none';
     },
     /** posição por tempo: a nota idx e a fração (0–1) já percorrida dela; a barra desliza até a próxima nota */
+    /** aparece aos poucos (0–1) durante a contagem */
+    fadePlayhead(p) { ph.style.opacity = String(Math.max(0, Math.min(1, p))); },
     setPlayhead(idx, frac) { if (idx >= 0) place(idx, frac, false); },
     setGrades(map) {
       const old = grades;
