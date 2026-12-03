@@ -62,6 +62,11 @@ const movers = () => [...view.children].reduce((acc, el) => collect(el, acc), []
 const play = (frames, opts) => movers().map((el) => el.animate(frames, opts));
 
 // troca de aba: a tela atual sai deslizando para o lado da aba, a nova entra do lado oposto (mesma mola da pílula do menu)
+// as fontes das notas do VexFlow carregam sozinhas, depois do primeiro desenho; sem esperar, a primeira pauta sai com medidas erradas (torta) até recarregar
+const fontsReady = Promise.race([
+  import('vexflow').then((m) => (m.VexFlow ?? m.default?.VexFlow ?? m.default).loadFonts('Bravura', 'Academico')).catch(() => {}),
+  new Promise((r) => setTimeout(r, 2500)),
+]);
 async function route() {
   const raw = location.hash.replace(/^#\/?/, '');
   // endereços antigos: #/notas e #/cantar agora são as duas ferramentas da aba Leitura e solfejo
@@ -79,7 +84,7 @@ async function route() {
     else a.removeAttribute('aria-current');
   });
   movePill();
-  const loading = ROUTES[name].load().catch(() => null); // baixa a tela nova enquanto a antiga sai
+  const loading = Promise.all([ROUTES[name].load().catch(() => null), fontsReady]).then(([m]) => m); // baixa a tela nova enquanto a antiga sai
   let outs = [];
   if (animate && hadView && dir) {
     view.style.overflowX = 'clip';
