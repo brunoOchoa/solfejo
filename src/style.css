@@ -215,3 +215,10 @@ html.lite .seg-pill { transition: none; box-shadow: none; }
 @media (prefers-reduced-motion: reduce) { .seg-pill { transition: none; } }
 
 .rd-tool { display: flex; width: fit-content; margin: 4px auto 10px; }
+
+/* barra de posição sobre a pauta: acompanha o tempo, no lugar do destaque azul da nota */
+.staff svg .playhead { pointer-events: none; }
+.staff svg .playhead .ph-bar { fill: var(--brand); }
+.staff svg .playhead .ph-glow { fill: var(--brand); opacity: .22; filter: blur(5px); }
+.staff svg .playhead.glide { transition: transform .16s ease-out; }
+@media (prefers-reduced-motion: reduce) { .staff svg .playhead.glide { transition: none; } }

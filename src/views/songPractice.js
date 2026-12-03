@@ -267,6 +267,13 @@ export function mountSong(root, { defaults, remount }) {
     ctrl.setDetails(details);
     ctrl.setActive(activeIdx);
   }
+  /** barra de posição em tempo real: acha o evento (pausas inclusive) do tempo `beat` e a fração percorrida */
+  function movePlayhead(evs, beat) {
+    if (!ctrl) return;
+    let cur = evs[0];
+    for (const e of evs) { if (e.startBeat <= Math.max(0, beat) + 1e-6) cur = e; else break; }
+    if (cur) ctrl.setPlayhead(cur.idx, (Math.max(0, beat) - cur.startBeat) / cur.beats);
+  }
   function followStaff(idx) {
     const el = ctrl?.noteEl(idx);
     if (!el || staff.scrollHeight <= staff.clientHeight + 2) return;
@@ -436,9 +443,11 @@ export function mountSong(root, { defaults, remount }) {
       const beat = (now - vlat() - run.startPerf) / beatMs();
       if (beat < 0) {
         badge.set({ name: countShow(run.countStart), sub: 'contagem', state: 'count', label: 'Prepare-se' });
+        if (!run.shownCount) { run.shownCount = true; const f = run.evs.find((e) => !e.rest) || run.evs[0]; if (f) setActive(f.idx); }
         raf = requestAnimationFrame(loop);
         return;
       }
+      movePlayhead(run.evs, beat);
       let cur = null;
       for (const e of run.evs) { if (!e.rest && e.startBeat <= beat + 1e-6 && beat < e.startBeat + e.beats) { cur = e; break; } }
       if (cur && cur.idx !== run.shown) {
@@ -599,9 +608,11 @@ export function mountSong(root, { defaults, remount }) {
     if (now >= r.end) { finishTimed(); return; }
     const b = beatMs();
     if (now < r.startPerf) {
+      if (!r.shownCount) { r.shownCount = true; const f = r.evs.find((e) => !e.rest) || r.evs[0]; if (f) setActive(f.idx); }
       badge.set({ name: countShow(r.countStart), sub: 'contagem', state: 'count', label: 'Prepare-se' });
     } else {
       const beat = (now - r.startPerf) / b;
+      movePlayhead(r.evs, beat);
       let cur = null;
       for (const e of r.evs) { if (!e.rest && e.startBeat <= beat + 1e-6 && beat < e.startBeat + e.beats) { cur = e; break; } }
       // última nota já fechada (passou da hora dela + folga): ganha a cor do resultado

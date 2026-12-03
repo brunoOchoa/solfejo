@@ -14,7 +14,7 @@ import {
   getCtx, scheduleClick, scheduleNote, stopAll, setInstrument,
 } from '../music/audio.js';
 import {
-  renderExercise, clefFor, FIGURES, FIGURE_BEATS, FIGURE_NAME,
+  renderExercise, movePlayhead, clefFor, FIGURES, FIGURE_BEATS, FIGURE_NAME,
 } from '../render/exerciseStaff.js';
 import { createPitchGraph } from '../ui/pitchGraph.js';
 import { createFingerboard } from '../ui/fingerboard.js';
@@ -23,7 +23,6 @@ import { createTargetBadge, createDots } from '../ui/targetBadge.js';
 import { load, save, recordSession } from '../storage.js';
 import { swap } from '../ui/motion.js';
 import { hit } from '../ui/fx.js';
-import { highlight } from '../theme.js';
 import { createFocusMode } from '../ui/focusMode.js';
 import { awakeSupported, awakeEnabled, setAwakeEnabled } from '../ui/wake.js';
 import { instrumentField } from './singShared.js';
@@ -417,7 +416,7 @@ function mountNotes(root, { remount }) {
 
   /** Pauta longa rola dentro do próprio quadro (o braço fica sempre à vista): leva a nota atual para o meio dela, sem animação. */
   function followActive() {
-    const el = staff.querySelector(`[fill="${highlight()}" i], [stroke="${highlight()}" i]`);
+    const el = staff.querySelector('.playhead .ph-bar');
     if (!el || staff.scrollHeight <= staff.clientHeight + 2) return;
     const sr = staff.getBoundingClientRect();
     const er = el.getBoundingClientRect();
@@ -833,6 +832,7 @@ function mountNotes(root, { remount }) {
         name: nameOf(i), sub: `nota ${i + 1} de ${r.n}`, state: r.mode === 'timed' ? 'sing' : 'listen',
         label: r.mode === 'timed' ? `${instrIcon()} Toque!` : '🔊 Ouvindo',
       });
+      movePlayhead(staff, i, ((now - r.startPerf) - i * r.slot) / r.slot);
       if (i !== r.shownActive || lastFinal !== r.shownFinal) {
         r.shownActive = i;
         r.shownFinal = lastFinal;

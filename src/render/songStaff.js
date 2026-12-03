@@ -39,6 +39,8 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
   const noteEls = new Map(); // idx do evento → elemento SVG da nota
   const rowOfIdx = new Map();
   const staveNoteOf = new Map(); // idx do evento → StaveNote (para as ligaduras)
+  const xOf = new Map(); // idx do evento → x do centro da cabeça (ou da pausa)
+  const rowBox = new Map(); // linha → { top, bottom, end } para a barra de posição
 
   song.measures.forEach((m, b) => {
     const row = Math.floor(b / perRow);
@@ -85,7 +87,11 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
       noteEls.set(evs[i].idx, n.getSVGElement?.() ?? null);
       rowOfIdx.set(evs[i].idx, row);
       staveNoteOf.set(evs[i].idx, n);
+      let cx;
+      try { cx = evs[i].rest ? n.getAbsoluteX() + 8 : (n.getNoteHeadBeginX() + n.getNoteHeadEndX()) / 2; } catch { cx = null; }
+      if (cx != null && Number.isFinite(cx)) xOf.set(evs[i].idx, cx);
     });
+    rowBox.set(row, { top: stave.getYForLine(0) - 16, bottom: stave.getYForLine(4) + 16, end: x + w - 6 });
     // ligaduras (legato) que começam e terminam neste compasso; o arco fica do lado oposto às hastes
     (song.slurs ?? []).forEach(([a, z]) => {
       const first = staveNoteOf.get(a);
@@ -131,18 +137,46 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
     });
   };
   // destaque da nota atual: cor viva (azul, que não se confunde com as cores de acerto)
-  const vivid = () => (effectiveTheme() === 'light' ? '#1769ff' : '#5cc8ff');
+  // barra de posição: fina, com brilho suave, desliza sobre a pauta acompanhando o tempo
+  const NS = 'http://www.w3.org/2000/svg';
+  const ph = document.createElementNS(NS, 'g');
+  ph.setAttribute('class', 'playhead');
+  ph.style.display = 'none';
+  const phGlow = document.createElementNS(NS, 'rect');
+  phGlow.setAttribute('class', 'ph-glow');
+  const phBar = document.createElementNS(NS, 'rect');
+  phBar.setAttribute('class', 'ph-bar');
+  phBar.setAttribute('width', '2.5'); phBar.setAttribute('x', '-1.25'); phBar.setAttribute('rx', '1.25');
+  phGlow.setAttribute('width', '22'); phGlow.setAttribute('x', '-11'); phGlow.setAttribute('rx', '11');
+  ph.append(phGlow, phBar);
+  svg.appendChild(ph);
+  const place = (idx, frac, glide) => {
+    const row = rowOfIdx.get(idx);
+    const x0 = xOf.get(idx);
+    const box = rowBox.get(row);
+    if (x0 == null || !box) return;
+    const nx = rowOfIdx.get(idx + 1) === row ? xOf.get(idx + 1) : null;
+    const x1 = nx ?? Math.min(box.end, x0 + 30);
+    const x = x0 + Math.max(0, Math.min(1, frac)) * (x1 - x0);
+    ph.classList.toggle('glide', !!glide);
+    ph.style.display = '';
+    ph.setAttribute('transform', `translate(${x.toFixed(1)},0)`);
+    for (const r of [phBar, phGlow]) { r.setAttribute('y', box.top); r.setAttribute('height', box.bottom - box.top); }
+  };
   let active = -1;
   let grades = {};
   let detailG = null;
-  const colorOf = (idx) => (grades[idx] ? GRADE_COLOR[grades[idx]] : idx === active ? vivid() : null);
+  const colorOf = (idx) => (grades[idx] ? GRADE_COLOR[grades[idx]] : null);
   return {
     setActive(idx) {
       const prev = active;
       active = idx;
       if (prev >= 0) paint(prev, colorOf(prev));
       if (idx >= 0) paint(idx, colorOf(idx));
+      if (idx >= 0) place(idx, 0, true); else ph.style.display = 'none';
     },
+    /** posição por tempo: a nota idx e a fração (0–1) já percorrida dela; a barra desliza até a próxima nota */
+    setPlayhead(idx, frac) { if (idx >= 0) place(idx, frac, false); },
     setGrades(map) {
       const old = grades;
       grades = map || {};
