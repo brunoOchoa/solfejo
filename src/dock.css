@@ -71,8 +71,8 @@
     grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: auto; min-height: 0; align-content: center; justify-items: center;
     padding: var(--s-5, 24px) var(--s-4) calc(var(--s-5, 24px) + 4px); row-gap: var(--s-2); text-align: center;
   }
-  .song-grid:not(:has(.no-board)) .live > * { grid-column: 1 !important; grid-row: auto !important; width: 100%; text-align: center; }
-  .song-grid:not(:has(.no-board)) .live .live-top .target-badge { grid-column: 1 !important; grid-row: auto !important; width: min(100%, 220px); min-height: 104px; height: auto; background: var(--card); margin-bottom: var(--s-2); }
+  .song-grid:not(:has(.no-board)) .live > *, .song-grid:not(:has(.no-board)) .live .live-info .status.big, .song-grid:not(:has(.no-board)) .live > .feedback { grid-column: 1 !important; grid-row: auto !important; width: 100%; text-align: center !important; justify-content: center !important; }
+  .song-grid:not(:has(.no-board)) .live .live-top .target-badge { grid-column: 1 !important; grid-row: auto !important; width: min(100%, 220px); min-height: 0; height: 124px; box-sizing: border-box; background: var(--card); margin-bottom: var(--s-2); }
   .song-grid:not(:has(.no-board)) .live .live-top .tb-name { font-size: 3rem; }
   .song-grid:not(:has(.no-board)) .live .live-top .tb-sub { font-size: .76rem; }
   .song-grid:not(:has(.no-board)) .live .live-top .target-badge:has(.pill[hidden]):has(.tb-name[hidden])::before { font-size: 2.4rem; }
