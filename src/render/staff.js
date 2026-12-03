@@ -33,6 +33,9 @@ export function renderNote(el, { pitch, clef, keyN }) {
   svg.removeAttribute('height');
   svg.style.width = '100%'; // o VexFlow grava px inline; sem isso a partitura não encolhe no celular
   svg.style.height = 'auto';
+  svg.style.maxWidth = '440px'; // uma nota só: em tela larga a pauta não cresce sem fim (ficaria enorme e fora de proporção)
+  svg.style.margin = '0 auto';
+  svg.style.display = 'block';
   svg.setAttribute('role', 'img');
   svg.setAttribute('aria-label', 'Partitura com uma nota para identificar');
 }
