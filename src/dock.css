@@ -24,28 +24,29 @@
 
   /* ---- acabamento: a faixa tem sempre o mesmo tamanho e o mesmo desenho, com ou sem nota, mensagem ou resultado ---- */
   .inst-grid > .inst-side > .live {
-    grid-template-columns: 92px minmax(0, 1fr) auto; grid-template-rows: auto auto 6px; column-gap: var(--s-4); row-gap: 2px;
-    min-height: 92px; padding: var(--s-3) var(--s-4) var(--s-3); border-radius: var(--r-lg, 18px); overflow: hidden; position: sticky;
+    grid-template-columns: 120px minmax(0, 1fr) auto; grid-template-rows: auto auto auto 4px; column-gap: var(--s-4); row-gap: 4px;
+    min-height: 120px; padding: var(--s-4) var(--s-4) calc(var(--s-4) + 4px); overflow: hidden; align-content: center;
   }
   .inst-grid .live > .live-top { display: contents; }
   .inst-grid .live .live-top .target-badge {
-    grid-column: 1; grid-row: 1 / span 2; display: grid !important; place-content: center; width: 92px; height: 56px; min-height: 0; padding: 0;
-    border-radius: 14px; background: var(--bg); border: 1px solid var(--line);
+    grid-column: 1; grid-row: 1 / span 3; display: grid !important; place-content: center; width: 120px; height: auto; min-height: 88px; padding: 6px 8px; margin: 0; gap: 2px; overflow: hidden;
+    border-radius: 16px; background: var(--bg); border: 1px solid var(--line); align-self: center;
   }
   .inst-grid .live .live-top .target-badge:has(.pill[hidden]):has(.tb-name[hidden]) > * { display: none; }
-  .inst-grid .live .live-top .target-badge:has(.pill[hidden]):has(.tb-name[hidden])::before { content: '♪'; font-size: 1.5rem; color: var(--muted); opacity: .45; }
-  .inst-grid .live .live-top .tb-name { font-size: 1.7rem; line-height: 1.05; }
-  .inst-grid .live .live-top .tb-sub { font-size: .62rem; }
-  .inst-grid .live > .live-top > .live-info { grid-column: 2; grid-row: 1; align-self: end; min-height: 1.5em; }
-  .inst-grid .live .live-info .status.big { font-size: .86rem; font-weight: 600; color: var(--ink); line-height: 1.3; min-height: 1.3em; }
+  .inst-grid .live .live-top .target-badge:has(.pill[hidden]):has(.tb-name[hidden])::before { content: '♪'; font-size: 1.8rem; color: var(--muted); opacity: .45; }
+  .inst-grid .live .live-top .tb-name { font-size: 2rem; line-height: 1.05; }
+  .inst-grid .live .live-top .tb-sub { font-size: .66rem; line-height: 1.2; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .inst-grid .live .live-top .target-badge .pill { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .inst-grid .live > .live-top > .live-info { grid-column: 2; grid-row: 1; align-self: end; min-height: 0; }
+  .inst-grid .live .live-info .status.big { font-size: .92rem; font-weight: 600; color: var(--ink); line-height: 1.35; min-height: 1.35em; }
   .inst-grid > .inst-side > .live > .feedback, .inst-grid > .inst-side > .live > .feedback:empty {
-    display: block; grid-column: 2; grid-row: 2; align-self: start; min-height: 1.3em; font-size: .86rem; font-weight: 600; line-height: 1.3;
+    display: block; grid-column: 2; grid-row: 2; align-self: start; min-height: 1.4em; font-size: .95rem; font-weight: 600; line-height: 1.4;
   }
   .inst-grid .live > .chord-msg:empty { display: none; }
-  .inst-grid .live > .chord-msg:not(:empty) { grid-column: 2; grid-row: 2; }
-  .inst-grid .live > .actions { grid-column: 3; grid-row: 1 / span 2; gap: var(--s-2); }
-  .inst-grid .live .actions .btn { min-height: 44px; border-radius: 12px; }
-  .inst-grid .live .actions .btn.primary { padding: 0 22px; font-size: .95rem; margin: 0; width: auto; box-shadow: 0 3px 0 color-mix(in srgb, var(--brand) 55%, #000), 0 6px 16px var(--brand-soft); }
-  .inst-grid .live .actions-sub .btn { padding: 0 14px; font-size: .82rem; }
-  .inst-grid .live > .hold-bar { grid-column: 1 / -1; grid-row: 3; height: 4px; margin: var(--s-2) calc(-1 * var(--s-4)) calc(-1 * var(--s-3)); border-radius: 0; background: color-mix(in srgb, var(--line) 70%, transparent); }
+  .inst-grid .live > .chord-msg:not(:empty) { grid-column: 2; grid-row: 3; align-self: start; }
+  .inst-grid .live > .actions { grid-column: 3; grid-row: 1 / span 3; align-self: center; gap: var(--s-2); }
+  .inst-grid .live .actions .btn { min-height: 46px; border-radius: 12px; }
+  .inst-grid .live .actions .btn.primary { padding: 0 24px; font-size: 1rem; margin: 0; width: auto; }
+  .inst-grid .live .actions-sub .btn { padding: 0 16px; font-size: .88rem; }
+  .inst-grid .live > .hold-bar { grid-column: 1 / -1; grid-row: 4; height: 4px; margin: 0 calc(-1 * var(--s-4)) calc(-1 * (var(--s-4) + 4px)); border-radius: 0; background: color-mix(in srgb, var(--line) 70%, transparent); align-self: end; }
 }
