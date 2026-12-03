@@ -85,5 +85,9 @@
   .song-grid:not(:has(.no-board)) .live .actions-sub .btn { flex: 1 1 auto; }
   .song-grid:not(:has(.no-board)) .live > .hold-bar { position: absolute; left: 0; right: 0; bottom: 0; width: auto; margin: 0; }
   .song-grid:not(:has(.no-board)) .live > .feedback, .song-grid:not(:has(.no-board)) .live > .feedback:empty { min-height: 1.6em; } /* reserva a linha: nada se mexe quando aparece o resultado */
-  .song-grid:not(:has(.no-board)) .live .live-info .status.big { min-height: 1.6em; }
+  /* a mensagem ("Parado.", "Prepare-se"…) tem sempre duas linhas reservadas: aparecendo, sumindo ou trocando de texto, nada se mexe */
+  .song-grid:not(:has(.no-board)) .live .live-info .status.big, .song-grid:not(:has(.no-board)) .live .live-info .status.big:empty {
+    display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; height: 2.7em; min-height: 2.7em; align-items: center;
+  }
+  .song-grid:not(:has(.no-board)) .live > .live-top > .live-info { min-height: 2.7em; }
 }
