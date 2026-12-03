@@ -133,9 +133,9 @@ export function mountNotes(root) {
       ),
       h('div', { class: 'hold-bar', role: 'progressbar', 'aria-label': 'Progresso da sessão' }, h('div', { class: 'hold-fill in', style: `width:${pctDone}%` })),
     );
-    const staff = h('div', { class: 'staff paper' });
+    const staff = h('div', { class: 'staff paper reading-staff' });
     gameL.append(staff);
-    renderNote(staff, q);
+    renderNote(staff, { ...q, maxWidth: 640 });
 
     const fb = h('div', { class: `feedback ${answered ? (q.result ? 'ok' : 'err') : ''}`, 'aria-live': 'polite' });
     if (answered) {

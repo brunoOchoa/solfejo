@@ -222,3 +222,6 @@ html.lite .seg-pill { transition: none; box-shadow: none; }
 .staff svg .playhead .ph-glow { fill: var(--brand); opacity: .14; filter: blur(5px); }
 .staff svg .playhead.glide { transition: transform .16s ease-out; }
 @media (prefers-reduced-motion: reduce) { .staff svg .playhead.glide { transition: none; } }
+
+/* Leitura de notas: a pauta usa a largura do cartão (era uma caixa pequena no meio) */
+.staff.paper.reading-staff { max-width: 760px; width: 100%; padding: 8px 0; }
