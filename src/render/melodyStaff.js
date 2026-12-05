@@ -1,4 +1,5 @@
 import { Renderer, Stave, StaveNote, Voice, Formatter, Accidental, Annotation, Barline } from 'vexflow';
+import { drawNameRow } from './nameRow.js';
 import { placeByTime } from './timeLayout.js';
 import { vexKey, vexKeySignature, noteName } from '../music/theory.js';
 
@@ -27,6 +28,8 @@ export function renderMelody(el, { notes, keyN, grades = null, names = true, act
   const ctx = renderer.getContext();
 
   let idx = 0;
+  const rowNames = [];
+  let pendingPitch = [];
   const xs = [];
   const rowOfNote = [];
   const boxes = [];
@@ -42,13 +45,12 @@ export function renderMelody(el, { notes, keyN, grades = null, names = true, act
     if (col === 0) stave.setBegBarType(Barline.type.NONE);
     stave.setContext(ctx).draw();
 
+    pendingPitch = [];
     const vexNotes = group.map((pitch) => {
       const n = new StaveNote({ keys: [vexKey(pitch)], duration: 'q', clef: 'treble' });
       const color = grades ? COLORS[grades[idx]] : null;
       if (color) n.setStyle({ fillStyle: color, strokeStyle: color });
-      if (names) {
-        n.addModifier(new Annotation(noteName(pitch)).setVerticalJustification(Annotation.VerticalJustify.BOTTOM).setFont('Sora, sans-serif', 12, '600'), 0);
-      }
+      pendingPitch.push(pitch);
       idx++;
       return n;
     });
@@ -63,8 +65,17 @@ export function renderMelody(el, { notes, keyN, grades = null, names = true, act
       try { cx = (n.getNoteHeadBeginX() + n.getNoteHeadEndX()) / 2; } catch { /* sem posição */ }
       xs.push(cx); rowOfNote.push(row);
     });
+    if (names) {
+      vexNotes.forEach((n, k) => {
+        let cx = null;
+        try { cx = (n.getNoteHeadBeginX() + n.getNoteHeadEndX()) / 2; } catch { /* sem posição */ }
+        if (cx != null) (rowNames[row] ??= []).push({ x: cx, headY: n.getYs()[0], text: noteName(pendingPitch[k]) });
+      });
+    }
     boxes[row] = { top: stave.getYForLine(0) - 16, bottom: stave.getYForLine(4) + 16, end: x + staveW - 6 };
   });
+
+  rowNames.forEach((items, r) => { if (items) drawNameRow(el.querySelector('svg'), items, boxes[r].bottom - 16); });
 
   el.style.removeProperty('width'); // o VexFlow grava a largura no contêiner; sem isso a pauta trava no tamanho medido e encolhe a cada redesenho
   el.style.removeProperty('height');

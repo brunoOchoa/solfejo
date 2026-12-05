@@ -1,6 +1,7 @@
 import {
   Renderer, Stave, StaveNote, Voice, Formatter, Accidental, Annotation, Beam, Fraction, Barline,
 } from 'vexflow';
+import { drawNameRow } from './nameRow.js';
 import { placeByTime } from './timeLayout.js';
 import { vexKey, vexKeySignature, noteName } from '../music/theory.js';
 
@@ -66,6 +67,8 @@ export function renderExercise(el, {
   const rowOfNote = [];
   const boxes = [];
   let noteStart0 = null;
+  const rowItems = []; // por linha: nomes e rótulos de resultado, desenhados numa linha fixa
+  let pending = [];
   measures.forEach((group, m) => {
     const row = Math.floor(m / perRow);
     const col = m % perRow;
@@ -84,6 +87,7 @@ export function renderExercise(el, {
     if (col === 0) { if (row === 0) noteStart0 = stave.getNoteStartX() - x; else if (noteStart0 != null) stave.setNoteStartX(x + noteStart0); }
     stave.setContext(ctx).draw();
 
+    pending = [];
     const vexNotes = group.map((pitch) => {
       const n = new StaveNote({ keys: [vexKey(pitch)], duration: figure, clef });
       const color = grades && grades[idx] ? COLORS[grades[idx]] : null;
@@ -91,11 +95,7 @@ export function renderExercise(el, {
         n.setStyle({ fillStyle: color, strokeStyle: color });
         n.setKeyStyle(0, { fillStyle: color, strokeStyle: color }); // cabeça da nota
       }
-      if (names) {
-        n.addModifier(new Annotation(noteName(pitch)).setVerticalJustification(Annotation.VerticalJustify.BOTTOM).setFont('Sora, sans-serif', 12, '600'), 0);
-      }
-      const lb = labels?.[idx];
-      if (lb) n.addModifier(new Annotation(lb).setVerticalJustification(Annotation.VerticalJustify.BOTTOM).setFont('JetBrains Mono, monospace', 10, 'bold'), 0);
+      pending.push({ pitch, i: idx });
       idx++;
       return n;
     });
@@ -112,7 +112,22 @@ export function renderExercise(el, {
       try { cx = (n.getNoteHeadBeginX() + n.getNoteHeadEndX()) / 2; } catch { /* sem posição */ }
       xs.push(cx); rowOfNote.push(row);
     });
+    vexNotes.forEach((n, k) => {
+      const p = pending[k];
+      let cx = null;
+      try { cx = (n.getNoteHeadBeginX() + n.getNoteHeadEndX()) / 2; } catch { /* sem posição */ }
+      if (cx != null) (rowItems[row] ??= []).push({ x: cx, headY: n.getYs()[0], pitch: p.pitch, i: p.i });
+    });
     boxes[row] = { top: stave.getYForLine(0) - 16, bottom: stave.getYForLine(4) + 16, end: x + staveW - 6 };
+  });
+
+  rowItems.forEach((items, r) => {
+    if (!items) return;
+    const sv = el.querySelector('svg');
+    const bottom = boxes[r].bottom - 16;
+    const base = names ? drawNameRow(sv, items.map((i) => ({ x: i.x, headY: i.headY, text: noteName(i.pitch) })), bottom) : bottom + 36;
+    const lbs = items.filter((i) => labels?.[i.i]).map((i) => ({ x: i.x, headY: i.headY, text: labels[i.i] }));
+    if (lbs.length) drawNameRow(sv, lbs, bottom, { size: 10, family: 'JetBrains Mono, monospace', weight: '700', minBaseline: names ? base + 15 : base });
   });
 
   // rótulos de resultado: a regra de CSS da pauta pinta todo texto da cor da tinta; aqui recolorimos pelo símbolo

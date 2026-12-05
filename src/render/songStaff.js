@@ -2,6 +2,7 @@
 import {
   Renderer, Stave, StaveNote, Voice, Formatter, Accidental, Annotation, Beam, Fraction, Dot, Barline,
 } from 'vexflow';
+import { drawNameRow } from './nameRow.js';
 import { placeByTime } from './timeLayout.js';
 import { effectiveTheme } from '../theme.js';
 import { vexKey, vexKeySignature, noteName } from '../music/theory.js';
@@ -44,6 +45,8 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
   const rowBox = new Map(); // linha → { top, bottom, end } para a barra de posição
 
   let noteStart0 = null;
+  const rowNames = []; // por linha: nomes das notas para a linha fixa
+  const nameY = new Map(); // idx → y da linha de nomes (os detalhes de cents/ms ficam abaixo)
   song.measures.forEach((m, b) => {
     const row = Math.floor(b / perRow);
     const col = b % perRow;
@@ -71,7 +74,6 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
       const n = new StaveNote({ keys: [rest ? 'b/4' : vexKey(e.pitch)], duration: `${codeOf(e.beats)}${rest ? 'r' : ''}`, clef: 'treble' });
       if (codeOf(e.beats).endsWith('d')) Dot.buildAndAttach([n], { all: true });
       if (!rest && fingers) n.addModifier(new Annotation(String(e.finger)).setVerticalJustification(Annotation.VerticalJustify.TOP).setFont('JetBrains Mono, monospace', 11, 'bold'), 0);
-      if (!rest && names) n.addModifier(new Annotation(noteName(e.pitch)).setVerticalJustification(Annotation.VerticalJustify.BOTTOM).setFont('Sora, sans-serif', 12, '600'), 0);
       return n;
     });
     const voice = new Voice({ numBeats: num, beatValue: den }).setStrict(false).addTickables(notes);
@@ -93,6 +95,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
       let cx;
       try { cx = evs[i].rest ? n.getAbsoluteX() + 8 : (n.getNoteHeadBeginX() + n.getNoteHeadEndX()) / 2; } catch { cx = null; }
       if (cx != null && Number.isFinite(cx)) xOf.set(evs[i].idx, cx);
+      if (names && !evs[i].rest && cx != null) (rowNames[row] ??= []).push({ x: cx, headY: n.getYs()[0], text: noteName(evs[i].pitch), idx: evs[i].idx });
     });
     rowBox.set(row, { top: stave.getYForLine(0) - 16, bottom: stave.getYForLine(4) + 16, end: x + w - 6 });
     // ligaduras (legato) que começam e terminam neste compasso; o arco fica do lado oposto às hastes
@@ -115,6 +118,12 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
       path.setAttribute('class', 'slur');
       el.querySelector('svg').appendChild(path);
     });
+  });
+
+  rowNames.forEach((items, r) => {
+    if (!items) return;
+    const base = drawNameRow(el.querySelector('svg'), items, rowBox.get(r).bottom - 16);
+    items.forEach((i) => nameY.set(i.idx, base));
   });
 
   el.style.removeProperty('width');
@@ -217,8 +226,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
         try { bb = g.getBBox(); hb = g.querySelector(':scope > .vf-notehead')?.getBBox() ?? bb; } catch { return; }
         const cx = hb.x + hb.width / 2;
         const headY = staveNoteOf.get(Number(k))?.getYs?.()[0] ?? (hb.y + hb.height / 2);
-        let low = headY + 14; // abaixo da nota; se há nome da nota (anotação), abaixo dele
-        g.querySelectorAll('.vf-annotation text').forEach((t) => { try { const b2 = t.getBBox(); if (b2.y > headY) low = Math.max(low, b2.y + b2.height); } catch { /* ignora */ } });
+        const low = nameY.has(Number(k)) ? nameY.get(Number(k)) + 4 : headY + 14; // abaixo da linha de nomes, se houver
         const y = low + 10;
         if (d.cents == null) { txt(cx, y, '—', GRADE_COLOR.none); return; }
         const a = Math.abs(d.cents);
