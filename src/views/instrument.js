@@ -1,5 +1,6 @@
 // Prática de instrumento (teclado, violino, violão): escalas, terças, quintas e arpejos.
 // O microfone escuta o que você toca e valida nota a nota, sem tempo (espera cada nota) ou no tempo do metrônomo.
+import { withStaffTransition } from '../ui/staffTransition.js';
 import { h, field, select, checkbox, isFormTarget } from '../dom.js';
 import {
   MAX_ACCIDENTALS, noteName, midiOf, transpose, pitchClassName,
@@ -293,7 +294,7 @@ function mountNotes(root, { remount }) {
   const metroRow = h('div'); // o andamento agora fica na faixa do exercício; o elemento só guarda o estado "escondido"
   const staffCard = h('section', { class: 'card staff-card' }, chips, staff, graph.el);
   const staffOnly = () => cfg.showBoard === false && !cfg.names;
-  const btnStaff = staffOnlyButton(staffOnly, (v) => update(v ? { showBoard: false, names: false } : { showBoard: true, names: true }, false));
+  const btnStaff = staffOnlyButton(staffOnly, (v) => withStaffTransition(() => update(v ? { showBoard: false, names: false } : { showBoard: true, names: true }, false)));
   const liveCard = h('section', { class: 'card live' },
     h('div', { class: 'live-top' }, badge.el, h('div', { class: 'live-info' }, dots.el, status)),
     hold, feedback,
@@ -312,7 +313,7 @@ function mountNotes(root, { remount }) {
     createPracticeBar([modeTabs], [micGroup(btnMic, meter.el), createVolumeControl({ iconOnly: true }).el, focus.btn, btnStaff, rows.btn, btnQuick, btnCfg]),
     quick,
     rows.fab,
-    h('div', { class: 'inst-grid' }, staffCard, h('div', { class: 'inst-side' }, liveCard, result)),
+    h('div', { class: `inst-grid${cfg.instr === 'violin' ? ' song-grid' : ''}` }, staffCard, h('div', { class: 'inst-side' }, liveCard, result)),
     scrim, drawer, focus.exit,
   );
 

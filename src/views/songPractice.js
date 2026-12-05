@@ -1,5 +1,6 @@
 // Praticar músicas no violino: a pauta da música inteira + o braço com as notas do trecho.
 // Modos: Ouvir (o app toca), Guiado (espera cada nota) e Tocar junto (no tempo, com metrônomo e/ou piano de acompanhamento).
+import { withStaffTransition } from '../ui/staffTransition.js';
 import { h, field, select, isFormTarget } from '../dom.js';
 import {
   SONGS, getSong, EXERCISES, getExercise, exerciseFamilies, variantsOf,
@@ -208,11 +209,7 @@ export function mountSong(root, { defaults, remount }) {
   const staffOnly = () => cfg.showBoard === false && !cfg.songNames;
   const btnStaff = staffOnlyButton(staffOnly, (v) => {
     const go = () => update(v ? { showBoard: false, songNames: false } : { showBoard: true, songNames: true });
-    // PC: transição de tela suave (o painel e a pauta deslizam); onde não há suporte ou com "reduzir movimento", troca direto
-    if (!document.startViewTransition || !matchMedia('(min-width: 961px)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) { go(); return; }
-    const root = document.documentElement;
-    root.classList.add('vt-staff');
-    document.startViewTransition(go).finished.finally(() => root.classList.remove('vt-staff'));
+    withStaffTransition(go);
   });
   const btnCfg = iconButton('ajustes', 'Ajustes', () => toggleDrawer(true), { 'aria-haspopup': 'dialog' });
   const focus = createFocusMode({ iconOnly: true, onChange: () => setTimeout(() => drawStaff(), 60) });
