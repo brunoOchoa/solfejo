@@ -233,6 +233,26 @@ const DEFS = [
     harmony: ['D', 'D', 'D', 'G', 'D', 'D', 'D', 'G', 'D', 'A', 'D', 'G', 'A', 'D', 'D', 'G', 'D'],
     piano: ALLEGRETTO_PIANO,
   },
+  {
+    id: 'andantino',
+    volume: 1,
+    title: 'Andantino',
+    pt: 'Andantino (um pouco mais lento que o andante)',
+    origin: 'Suzuki, Violin School vol. 1 (transcrição para estudo; confira os direitos antes de divulgar)',
+    level: 2,
+    keyN: 2, // Ré maior: 2 sustenidos
+    meter: [2, 2],
+    timeSymbol: 'C|', // tempo alla breve
+    tempo: 84,
+    tags: ['1ª posição', 'colcheias', 'Ré maior', 'dinâmica'],
+    notation: [
+      'F#4e G4e A4q G4e F#4e E4q | F#4e E4e D4q E4h | F#4e G4e A4q B4e C#5e D5q | D5e C#5e B4q A4h',
+      'F#4e G4e A4q G4e F#4e E4q | F#4e E4e D4q E4h | F#4e G4e A4q B4e C#5e D5q | G4e F#4e E4q D4h',
+      'F#5q F#5q D5q A4q | B4e C#5e D5q A4h | E5q D5q C#5q B4q | A4q G4q F#4q E4q',
+      'F#4e G4e A4q G4e F#4e E4q | F#4e E4e D4q E4h | F#4e G4e A4q B4e C#5e D5q | G4e F#4e E4q D4h',
+    ].join(' | '),
+    harmony: ['D', 'D', 'D', 'A', 'D', 'D', 'D', 'A', 'D', 'G', 'A', 'A', 'D', 'D', 'D', 'A'],
+  },
 ];
 
 export const SONGS = DEFS.map(buildSong);
