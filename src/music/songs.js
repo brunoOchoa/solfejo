@@ -106,6 +106,27 @@ export function buildSong(def) {
   };
 }
 
+// ---- acompanhamento do Allegretto (piano) ---------------------------------------------------------------------
+const AL_CHORD = { D: 'D4+F#4+A4', G: 'D4+G4+B4', A: 'C#4+E4+A4' };
+const AL_BASS = { D: 'D3', G: 'G2', A: 'A2' };
+// compasso com um acorde por meio compasso (X | Y): direita no 2º e 4º tempo, esquerda no 1º e 3º
+const alBar = (x, y) => ({ rh: `rq ${AL_CHORD[x]}q rq ${AL_CHORD[y]}q`, lh: `${AL_BASS[x]}q rq ${AL_BASS[y]}q rq` });
+// arpejo de colcheias (pausa + 7 notas, em duas notas por vez para não confundir o microfone): lista dos 7 pares
+const alArp = (pairs, lh) => ({ rh: `re ${pairs.map((p) => `${p}e`).join(' ')}`, lh });
+const AL_A = ['A3+E4', 'C#4+E4', 'A3+E4', 'C#4+E4', 'A3+E4', 'C#4+E4', 'A3+E4'];
+const AL_D = ['F#3+D4', 'A3+D4', 'F#3+D4', 'A3+D4', 'F#3+D4', 'A3+D4', 'F#3+D4'];
+const AL_GA = ['G3+D4', 'B3+D4', 'G3+D4', 'A3+E4', 'C#4+E4', 'A3+E4', 'C#4+E4'];
+const AL_BARS = [
+  { rh: 'rw', lh: 'rw' }, // anacruse: o piano espera
+  alBar('D', 'G'), alBar('D', 'D'), alBar('G', 'A'), alBar('D', 'A'),
+  alBar('D', 'G'), alBar('D', 'D'), alBar('G', 'A'),
+  { rh: `${AL_CHORD.D}q rh rq`, lh: 'D3q A2q D2q rq' },
+  alArp(AL_A, 'A2w'), alArp(AL_D, 'D3w'), alArp(AL_GA, 'G2h A2h'), alArp(AL_A, 'A2w'),
+  alBar('D', 'G'), alBar('D', 'D'), alBar('G', 'A'),
+  { rh: `${AL_CHORD.D}h rh`, lh: 'D3q A2q D2q rq' },
+];
+const ALLEGRETTO_PIANO = { rh: AL_BARS.map((b) => b.rh).join(' | '), lh: AL_BARS.map((b) => b.lh).join(' | ') };
+
 // ---- catálogo ------------------------------------------------------------------------------------------------
 const DEFS = [
   {
@@ -207,8 +228,10 @@ const DEFS = [
       'E4q A3e A3e A3q E4e G4e | F#4q D4e D4e D4q F#4e A4e | G4q G4e B4e A4q C#5e D5e | A4q G4e F#4e E4q D4e E4e',
       'F#4q F#4e A4e G4q G4e B4e | A4q A4e G4e F#4q F#4e A4e | G4q G4e F#4e E4q F#4e E4e | D4h rq zq',
     ].join(' | '),
-    // acordes simples (I–IV–V em Ré maior), um por compasso, só para o acompanhamento em "Só piano"
-    harmony: ['D', 'D', 'D', 'G', 'A', 'D', 'D', 'G', 'A', 'A', 'D', 'A', 'A', 'D', 'D', 'G', 'D'],
+    // acompanhamento de piano escrito por nós, com a mesma textura do livro: a direita faz acordes no 2º e no 4º tempo
+    // (pausa no 1º e no 3º), a esquerda faz o baixo no 1º e no 3º; no trecho do meio, arpejos de colcheias sobre baixo longo.
+    harmony: ['D', 'D', 'D', 'G', 'D', 'D', 'D', 'G', 'D', 'A', 'D', 'G', 'A', 'D', 'D', 'G', 'D'],
+    piano: ALLEGRETTO_PIANO,
   },
 ];
 
