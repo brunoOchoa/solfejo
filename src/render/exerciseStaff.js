@@ -46,11 +46,14 @@ export function renderExercise(el, {
 
   // largura mínima de desenho (o SVG encolhe via viewBox): 8 colcheias + armadura não cabem em menos
   // big (só pauta): desenha em largura menor, então o SVG sobe de escala e a pauta fica maior na tela
-  const width = Math.max(MIN_DRAW[figure], Math.round(Math.min(el.clientWidth || 640, 900) * (big ? 0.62 : 1)));
-  const maxNotesRow = width >= 880 ? 16 : width >= 560 ? 8 : 4;
-  const perRow = Math.max(1, Math.min(4, Math.floor(maxNotesRow / perMeasure), measures.length));
-  const rows = Math.ceil(measures.length / perRow);
-  const staveW = (width - 20) / perRow;
+  const width = Math.max(MIN_DRAW[figure], Math.round(Math.min(el.clientWidth || 640, 1100) * (big ? 0.62 : 1)));
+  // quantos compassos cabem por linha (como nas músicas): cada nota pede uns 26 px; a clave e a armadura ocupam o início de cada linha
+  const EXTRA_FIRST = 84;
+  const EXTRA_TIME = 26;
+  const minBar = Math.max(96, perMeasure * 26 + 40);
+  const fit = Math.max(1, Math.min(6, Math.floor((width - 20 - EXTRA_FIRST - EXTRA_TIME) / minBar)));
+  const rows = Math.ceil(measures.length / fit);
+  const perRow = Math.ceil(measures.length / rows); // equilibra as linhas: sem uma última linha com um compasso só
   const height = rows * rowH + 20;
 
   const renderer = new Renderer(el, Renderer.Backends.SVG);
@@ -64,7 +67,11 @@ export function renderExercise(el, {
   measures.forEach((group, m) => {
     const row = Math.floor(m / perRow);
     const col = m % perRow;
-    const x = 10 + col * staveW;
+    const inRow = Math.min(perRow, measures.length - row * perRow);
+    const extra = EXTRA_FIRST + (row === 0 ? EXTRA_TIME : 0);
+    const base = (width - 20 - extra) / inRow; // compassos da linha com a mesma largura útil; o 1º ganha o espaço da clave
+    const staveW = col === 0 ? base + extra : base;
+    const x = 10 + (col === 0 ? 0 : extra + col * base);
     const y = row * rowH + top - 22 + 22;
 
     const stave = new Stave(x, y, staveW);
