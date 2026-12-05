@@ -60,6 +60,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
     // as notas começam no mesmo x em todas as linhas (a 1ª linha tem a fórmula de compasso; as outras reservam o mesmo espaço)
     if (col === 0) { if (row === 0) noteStart0 = stave.getNoteStartX() - x; else if (noteStart0 != null) stave.setNoteStartX(x + noteStart0); }
     if (b === song.bars - 1) stave.setEndBarType(Barline.type.END);
+    if (col === 0) stave.setBegBarType(Barline.type.NONE); // sem a barra solta antes da clave: a barra só separa compassos
     stave.setContext(ctx).draw();
 
     const evs = song.events.filter((e) => e.bar === b);

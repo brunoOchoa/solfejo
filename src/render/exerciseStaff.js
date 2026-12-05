@@ -1,5 +1,5 @@
 import {
-  Renderer, Stave, StaveNote, Voice, Formatter, Accidental, Annotation, Beam, Fraction,
+  Renderer, Stave, StaveNote, Voice, Formatter, Accidental, Annotation, Beam, Fraction, Barline,
 } from 'vexflow';
 import { vexKey, vexKeySignature, noteName } from '../music/theory.js';
 
@@ -80,6 +80,7 @@ export function renderExercise(el, {
     if (m === 0) stave.addTimeSignature('4/4');
     // as notas começam no mesmo x em todas as linhas
     if (col === 0) { if (row === 0) noteStart0 = stave.getNoteStartX() - x; else if (noteStart0 != null) stave.setNoteStartX(x + noteStart0); }
+    if (col === 0) stave.setBegBarType(Barline.type.NONE); // sem a barra solta antes da clave: a barra só separa compassos
     stave.setContext(ctx).draw();
 
     const vexNotes = group.map((pitch) => {
