@@ -31,7 +31,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
   const fit = Math.max(1, Math.min(6, Math.floor((width - 20 - EXTRA_FIRST - EXTRA_TIME) / minBar)));
   const rows = Math.ceil(song.bars / fit);
   const perRow = Math.ceil(song.bars / rows); // equilibra: evita uma última linha com um compasso só
-  const top = 26 + (fingers ? 16 : 0);
+  const top = 12 + (fingers ? 0 : 8); // margem acima da pauta; os dedos ficam a ~24 px da 1ª linha, então o espaço branco acima é pequeno
   // altura de cada linha: tudo o que pertence a ela (dedos, pauta, nomes, detalhes) cabe dentro, para a janela de duas linhas cortar exatamente entre elas
   const rowH = top + 84 + (names ? 46 : 14) + (details ? 22 : 0); // details: espaço para cents/ms sob cada nota
   const height = rows * rowH + 20;
