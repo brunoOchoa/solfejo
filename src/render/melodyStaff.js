@@ -45,7 +45,7 @@ export function renderMelody(el, { notes, keyN, grades = null, names = true, act
       const color = grades ? COLORS[grades[idx]] : null;
       if (color) n.setStyle({ fillStyle: color, strokeStyle: color });
       if (names) {
-        n.addModifier(new Annotation(noteName(pitch)).setVerticalJustification(Annotation.VerticalJustify.BOTTOM), 0);
+        n.addModifier(new Annotation(noteName(pitch)).setVerticalJustification(Annotation.VerticalJustify.BOTTOM).setFont('Sora, sans-serif', 12, '600'), 0);
       }
       idx++;
       return n;

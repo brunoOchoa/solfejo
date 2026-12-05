@@ -87,7 +87,7 @@ export function renderExercise(el, {
         n.setKeyStyle(0, { fillStyle: color, strokeStyle: color }); // cabeça da nota
       }
       if (names) {
-        n.addModifier(new Annotation(noteName(pitch)).setVerticalJustification(Annotation.VerticalJustify.BOTTOM), 0);
+        n.addModifier(new Annotation(noteName(pitch)).setVerticalJustification(Annotation.VerticalJustify.BOTTOM).setFont('Sora, sans-serif', 12, '600'), 0);
       }
       const lb = labels?.[idx];
       if (lb) n.addModifier(new Annotation(lb).setVerticalJustification(Annotation.VerticalJustify.BOTTOM).setFont('JetBrains Mono, monospace', 10, 'bold'), 0);

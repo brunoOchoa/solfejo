@@ -56,6 +56,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
     if (col === 0) stave.addClef('treble').addKeySignature(keySig);
     if (b === 0) stave.addTimeSignature(`${num}/${den}`);
     stave.setMeasure(b + 1);
+    stave.setFont('Sora, sans-serif', 10, '600'); // número do compasso na fonte do app
     if (b === song.bars - 1) stave.setEndBarType(Barline.type.END);
     stave.setContext(ctx).draw();
 
@@ -65,7 +66,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
       const n = new StaveNote({ keys: [rest ? 'b/4' : vexKey(e.pitch)], duration: `${codeOf(e.beats)}${rest ? 'r' : ''}`, clef: 'treble' });
       if (codeOf(e.beats).endsWith('d')) Dot.buildAndAttach([n], { all: true });
       if (!rest && fingers) n.addModifier(new Annotation(String(e.finger)).setVerticalJustification(Annotation.VerticalJustify.TOP).setFont('JetBrains Mono, monospace', 11, 'bold'), 0);
-      if (!rest && names) n.addModifier(new Annotation(noteName(e.pitch)).setVerticalJustification(Annotation.VerticalJustify.BOTTOM), 0);
+      if (!rest && names) n.addModifier(new Annotation(noteName(e.pitch)).setVerticalJustification(Annotation.VerticalJustify.BOTTOM).setFont('Sora, sans-serif', 12, '600'), 0);
       return n;
     });
     const voice = new Voice({ numBeats: num, beatValue: den }).setStrict(false).addTickables(notes);
