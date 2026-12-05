@@ -2,6 +2,7 @@
 import {
   Renderer, Stave, StaveNote, Voice, Formatter, Accidental, Annotation, Beam, Fraction, Dot, Barline,
 } from 'vexflow';
+import { addStartBar } from './barStart.js';
 import { effectiveTheme } from '../theme.js';
 import { vexKey, vexKeySignature, noteName } from '../music/theory.js';
 
@@ -56,12 +57,13 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
     const stave = new Stave(x, y, w);
     if (col === 0) stave.addClef('treble').addKeySignature(keySig);
     if (b === 0) stave.addTimeSignature(`${num}/${den}`);
-    stave.setMeasure(b + 1);
+    if (col > 0) stave.setMeasure(b + 1); // no início da linha o número vai junto da barra nova (addStartBar)
     // as notas começam no mesmo x em todas as linhas (a 1ª linha tem a fórmula de compasso; as outras reservam o mesmo espaço)
     if (col === 0) { if (row === 0) noteStart0 = stave.getNoteStartX() - x; else if (noteStart0 != null) stave.setNoteStartX(x + noteStart0); }
     if (b === song.bars - 1) stave.setEndBarType(Barline.type.END);
-    if (col === 0) stave.setBegBarType(Barline.type.NONE); // sem a barra solta antes da clave: a barra só separa compassos
+    if (col === 0) stave.setBegBarType(Barline.type.NONE); // sem a barra solta antes da clave
     stave.setContext(ctx).draw();
+    if (col === 0) addStartBar(el.querySelector('svg'), stave, b + 1);
 
     const evs = song.events.filter((e) => e.bar === b);
     const notes = evs.map((e) => {

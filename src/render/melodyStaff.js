@@ -1,4 +1,5 @@
 import { Renderer, Stave, StaveNote, Voice, Formatter, Accidental, Annotation, Barline } from 'vexflow';
+import { addStartBar } from './barStart.js';
 import { vexKey, vexKeySignature, noteName } from '../music/theory.js';
 
 const COLORS = { perfect: '#22c55e', good: '#65a30d', ok: '#f59e0b', miss: '#f43f5e' };
@@ -40,6 +41,7 @@ export function renderMelody(el, { notes, keyN, grades = null, names = true, act
     if (m === 0) stave.addTimeSignature('4/4');
     if (col === 0) stave.setBegBarType(Barline.type.NONE);
     stave.setContext(ctx).draw();
+    if (col === 0) addStartBar(el.querySelector('svg'), stave);
 
     const vexNotes = group.map((pitch) => {
       const n = new StaveNote({ keys: [vexKey(pitch)], duration: 'q', clef: 'treble' });
