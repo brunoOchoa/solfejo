@@ -3,7 +3,7 @@
 import { withStaffTransition } from '../ui/staffTransition.js';
 import { h, field, select, isFormTarget } from '../dom.js';
 import {
-  SONGS, getSong, EXERCISES, getExercise, exerciseFamilies, variantsOf,
+  SONGS, getSong, volumesOf, EXERCISES, getExercise, exerciseFamilies, variantsOf,
 } from '../music/songs.js';
 import { renderSong } from '../render/songStaff.js';
 import { evaluateSong, starsFor } from '../music/songEval.js';
@@ -38,7 +38,7 @@ import {
   createPracticeBar, createExerciseRows, iconButton, micGroup, staffOnlyButton, kbd } from '../ui/practiceBar.js';
 
 export const SONG_DEFAULTS = {
-  area: 'scales', songId: SONGS[0].id, exId: EXERCISES[0].id, songMode: 'timed', songTempo: 0, songAccomp: 'both', songRange: 'all', songNames: true, songFingers: true, showBoard: true,
+  area: 'scales', songId: SONGS[0].id, exId: EXERCISES[0].id, songMode: 'timed', songTempo: 0, songAccomp: 'both', songRange: 'all', songVolume: 'all', songNames: true, songFingers: true, showBoard: true,
 };
 const ACCOMP = [['both', 'Piano + metrônomo'], ['piano', 'Só piano'], ['click', 'Só metrônomo'], ['none', 'Sem acompanhamento']];
 const ACCOMP_EX = [['click', 'Com metrônomo'], ['none', 'Sem metrônomo']]; // exercícios não têm parte de piano
@@ -70,7 +70,9 @@ export function mountSong(root, { defaults, remount }) {
   const prof = INSTRUMENT_PROFILES.violin;
   // a mesma tela serve às músicas e aos exercícios (área "Exercícios"): muda o catálogo e o campo que guarda a escolha
   const exMode = cfg.area === 'exercises';
-  const catalog = exMode ? EXERCISES : SONGS;
+  const volumes = exMode ? [] : volumesOf(SONGS); // com 2 ou mais volumes aparece o filtro "Volume"
+  const volumeOf = (x) => x.volume ?? 1;
+  const catalog = exMode ? EXERCISES : SONGS.filter((x) => cfg.songVolume === 'all' || volumeOf(x) === Number(cfg.songVolume));
   const idKey = exMode ? 'exId' : 'songId';
   const accomp = () => (exMode ? (cfg.songAccomp === 'none' ? 'none' : 'click') : cfg.songAccomp);
   const song = () => (exMode ? getExercise(cfg.exId) : getSong(cfg.songId));
@@ -440,7 +442,7 @@ export function mountSong(root, { defaults, remount }) {
   // o som sai do fone/caixa um pouco depois de agendado: a tela espera esse atraso para o número bater com o clique
   const vlat = () => ((getCtx().outputLatency || 0) + (getCtx().baseLatency || 0)) * 1000;
   const countShow = (since) => { const k = Math.floor((performance.now() - vlat() - since) / beatMs()) + 1; return k < 1 ? '·' : countLabel(k); };
-  const countBeats = () => (exMode ? 2 : song().barBeats); // exercícios: só "3, 4" e começa o compasso; músicas: um compasso inteiro
+  const countBeats = () => (exMode ? 2 : song().countBeats ?? song().barBeats); // exercícios: só "3, 4" e começa o compasso; músicas: um compasso inteiro
   const countLabel = (k) => String(k + (exMode ? 2 : 0));
   function startListen() {
     const c = getCtx();
@@ -772,6 +774,12 @@ export function mountSong(root, { defaults, remount }) {
   function buildQuick() {
     rows.set(
       [
+      !exMode && volumes.length > 1
+        ? field('Volume', select([['all', 'Todos os volumes'], ...volumes.map((v) => [String(v), `Volume ${v}`])], String(cfg.songVolume ?? 'all'), (v) => {
+          const first = SONGS.find((x) => v === 'all' || volumeOf(x) === Number(v));
+          update({ songVolume: v, ...(first && !(v === 'all' || volumeOf(getSong(cfg.songId)) === Number(v)) ? { songId: first.id } : {}), songTempo: 0, songRange: 'all' });
+        }))
+        : null,
       field(exMode ? 'Exercício' : 'Música', exMode
         ? select(exerciseFamilies().map((s) => [s.id, `${s.title} · ${s.pt}`]), variantsOf(song())[0].id, (v) => update({ exId: v, songTempo: 0, songRange: 'all' }))
         : select(catalog.map((s) => [s.id, `${s.title} · ${s.pt}`]), cfg[idKey], (v) => update({ [idKey]: v, songTempo: 0, songRange: 'all' }))),

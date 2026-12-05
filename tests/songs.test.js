@@ -84,3 +84,18 @@ test('ligaduras: parênteses viram pares de eventos e o exercício de legato fec
   assert.equal(ex.notes[0].midi, 55); // Sol3, a corda solta mais grave
   assert.ok(ex.notes.every((n) => n.string != null && n.finger != null));
 });
+
+test('Allegretto: Ré maior, 2/2, anacruse com pausas invisíveis e 17 compassos fechados', async () => {
+  const { getSong, SONGS, volumesOf } = await import('../src/music/songs.js');
+  const a = getSong('allegretto');
+  assert.equal(a.keyN, 2);
+  assert.deepEqual(a.meter, [2, 2]);
+  assert.equal(a.bars, 17);
+  assert.equal(a.barBeats, 4);
+  assert.equal(a.events.filter((e) => e.hidden).length, 3); // 2 pausas no começo + 1 no fim
+  assert.equal(a.notes.filter((e) => !e.rest).length, a.notes.length);
+  assert.deepEqual(a.notes.slice(0, 2).map((e) => e.midi), [62, 64]); // anacruse: Ré4 Mi4
+  assert.equal(a.notes[0].startBeat, 3); // cai no último tempo do 1º compasso
+  assert.deepEqual(volumesOf(SONGS), [1]);
+  assert.ok(SONGS.every((s) => (s.volume ?? 1) >= 1));
+});

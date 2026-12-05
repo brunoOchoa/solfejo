@@ -1,6 +1,6 @@
 // Pauta de uma música inteira: vários compassos por linha, durações variadas, pausas, ligação de colcheias, dedilhado e nomes das notas.
 import {
-  Renderer, Stave, StaveNote, Voice, Formatter, Accidental, Annotation, Beam, Fraction, Dot, Barline,
+  Renderer, Stave, StaveNote, Voice, Formatter, Accidental, Annotation, Beam, Fraction, Dot, Barline, GhostNote,
 } from 'vexflow';
 import { drawNameRow } from './nameRow.js';
 import { placeByTime } from './timeLayout.js';
@@ -59,7 +59,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
 
     const stave = new Stave(x, y, w);
     if (col === 0) stave.addClef('treble').addKeySignature(keySig);
-    if (b === 0) stave.addTimeSignature(`${num}/${den}`);
+    if (b === 0) stave.addTimeSignature(song.timeSymbol || `${num}/${den}`);
     stave.setMeasure(b + 1);
     if (b === song.bars - 1) stave.setEndBarType(Barline.type.END);
     if (col === 0) stave.setBegBarType(Barline.type.NONE); // sem a barra solta antes da clave
@@ -71,6 +71,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
     const evs = song.events.filter((e) => e.bar === b);
     const notes = evs.map((e) => {
       const rest = e.rest;
+      if (e.hidden) return new GhostNote({ duration: codeOf(e.beats) }); // pausa invisível (completa a anacruse)
       const n = new StaveNote({ keys: [rest ? 'b/4' : vexKey(e.pitch)], duration: `${codeOf(e.beats)}${rest ? 'r' : ''}`, clef: 'treble' });
       if (codeOf(e.beats).endsWith('d')) Dot.buildAndAttach([n], { all: true });
       if (!rest && fingers) n.addModifier(new Annotation(String(e.finger)).setVerticalJustification(Annotation.VerticalJustify.TOP).setFont('JetBrains Mono, monospace', 11, 'bold'), 0);

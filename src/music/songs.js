@@ -10,6 +10,7 @@ const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
 /**
  * Lê "A4e B4e C#5e D5e | E5q rq | …": nota = letra + (#|b) + oitava + duração; pausa = r + duração; "|" separa compassos.
+ * "z" no lugar de "r" é uma pausa invisível (não aparece na pauta): serve para completar um compasso de anacruse (começo com poucas notas).
  * Ligadura (legato): abre com "(" na primeira nota e fecha com ")" na última: "(G3q A3q B3q)".
  * Retorna os compassos [{ items: [{ pitch, beats, rest, slurStart, slurEnd }] }]. Lança erro se um compasso não fechar com o tamanho do compasso.
  */
@@ -20,10 +21,10 @@ export function parseNotation(text, meter = [4, 4]) {
       const slurStart = raw.startsWith('(');
       const slurEnd = raw.endsWith(')');
       const tok = raw.replace(/^\(/, '').replace(/\)$/, '');
-      const m = /^(?:([A-G])([#b]?)(\d)|r)([wheqs])(\.?)$/.exec(tok);
+      const m = /^(?:([A-G])([#b]?)(\d)|[rz])([wheqs])(\.?)$/.exec(tok);
       if (!m) throw new Error(`compasso ${b + 1}: “${raw}” não é uma nota nem uma pausa`);
       const beats = DUR[m[4]] * (m[5] ? 1.5 : 1);
-      if (tok.startsWith('r')) return { rest: true, beats, slurStart, slurEnd };
+      if (tok.startsWith('r') || tok.startsWith('z')) return { rest: true, hidden: tok.startsWith('z'), beats, slurStart, slurEnd };
       const acc = m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0;
       return { rest: false, beats, pitch: { step: Number(m[3]) * 7 + LETTER[m[1]], acc }, slurStart, slurEnd };
     });
@@ -83,7 +84,7 @@ export function buildSong(def) {
       const midi = it.rest ? null : midiOf(it.pitch);
       const place = it.rest ? null : placeNote(midi, '1'); // dedilhado automático (1ª posição): corda e dedo
       events.push({
-        idx: events.length, bar, startBeat: t, beats: it.beats, rest: it.rest, pitch: it.pitch ?? null, midi, string: place?.string ?? null, finger: place?.finger ?? null,
+        idx: events.length, bar, startBeat: t, beats: it.beats, rest: it.rest, hidden: !!it.hidden, pitch: it.pitch ?? null, midi, string: place?.string ?? null, finger: place?.finger ?? null,
       });
       if (it.slurStart) openSlur = events.length - 1;
       if (it.slurEnd && openSlur >= 0) { slurs.push([openSlur, events.length - 1]); openSlur = -1; }
@@ -109,6 +110,7 @@ export function buildSong(def) {
 const DEFS = [
   {
     id: 'song-of-the-wind',
+    volume: 1,
     title: 'Song of the Wind',
     pt: 'Canção do Vento',
     origin: 'Canção folclórica (domínio público)',
@@ -140,6 +142,7 @@ const DEFS = [
   },
   {
     id: 'may-song',
+    volume: 1,
     title: 'May Song',
     pt: 'Canção de Maio',
     origin: 'Canção folclórica (domínio público)',
@@ -162,6 +165,7 @@ const DEFS = [
   },
   {
     id: 'allegro',
+    volume: 1,
     title: 'Allegro',
     pt: 'Allegro (alegre e animado)',
     origin: 'Melodia tradicional (domínio público)',
@@ -183,9 +187,34 @@ const DEFS = [
       lh: 'A2+C#3+E3e re A2+C#3+E3e re A2+C#3+E3e re A2+C#3+E3e re | D3+F#3+A3e re A2+C#3+E3e re A2+C#3+E3e re A2+C#3+E3e re | G#2+D3+E3e re G#2+D3+E3e re A2+C#3+E3e re A2+C#3+E3e re | G#2+D3+E3e re G#2+D3+E3e re A2+C#3+E3e re A2+C#3+E3e re | A2+C#3+E3e re A2+C#3+E3e re A2+C#3+E3e re A2+C#3+E3e re | D3+F#3+A3e re A2+C#3+E3e re A2+C#3+E3e re A2+C#3+E3e re | G#2+D3+E3e re G#2+D3+E3e re A2+C#3+E3e re A2+C#3+E3e re | G#2+D3+E3e re G#2+D3+E3e re A2+C#3+E3e re A2+C#3+E3e re | D3+F#3+A3e re D3+F#3+A3e re A2+C#3+E3h | D3+F#3+A3e re D3+F#3+A3e re A2+C#3+E3h | D3+F#3+A3w | A2+C#3+E3h G#2+D3+E3h | A2+C#3+E3e re A2+C#3+E3e re A2+C#3+E3e re A2+C#3+E3e re | D3+F#3+A3e re A2+C#3+E3e re A2+C#3+E3e re A2+C#3+E3e re | G#2+D3+E3e re G#2+D3+E3e re A2+C#3+E3e re A2+C#3+E3e re | G#2+D3+E3e re G#2+D3+E3e re A2+C#3+E3e re A2+C#3+E3e re',
     },
   },
+  {
+    id: 'allegretto',
+    volume: 1,
+    title: 'Allegretto',
+    pt: 'Allegretto (um pouco animado)',
+    origin: 'Suzuki, Violin School vol. 1 (transcrição para estudo; confira os direitos antes de divulgar)',
+    level: 2,
+    keyN: 2, // Ré maior: 2 sustenidos
+    meter: [2, 2],
+    timeSymbol: 'C|', // tempo alla breve
+    countBeats: 1, // a anacruse ocupa o fim do 1º compasso (pausas invisíveis antes dela): basta 1 tempo de contagem
+    tempo: 100,
+    tags: ['1ª posição', 'anacruse', 'colcheias', 'staccato', 'Ré maior'],
+    notation: [
+      'zh zq D4e E4e',
+      'F#4q F#4e A4e G4q G4e B4e | A4q A4e G4e F#4q F#4e A4e | G4q G4e F#4e E4q E4e G4e | F#4q F#4e E4e D4q D4e E4e',
+      'F#4q F#4e A4e G4q G4e B4e | A4q A4e G4e F#4q F#4e A4e | G4q G4e F#4e E4q F#4e E4e | D4h rq D4e F#4e',
+      'E4q A3e A3e A3q E4e G4e | F#4q D4e D4e D4q F#4e A4e | G4q G4e B4e A4q C#5e D5e | A4q G4e F#4e E4q D4e E4e',
+      'F#4q F#4e A4e G4q G4e B4e | A4q A4e G4e F#4q F#4e A4e | G4q G4e F#4e E4q F#4e E4e | D4h rq zq',
+    ].join(' | '),
+    // acordes simples (I–IV–V em Ré maior), um por compasso, só para o acompanhamento em "Só piano"
+    harmony: ['D', 'D', 'D', 'G', 'A', 'D', 'D', 'G', 'A', 'A', 'D', 'A', 'A', 'D', 'D', 'G', 'D'],
+  },
 ];
 
 export const SONGS = DEFS.map(buildSong);
+/** Volumes presentes numa lista de músicas (números, em ordem). */
+export const volumesOf = (list) => [...new Set(list.map((x) => x.volume ?? 1))].sort((a, b) => a - b);
 export const getSong = (id) => SONGS.find((s) => s.id === id) ?? SONGS[0];
 
 // ---- exercícios técnicos (ligaduras, arcadas…) -------------------------------------------------------------------
