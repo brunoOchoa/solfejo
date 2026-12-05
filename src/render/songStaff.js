@@ -1,6 +1,6 @@
 // Pauta de uma música inteira: vários compassos por linha, durações variadas, pausas, ligação de colcheias, dedilhado e nomes das notas.
 import {
-  Renderer, Stave, StaveNote, Voice, Formatter, Accidental, Annotation, Beam, Fraction, Dot, Barline, GhostNote,
+  Renderer, Stave, StaveNote, Voice, Formatter, Accidental, Beam, Fraction, Dot, Barline, GhostNote,
 } from 'vexflow';
 import { drawNameRow } from './nameRow.js';
 import { placeByTime } from './timeLayout.js';
@@ -74,7 +74,6 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
       if (e.hidden) return new GhostNote({ duration: codeOf(e.beats) }); // pausa invisível (completa a anacruse)
       const n = new StaveNote({ keys: [rest ? 'b/4' : vexKey(e.pitch)], duration: `${codeOf(e.beats)}${rest ? 'r' : ''}`, clef: 'treble' });
       if (codeOf(e.beats).endsWith('d')) Dot.buildAndAttach([n], { all: true });
-      if (!rest && fingers) n.addModifier(new Annotation(String(e.finger)).setVerticalJustification(Annotation.VerticalJustify.TOP).setFont('JetBrains Mono, monospace', 11, 'bold'), 0);
       return n;
     });
     const voice = new Voice({ numBeats: num, beatValue: den }).setStrict(false).addTickables(notes);
@@ -96,6 +95,15 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
       let cx;
       try { cx = evs[i].rest ? n.getAbsoluteX() + 8 : (n.getNoteHeadBeginX() + n.getNoteHeadEndX()) / 2; } catch { cx = null; }
       if (cx != null && Number.isFinite(cx)) xOf.set(evs[i].idx, cx);
+      // dedo: sempre na mesma altura, acima da pauta (não acompanha a nota, para não bater na ligadura)
+      if (fingers && !evs[i].rest && !evs[i].hidden && cx != null && evs[i].finger != null) {
+        const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        t.setAttribute('x', cx); t.setAttribute('y', stave.getYForLine(0) - 24);
+        t.setAttribute('text-anchor', 'middle'); t.setAttribute('class', 'finger-num');
+        t.setAttribute('style', "font:700 11px 'JetBrains Mono', monospace");
+        t.textContent = String(evs[i].finger);
+        el.querySelector('svg').appendChild(t);
+      }
       if (names && !evs[i].rest && cx != null) (rowNames[row] ??= []).push({ x: cx, headY: n.getYs()[0], text: noteName(evs[i].pitch), idx: evs[i].idx });
     });
     rowBox.set(row, { top: stave.getYForLine(0) - 16, bottom: stave.getYForLine(4) + 16, end: x + w - 6 });

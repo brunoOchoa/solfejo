@@ -283,7 +283,7 @@ export function mountSong(root, { defaults, remount }) {
   function fitTwoRows() {
     const px = rowPx();
     if (!px || ctrl.rows <= 2) { staff.style.removeProperty('max-height'); return; }
-    staff.style.maxHeight = `min(${Math.round(px * 2 + 10)}px, 62dvh)`;
+    staff.style.maxHeight = `${Math.round(px * 2)}px`;
   }
   /** barra de posição em tempo real: acha o evento (pausas inclusive) do tempo `beat` e a fração percorrida */
   function movePlayhead(evs, beat) {
