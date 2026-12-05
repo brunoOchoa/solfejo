@@ -42,11 +42,12 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
   const xOf = new Map(); // idx do evento → x do centro da cabeça (ou da pausa)
   const rowBox = new Map(); // linha → { top, bottom, end } para a barra de posição
 
+  let noteStart0 = null;
   song.measures.forEach((m, b) => {
     const row = Math.floor(b / perRow);
     const col = b % perRow;
     const inRow = Math.min(perRow, song.bars - row * perRow);
-    const extra = EXTRA_FIRST + (row === 0 ? EXTRA_TIME : 0);
+    const extra = EXTRA_FIRST + EXTRA_TIME; // mesma largura inicial em todas as linhas: os compassos ficam alinhados em colunas
     const base = (width - 20 - extra) / inRow;
     const w = col === 0 ? base + extra : base;
     const x = 10 + (col === 0 ? 0 : extra + col * base);
@@ -56,6 +57,8 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
     if (col === 0) stave.addClef('treble').addKeySignature(keySig);
     if (b === 0) stave.addTimeSignature(`${num}/${den}`);
     stave.setMeasure(b + 1);
+    // as notas começam no mesmo x em todas as linhas (a 1ª linha tem a fórmula de compasso; as outras reservam o mesmo espaço)
+    if (col === 0) { if (row === 0) noteStart0 = stave.getNoteStartX() - x; else if (noteStart0 != null) stave.setNoteStartX(x + noteStart0); }
     if (b === song.bars - 1) stave.setEndBarType(Barline.type.END);
     stave.setContext(ctx).draw();
 

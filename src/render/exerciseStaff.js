@@ -64,11 +64,12 @@ export function renderExercise(el, {
   const xs = [];
   const rowOfNote = [];
   const boxes = [];
+  let noteStart0 = null;
   measures.forEach((group, m) => {
     const row = Math.floor(m / perRow);
     const col = m % perRow;
     const inRow = Math.min(perRow, measures.length - row * perRow);
-    const extra = EXTRA_FIRST + (row === 0 ? EXTRA_TIME : 0);
+    const extra = EXTRA_FIRST + EXTRA_TIME; // mesma largura inicial em todas as linhas: compassos alinhados em colunas
     const base = (width - 20 - extra) / inRow; // compassos da linha com a mesma largura útil; o 1º ganha o espaço da clave
     const staveW = col === 0 ? base + extra : base;
     const x = 10 + (col === 0 ? 0 : extra + col * base);
@@ -77,6 +78,8 @@ export function renderExercise(el, {
     const stave = new Stave(x, y, staveW);
     if (col === 0) stave.addClef(clef).addKeySignature(keySig);
     if (m === 0) stave.addTimeSignature('4/4');
+    // as notas começam no mesmo x em todas as linhas
+    if (col === 0) { if (row === 0) noteStart0 = stave.getNoteStartX() - x; else if (noteStart0 != null) stave.setNoteStartX(x + noteStart0); }
     stave.setContext(ctx).draw();
 
     const vexNotes = group.map((pitch) => {
