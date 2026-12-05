@@ -2,21 +2,20 @@
 // `starts`: início de cada nota dentro do compasso (em qualquer unidade); `total`: duração do compasso na mesma unidade;
 // `room`: largura útil (do início das notas até a barra final). Se alguma nota ficar apertada demais, usa a centralização simples.
 const PAD = 12; // folga entre a barra e a primeira cabeça
-const MIN_GAP = 21; // menor distância aceitável entre duas notas seguidas
+const MIN_GAP = 21; // menor distância entre duas notas seguidas (sem nomes); com nomes a pauta pede mais (minGap)
 const HEAD = 29; // largura medida de uma cabeça com a sua folga
 
-export function placeByTime(notes, starts, total, room) {
+export function placeByTime(notes, starts, total, room, { minGap = MIN_GAP } = {}) {
   const tcs = notes.map((n) => n.getTickContext());
   if (!tcs.length) return;
   const usable = room - 2 * PAD;
-  const xs = starts.map((t) => PAD + (t / total) * usable);
-  const tight = xs.some((x, i) => i > 0 && x - xs[i - 1] < MIN_GAP);
-  if (!tight) {
-    tcs.forEach((tc, i) => tc.setX(xs[i]));
-    return;
+  let xs = starts.map((t) => PAD + (t / total) * usable);
+  // notas curtas muito juntas: afasta só o necessário (as seguintes empurram-se) e, se faltar largura, comprime tudo por igual
+  for (let i = 1; i < xs.length; i++) xs[i] = Math.max(xs[i], xs[i - 1] + minGap);
+  const last = xs[xs.length - 1] + HEAD - 6;
+  if (last > room - PAD / 2) {
+    const k = (room - PAD / 2 - PAD - (HEAD - 6)) / Math.max(1, xs[xs.length - 1] - PAD);
+    if (k > 0 && k < 1) xs = xs.map((x) => PAD + (x - PAD) * k);
   }
-  // apertado (muitas notas curtas): mantém a distribuição do VexFlow e só centraliza o conjunto
-  const left = tcs[0].getX();
-  const span = tcs[tcs.length - 1].getX() + HEAD - left;
-  tcs.forEach((tc) => tc.setX(tc.getX() + (room - span) / 2 - left));
+  tcs.forEach((tc, i) => tc.setX(xs[i]));
 }

@@ -52,7 +52,7 @@ export function renderExercise(el, {
   // quantos compassos cabem por linha (como nas músicas): cada nota pede uns 26 px; a clave e a armadura ocupam o início de cada linha
   const EXTRA_FIRST = 84;
   const EXTRA_TIME = 26;
-  const minBar = Math.max(96, perMeasure * 26 + 40);
+  const minBar = Math.max(96, perMeasure * (names ? 32 : 26) + 40);
   const fit = Math.max(1, Math.min(6, Math.floor((width - 20 - EXTRA_FIRST - EXTRA_TIME) / minBar)));
   const rows = Math.ceil(measures.length / fit);
   const perRow = Math.ceil(measures.length / rows); // equilibra as linhas: sem uma última linha com um compasso só
@@ -103,7 +103,7 @@ export function renderExercise(el, {
     Accidental.applyAccidentals([voice], keySig);
     new Formatter().joinVoices([voice]).format([voice], staveW - (stave.getNoteStartX() - x) - 14);
     // posição pelo tempo: distância proporcional à duração; um último compasso incompleto não estica as notas
-    placeByTime(vexNotes, vexNotes.map((_, k) => k * FIGURE_BEATS[figure]), 4, x + staveW - stave.getNoteStartX() - 8);
+    placeByTime(vexNotes, vexNotes.map((_, k) => k * FIGURE_BEATS[figure]), 4, x + staveW - stave.getNoteStartX() - 8, { minGap: names ? 31 : 21 });
     const beams = figure === '8' || figure === '16' ? Beam.generateBeams(vexNotes, { groups: [new Fraction(1, 4)] }) : [];
     voice.draw(ctx, stave);
     beams.forEach((b) => b.setContext(ctx).draw());

@@ -774,7 +774,7 @@ export function mountSong(root, { defaults, remount }) {
   function buildQuick() {
     rows.set(
       [
-      !exMode && volumes.length > 1
+      !exMode
         ? field('Volume', select([['all', 'Todos os volumes'], ...volumes.map((v) => [String(v), `Volume ${v}`])], String(cfg.songVolume ?? 'all'), (v) => {
           const first = SONGS.find((x) => v === 'all' || volumeOf(x) === Number(v));
           update({ songVolume: v, ...(first && !(v === 'all' || volumeOf(getSong(cfg.songId)) === Number(v)) ? { songId: first.id } : {}), songTempo: 0, songRange: 'all' });

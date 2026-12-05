@@ -58,7 +58,7 @@ export function renderMelody(el, { notes, keyN, grades = null, names = true, act
     Accidental.applyAccidentals([voice], keySig);
     new Formatter().joinVoices([voice]).format([voice], staveW - (stave.getNoteStartX() - x) - 14);
     // posição pelo tempo (semínimas): distância igual entre as notas, proporcional à duração
-    placeByTime(vexNotes, vexNotes.map((_, k) => k), PER_MEASURE, x + staveW - stave.getNoteStartX() - 8);
+    placeByTime(vexNotes, vexNotes.map((_, k) => k), PER_MEASURE, x + staveW - stave.getNoteStartX() - 8, { minGap: names ? 31 : 21 });
     voice.draw(ctx, stave);
     vexNotes.forEach((n) => {
       let cx = null;

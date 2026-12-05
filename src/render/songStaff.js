@@ -27,7 +27,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
   const EXTRA_TIME = 26;
   // quantos compassos cabem por linha: cada nota pede uns 26 px (com o nome e o dedo), então compassos cheios ocupam mais espaço
   const maxNotes = Math.max(...song.measures.map((m) => m.items.length));
-  const minBar = Math.max(96, maxNotes * 26 + 40);
+  const minBar = Math.max(96, maxNotes * (names ? 32 : 26) + 40); // com os nomes embaixo cada nota pede mais largura
   const fit = Math.max(1, Math.min(6, Math.floor((width - 20 - EXTRA_FIRST - EXTRA_TIME) / minBar)));
   const rows = Math.ceil(song.bars / fit);
   const perRow = Math.ceil(song.bars / rows); // equilibra: evita uma última linha com um compasso só
@@ -84,7 +84,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
     if (notes.length) {
       let acc = 0;
       const starts = evs.map((e) => { const t = acc; acc += e.beats; return t; });
-      placeByTime(notes, starts, (num * 4) / den, x + w - stave.getNoteStartX() - 8);
+      placeByTime(notes, starts, (num * 4) / den, x + w - stave.getNoteStartX() - 8, { minGap: names ? 31 : 21 });
     }
     const beams = Beam.generateBeams(notes, { groups: [new Fraction(1, 4)] });
     voice.draw(ctx, stave);
