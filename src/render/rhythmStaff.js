@@ -1,4 +1,5 @@
 import { Renderer, Stave, StaveNote, Voice, Formatter, Beam, Dot, Fraction, Tuplet } from 'vexflow';
+import { placeByTime } from './timeLayout.js';
 import { TIME_SIGNATURES, DURATIONS, tripletGroups } from '../music/rhythm.js';
 
 const COLORS = { perfect: '#22c55e', good: '#65a30d', ok: '#f59e0b', miss: '#f43f5e' };
@@ -65,14 +66,10 @@ export function renderRhythm(el, { measures, timeSig, grades = null }) {
     const voice = new Voice({ numBeats: num, beatValue: den }).setStrict(false).addTickables(notes);
     const avail = staveW - (stave.getNoteStartX() - x) - 12;
     new Formatter().joinVoices([voice]).format([voice], avail);
-    // centraliza as figuras no compasso: mesma folga depois da clave/barra e antes da barra final (todas as linhas ficam iguais)
-    const tcs = notes.map((n) => n.getTickContext());
-    if (tcs.length) {
-      const inner = x + staveW - stave.getNoteStartX() - 8;
-      const left = tcs[0].getX();
-      const span = tcs[tcs.length - 1].getX() + 29 - left;
-      tcs.forEach((tc) => tc.setX(tc.getX() + (inner - span) / 2 - left));
-    }
+    // posição pelo tempo (em ticks): a distância entre as figuras é proporcional à duração delas
+    let acc = 0;
+    const starts = events.map((e) => { const t = acc; acc += Math.abs(e); return t; });
+    placeByTime(notes, starts, ticksPerMeasure, x + staveW - stave.getNoteStartX() - 8);
 
     const group = sig.compound ? new Fraction(3, 8) : new Fraction(1, 4);
     const beams = Beam.generateBeams(notes, { groups: [group], stemDirection: 1 });

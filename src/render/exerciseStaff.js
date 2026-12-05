@@ -1,6 +1,7 @@
 import {
   Renderer, Stave, StaveNote, Voice, Formatter, Accidental, Annotation, Beam, Fraction, Barline,
 } from 'vexflow';
+import { placeByTime } from './timeLayout.js';
 import { vexKey, vexKeySignature, noteName } from '../music/theory.js';
 
 const COLORS = { tune: '#a855f7', perfect: '#22c55e', good: '#65a30d', ok: '#f59e0b', wrong: '#f43f5e', none: '#f43f5e', warn: '#f59e0b' };
@@ -78,9 +79,9 @@ export function renderExercise(el, {
     const stave = new Stave(x, y, staveW);
     if (col === 0) stave.addClef(clef).addKeySignature(keySig);
     if (m === 0) stave.addTimeSignature('4/4');
-    // as notas começam no mesmo x em todas as linhas
-    if (col === 0) { if (row === 0) noteStart0 = stave.getNoteStartX() - x; else if (noteStart0 != null) stave.setNoteStartX(x + noteStart0); }
     if (col === 0) stave.setBegBarType(Barline.type.NONE); // sem a barra solta antes da clave
+    // as notas começam no mesmo x em todas as linhas (depois dos tipos de barra, que fazem o VexFlow recalcular o início)
+    if (col === 0) { if (row === 0) noteStart0 = stave.getNoteStartX() - x; else if (noteStart0 != null) stave.setNoteStartX(x + noteStart0); }
     stave.setContext(ctx).draw();
 
     const vexNotes = group.map((pitch) => {
@@ -101,14 +102,8 @@ export function renderExercise(el, {
     const voice = new Voice({ numBeats: 4, beatValue: 4 }).setStrict(false).addTickables(vexNotes);
     Accidental.applyAccidentals([voice], keySig);
     new Formatter().joinVoices([voice]).format([voice], staveW - (stave.getNoteStartX() - x) - 14);
-    // centraliza as notas no compasso (mesma folga nas duas pontas)
-    const tcs = vexNotes.map((n) => n.getTickContext());
-    if (tcs.length) {
-      const inner = x + staveW - stave.getNoteStartX() - 8;
-      const left = tcs[0].getX();
-      const span = tcs[tcs.length - 1].getX() + 29 - left;
-      tcs.forEach((tc) => tc.setX(tc.getX() + (inner - span) / 2 - left));
-    }
+    // posição pelo tempo: distância proporcional à duração; um último compasso incompleto não estica as notas
+    placeByTime(vexNotes, vexNotes.map((_, k) => k * FIGURE_BEATS[figure]), 4, x + staveW - stave.getNoteStartX() - 8);
     const beams = figure === '8' || figure === '16' ? Beam.generateBeams(vexNotes, { groups: [new Fraction(1, 4)] }) : [];
     voice.draw(ctx, stave);
     beams.forEach((b) => b.setContext(ctx).draw());

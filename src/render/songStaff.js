@@ -2,6 +2,7 @@
 import {
   Renderer, Stave, StaveNote, Voice, Formatter, Accidental, Annotation, Beam, Fraction, Dot, Barline,
 } from 'vexflow';
+import { placeByTime } from './timeLayout.js';
 import { effectiveTheme } from '../theme.js';
 import { vexKey, vexKeySignature, noteName } from '../music/theory.js';
 
@@ -57,10 +58,11 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
     if (col === 0) stave.addClef('treble').addKeySignature(keySig);
     if (b === 0) stave.addTimeSignature(`${num}/${den}`);
     stave.setMeasure(b + 1);
-    // as notas começam no mesmo x em todas as linhas (a 1ª linha tem a fórmula de compasso; as outras reservam o mesmo espaço)
-    if (col === 0) { if (row === 0) noteStart0 = stave.getNoteStartX() - x; else if (noteStart0 != null) stave.setNoteStartX(x + noteStart0); }
     if (b === song.bars - 1) stave.setEndBarType(Barline.type.END);
     if (col === 0) stave.setBegBarType(Barline.type.NONE); // sem a barra solta antes da clave
+    // as notas começam no mesmo x em todas as linhas (a 1ª linha tem a fórmula de compasso; as outras reservam o mesmo espaço).
+    // Tem de vir depois dos tipos de barra: mudar a barra faz o VexFlow recalcular o início das notas.
+    if (col === 0) { if (row === 0) noteStart0 = stave.getNoteStartX() - x; else if (noteStart0 != null) stave.setNoteStartX(x + noteStart0); }
     stave.setContext(ctx).draw();
 
     const evs = song.events.filter((e) => e.bar === b);
@@ -75,14 +77,11 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
     const voice = new Voice({ numBeats: num, beatValue: den }).setStrict(false).addTickables(notes);
     Accidental.applyAccidentals([voice], keySig);
     new Formatter().joinVoices([voice]).format([voice], w - (stave.getNoteStartX() - x) - 16);
-    // centraliza o conteúdo: mesma folga à esquerda (depois da clave/barra) e à direita (antes da barra), em qualquer figura
+    // posição pelo tempo (como numa partitura): a distância entre as notas é proporcional à duração
     if (notes.length) {
-      const tcs = notes.map((n) => n.getTickContext());
-      const left = tcs[0].getX();
-      const right = tcs[tcs.length - 1].getX() + 29; // 29 = largura medida da última cabeça + sua folga
-      const room = x + w - stave.getNoteStartX() - 8; // 8 = respiro da barra final
-      const shift = (room - (right - left)) / 2 - left;
-      tcs.forEach((tc) => tc.setX(tc.getX() + shift));
+      let acc = 0;
+      const starts = evs.map((e) => { const t = acc; acc += e.beats; return t; });
+      placeByTime(notes, starts, (num * 4) / den, x + w - stave.getNoteStartX() - 8);
     }
     const beams = Beam.generateBeams(notes, { groups: [new Fraction(1, 4)] });
     voice.draw(ctx, stave);

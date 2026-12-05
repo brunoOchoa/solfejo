@@ -1,4 +1,5 @@
 import { Renderer, Stave, StaveNote, Voice, Formatter, Accidental, Annotation, Barline } from 'vexflow';
+import { placeByTime } from './timeLayout.js';
 import { vexKey, vexKeySignature, noteName } from '../music/theory.js';
 
 const COLORS = { perfect: '#22c55e', good: '#65a30d', ok: '#f59e0b', miss: '#f43f5e' };
@@ -54,14 +55,8 @@ export function renderMelody(el, { notes, keyN, grades = null, names = true, act
     const voice = new Voice({ numBeats: PER_MEASURE, beatValue: 4 }).setStrict(false).addTickables(vexNotes);
     Accidental.applyAccidentals([voice], keySig);
     new Formatter().joinVoices([voice]).format([voice], staveW - (stave.getNoteStartX() - x) - 14);
-    // centraliza as notas no compasso: mesma folga depois da clave/barra e antes da barra final, e espaço igual entre elas
-    const tcs = vexNotes.map((n) => n.getTickContext());
-    if (tcs.length) {
-      const inner = x + staveW - stave.getNoteStartX() - 8;
-      const left = tcs[0].getX();
-      const span = tcs[tcs.length - 1].getX() + 29 - left; // 29 = largura medida da última cabeça com sua folga
-      tcs.forEach((tc) => tc.setX(tc.getX() + (inner - span) / 2 - left));
-    }
+    // posição pelo tempo (semínimas): distância igual entre as notas, proporcional à duração
+    placeByTime(vexNotes, vexNotes.map((_, k) => k), PER_MEASURE, x + staveW - stave.getNoteStartX() - 8);
     voice.draw(ctx, stave);
     vexNotes.forEach((n) => {
       let cx = null;
