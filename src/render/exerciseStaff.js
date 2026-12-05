@@ -45,8 +45,8 @@ export function renderExercise(el, {
   const top = 22 + 10 * above;
 
   // largura mínima de desenho (o SVG encolhe via viewBox): 8 colcheias + armadura não cabem em menos
-  // big (só pauta): desenha em largura menor, então o SVG sobe de escala e a pauta fica maior na tela
-  const width = Math.max(MIN_DRAW[figure], Math.round(Math.min(el.clientWidth || 640, 1100) * (big ? 0.62 : 1)));
+  // sem o instrumento (só pauta) a escala é a mesma: o espaço extra vira mais compassos por linha, não notas gigantes
+  const width = Math.max(MIN_DRAW[figure], Math.round(Math.min(el.clientWidth || 640, 1400) * 1));
   // quantos compassos cabem por linha (como nas músicas): cada nota pede uns 26 px; a clave e a armadura ocupam o início de cada linha
   const EXTRA_FIRST = 84;
   const EXTRA_TIME = 26;

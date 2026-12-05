@@ -20,7 +20,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
   el.innerHTML = '';
   const keySig = vexKeySignature(song.keyN);
   const [num, den] = song.meter;
-  const width = Math.max(340, Math.round(Math.min(el.clientWidth || 700, 1100) * (big ? 0.8 : 1))); // big (só pauta): menos largura de desenho = pauta maior
+  const width = Math.max(340, Math.round(Math.min(el.clientWidth || 700, 1400))); // largura toda disponível: mais compassos por linha, sem aumentar o tamanho das notas
   const EXTRA_FIRST = 84; // clave + armadura ocupam espaço no 1º compasso de cada linha
   const EXTRA_TIME = 26;
   // quantos compassos cabem por linha: cada nota pede uns 26 px (com o nome e o dedo), então compassos cheios ocupam mais espaço
