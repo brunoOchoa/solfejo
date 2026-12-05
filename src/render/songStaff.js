@@ -56,7 +56,6 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
     if (col === 0) stave.addClef('treble').addKeySignature(keySig);
     if (b === 0) stave.addTimeSignature(`${num}/${den}`);
     stave.setMeasure(b + 1);
-    stave.setFont('Sora, sans-serif', 10, '600'); // número do compasso na fonte do app
     if (b === song.bars - 1) stave.setEndBarType(Barline.type.END);
     stave.setContext(ctx).draw();
 
