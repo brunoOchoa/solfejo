@@ -127,6 +127,19 @@ const AL_BARS = [
 ];
 const ALLEGRETTO_PIANO = { rh: AL_BARS.map((b) => b.rh).join(' | '), lh: AL_BARS.map((b) => b.lh).join(' | ') };
 
+// ---- acompanhamento do Andantino (piano) ----------------------------------------------------------------------
+const AN_CH = { D: 'D4+F#4+A4', A: 'C#4+E4+A4', G: 'D4+G4+B4' };
+const anBar = (x, y, bx, by) => ({ rh: `rq ${AN_CH[x]}q rq ${AN_CH[y]}q`, lh: `${bx}q rq ${by}q rq` });
+const AN_A = [anBar('D', 'A', 'D3', 'A2'), anBar('D', 'A', 'D3', 'A2'), anBar('D', 'G', 'D3', 'B2'), anBar('G', 'A', 'G2', 'A2')];
+const AN_END = { rh: `rq ${AN_CH.A}q ${AN_CH.D}h`, lh: 'A2q rq D2h' };
+const AN_BARS = [
+  ...AN_A, ...AN_A.slice(0, 3), AN_END,
+  { rh: 'rh F#4q F#4q', lh: 'rw' }, { rh: 'D4q A3q B3e C#4e D4q', lh: 'rw' },
+  { rh: 'A3h E4q D4q', lh: 'rw' }, { rh: 'C#4q B3q A3q G3q', lh: 'rw' },
+  ...AN_A.slice(0, 3), AN_END,
+];
+const ANDANTINO_PIANO = { rh: AN_BARS.map((b) => b.rh).join(' | '), lh: AN_BARS.map((b) => b.lh).join(' | ') };
+
 // ---- catálogo ------------------------------------------------------------------------------------------------
 const DEFS = [
   {
@@ -252,6 +265,7 @@ const DEFS = [
       'F#4e G4e A4q G4e F#4e E4q | F#4e E4e D4q E4h | F#4e G4e A4q B4e C#5e D5q | G4e F#4e E4q D4h',
     ].join(' | '),
     harmony: ['D', 'D', 'D', 'A', 'D', 'D', 'D', 'A', 'D', 'G', 'A', 'A', 'D', 'D', 'D', 'A'],
+    piano: ANDANTINO_PIANO,
   },
 ];
 
