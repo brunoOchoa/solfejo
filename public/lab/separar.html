@@ -49,7 +49,8 @@
 </div>
 
 <div class="box">
-  <b>2. Modelo</b> <small>(~172 MB, baixa uma vez e fica em cache do navegador)</small>
+  <b>2. Modelo</b> <small>(baixa uma vez e fica em cache do navegador)</small>
+  <p><select id="model"><option value="4">4 trilhas: voz, bateria, baixo, outros (172 MB)</option><option value="6">6 trilhas: + piano e guitarra (285 MB) — experimental</option></select></p>
   <p><input id="modelUrl" type="text" value="https://huggingface.co/timcsy/demucs-web-onnx/resolve/main/htdemucs_embedded.onnx"></p>
   <button id="btnLoad">Baixar e carregar o modelo</button>
   <progress id="pDl" value="0" max="1" hidden></progress>
@@ -73,6 +74,7 @@
     <button class="ghost" data-preset="novocals">Sem voz</button>
     <button class="ghost" data-preset="noother">Sem “outros”</button>
     <button class="ghost" data-preset="onlyother">Só “outros”</button>
+    <button class="ghost" data-preset="onlypiano">Só piano</button>
   </div>
   <div id="stems"></div>
 </div>
@@ -92,29 +94,45 @@ let gpuInfo = 'não disponível';
 try { const ad = await navigator.gpu?.requestAdapter(); if (ad) { const i = ad.info ?? {}; gpuInfo = `sim (${[i.vendor, i.architecture, i.device].filter(Boolean).join(' ') || 'adaptador encontrado'})`; } } catch {}
 row('WebGPU', gpuInfo);
 
-let ort; let processor; let CONSTANTS;
+let ort; let processor; let CONSTANTS; let sess6 = null; let mode = '4';
+const URLS = { 4: 'https://huggingface.co/timcsy/demucs-web-onnx/resolve/main/htdemucs_embedded.onnx', 6: 'https://huggingface.co/kramp/htdemucs-6s-webgpu-onnx/resolve/main/htdemucs_6s.onnx' };
+$('model').onchange = () => { $('modelUrl').value = URLS[$('model').value]; $('btnRun').disabled = true; $('btnLoad').disabled = false; };
 const ORT_URL = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.webgpu.min.mjs';
 const DEMUCS_URL = 'https://esm.sh/demucs-web?external=onnxruntime-web';
 
 $('btnLoad').onclick = async () => {
   $('btnLoad').disabled = true;
+  mode = $('model').value;
   try {
     log('Carregando bibliotecas…');
     ort = await import(/* @vite-ignore */ ORT_URL);
     ort.env.wasm.numThreads = 1; // sem SharedArrayBuffer: não exige cabeçalhos especiais
     ort.env.webgpu = { powerPreference: 'high-performance' };
-    const lib = await import(/* @vite-ignore */ DEMUCS_URL);
-    CONSTANTS = lib.CONSTANTS;
     const t0 = performance.now();
     $('pDl').hidden = false;
-    processor = new lib.DemucsProcessor({
-      ort,
-      sessionOptions: { enableCpuMemArena: false, enableMemPattern: false },
-      onProgress: (p) => { const v = typeof p === 'number' ? p : p.progress; $('pRun').value = v; },
-      onLog: (phase, msg) => log(`[${phase}] ${msg}`),
-      onDownloadProgress: (loaded, total) => { $('pDl').value = total ? loaded / total : 0; },
-    });
-    await processor.loadModel($('modelUrl').value.trim());
+    if (mode === '6') {
+      // processamento próprio: janelas de 7,8 s com sobreposição, o modelo já inclui a transformada de Fourier
+      const r = await fetch($('modelUrl').value.trim());
+      if (!r.ok) throw new Error('download falhou: HTTP ' + r.status);
+      const total = Number(r.headers.get('content-length')) || 0;
+      const reader = r.body.getReader(); const parts = []; let got = 0;
+      for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; if (total) $('pDl').value = got / total; }
+      const buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
+      log(`Modelo baixado: ${(got / 1048576).toFixed(0)} MB em ${((performance.now() - t0) / 1000).toFixed(1)} s. Criando a sessão…`);
+      sess6 = await ort.InferenceSession.create(buf, { executionProviders: ['webgpu', 'wasm'], graphOptimizationLevel: 'all' });
+      log('Entradas:', sess6.inputNames.join(','), '· saídas:', sess6.outputNames.join(','));
+    } else {
+      const lib = await import(/* @vite-ignore */ DEMUCS_URL);
+      CONSTANTS = lib.CONSTANTS;
+      processor = new lib.DemucsProcessor({
+        ort,
+        sessionOptions: { enableCpuMemArena: false, enableMemPattern: false },
+        onProgress: (p) => { const v = typeof p === 'number' ? p : p.progress; $('pRun').value = v; },
+        onLog: (phase, msg) => log(`[${phase}] ${msg}`),
+        onDownloadProgress: (loaded, total) => { $('pDl').value = total ? loaded / total : 0; },
+      });
+      await processor.loadModel($('modelUrl').value.trim());
+    }
     const s = ((performance.now() - t0) / 1000).toFixed(1);
     log(`Modelo pronto em ${s} s.`);
     $('stats').innerHTML = `<small>Modelo carregado em ${s} s.</small>`;
@@ -124,6 +142,34 @@ $('btnLoad').onclick = async () => {
     $('btnLoad').disabled = false;
   }
 };
+
+// separação em 6 trilhas: janelas de 343980 amostras, 25% de sobreposição com janela triangular
+async function separate6(L, R, onProg) {
+  const SEG = 343980; const STEP = Math.floor(SEG * 0.75); const n = L.length; const S = 6;
+  const names = ['drums', 'bass', 'other', 'vocals', 'guitar', 'piano'];
+  let mean = 0; for (let i = 0; i < n; i++) mean += (L[i] + R[i]) / 2; mean /= n;
+  let v = 0; for (let i = 0; i < n; i++) { const m = (L[i] + R[i]) / 2 - mean; v += m * m; }
+  const std = Math.sqrt(v / n) || 1;
+  const out = names.map(() => [new Float32Array(n), new Float32Array(n)]); const wsum = new Float32Array(n);
+  const win = new Float32Array(SEG); for (let i = 0; i < SEG; i++) win[i] = Math.min(i + 1, SEG - i) / (SEG / 2);
+  const offs = []; for (let o = 0; o < n; o += STEP) { offs.push(o); if (o + SEG >= n) break; }
+  for (let k = 0; k < offs.length; k++) {
+    const o = offs[k]; const len = Math.min(SEG, n - o);
+    const inp = new Float32Array(2 * SEG);
+    for (let i = 0; i < len; i++) { inp[i] = (L[o + i] - mean) / std; inp[SEG + i] = (R[o + i] - mean) / std; }
+    const res = await sess6.run({ [sess6.inputNames[0]]: new ort.Tensor('float32', inp, [1, 2, SEG]) });
+    const y = res[sess6.outputNames[0]].data; // [1, 6, 2, SEG]
+    for (let st = 0; st < S; st++) for (let c = 0; c < 2; c++) {
+      const base = (st * 2 + c) * SEG; const dst = out[st][c];
+      for (let i = 0; i < len; i++) dst[o + i] += y[base + i] * std * win[i];
+    }
+    for (let i = 0; i < len; i++) wsum[o + i] += win[i];
+    onProg((k + 1) / offs.length);
+  }
+  const result = {};
+  names.forEach((nm, st) => { for (let c = 0; c < 2; c++) for (let i = 0; i < n; i++) out[st][c][i] = out[st][c][i] / (wsum[i] || 1) + mean; result[nm] = { left: out[st][0], right: out[st][1] }; });
+  return result;
+}
 
 const wav = (l, r, sr) => {
   const n = l.length; const b = new ArrayBuffer(44 + n * 4); const v = new DataView(b);
@@ -136,12 +182,12 @@ const wav = (l, r, sr) => {
 };
 
 // ---- mixer: as quatro trilhas tocam juntas, com mudo, solo e volume por trilha ------------------------------
-const LABEL = { vocals: ['Voz', 'vocals'], drums: ['Bateria', 'drums'], bass: ['Baixo', 'bass'], other: ['Outros', 'violino e o resto'] };
+const LABEL = { guitar: ['Guitarra', 'guitar'], piano: ['Piano', 'piano'], vocals: ['Voz', 'vocals'], drums: ['Bateria', 'drums'], bass: ['Baixo', 'bass'], other: ['Outros', 'violino e o resto'] };
 let mx = null; // { actx, stems, dur, playing, offset, startAt, raf }
 const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 function buildMixer(res, SR, actx) {
   if (mx) { stopMix(); }
-  const stems = ['vocals', 'drums', 'bass', 'other'].filter((n) => res[n]).map((name) => {
+  const stems = ['vocals', 'drums', 'bass', 'piano', 'guitar', 'other'].filter((n) => res[n]).map((name) => {
     const r = res[name];
     const b = actx.createBuffer(2, r.left.length, SR);
     b.copyToChannel(r.left, 0); b.copyToChannel(r.right, 1);
@@ -215,7 +261,7 @@ document.querySelectorAll('[data-preset]').forEach((b) => { b.onclick = () => {
   if (!mx) return; const p = b.dataset.preset;
   mx.stems.forEach((s) => {
     s.solo = false;
-    s.mute = (p === 'novocals' && s.name === 'vocals') || (p === 'noother' && s.name === 'other') || (p === 'onlyother' && s.name !== 'other');
+    s.mute = (p === 'novocals' && s.name === 'vocals') || (p === 'noother' && s.name === 'other') || (p === 'onlyother' && s.name !== 'other') || (p === 'onlypiano' && s.name !== 'piano');
     s.row.querySelector('[data-k=mute]').classList.toggle('on', s.mute); s.row.querySelector('[data-k=solo]').classList.remove('on');
   });
   gains();
@@ -237,7 +283,7 @@ $('btnRun').onclick = async () => {
     log(`Áudio: ${(n / SR).toFixed(1)} s, ${buf.numberOfChannels} canal(is).`);
     $('pRun').hidden = false; $('pRun').value = 0;
     const t0 = performance.now();
-    const res = await processor.separate(L, R);
+    const res = mode === '6' ? await separate6(L, R, (p) => { $('pRun').value = p; }) : await processor.separate(L, R);
     const dt = (performance.now() - t0) / 1000;
     const ratio = (n / SR) / dt;
     const mem = performance.memory ? ` · memória JS: ${(performance.memory.usedJSHeapSize / 1048576).toFixed(0)} MB` : '';
