@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teste de viabilidade — separar áudio no navegador</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 760px; margin: 24px auto; padding: 0 16px; color: #2a2118; background: #fdf8ee; }
+  h1 { font-size: 1.3rem; margin: 0 0 4px; }
+  .box { background: #fff; border: 1px solid #e3d6bd; border-radius: 12px; padding: 14px; margin: 12px 0; }
+  button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid #b8863d; background: #8a4b14; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  input[type=text] { width: 100%; box-sizing: border-box; font: 13px monospace; padding: 6px; }
+  progress { width: 100%; }
+  pre { background: #1e1a14; color: #e8dcc4; padding: 10px; border-radius: 8px; max-height: 260px; overflow: auto; font-size: 12px; white-space: pre-wrap; }
+  table { border-collapse: collapse; width: 100%; } td { padding: 3px 6px; border-bottom: 1px solid #eee; }
+  .stem { display: grid; grid-template-columns: 90px 1fr auto; gap: 8px; align-items: center; margin: 6px 0; }
+  audio { width: 100%; }
+  small { color: #6b5a44; }
+</style>
+</head>
+<body>
+<h1>Teste de viabilidade: separar áudio no navegador</h1>
+<small>Página solta, fora do app. Roda o modelo HTDemucs (MIT) com onnxruntime-web. Nada é enviado para servidor: só o modelo é baixado.</small>
+
+<div class="box">
+  <b>1. Seu aparelho</b>
+  <table id="env"></table>
+</div>
+
+<div class="box">
+  <b>2. Modelo</b> <small>(~172 MB, baixa uma vez e fica em cache do navegador)</small>
+  <p><input id="modelUrl" type="text" value="https://huggingface.co/timcsy/demucs-web-onnx/resolve/main/htdemucs_embedded.onnx"></p>
+  <button id="btnLoad">Baixar e carregar o modelo</button>
+  <progress id="pDl" value="0" max="1" hidden></progress>
+</div>
+
+<div class="box">
+  <b>3. Áudio</b>
+  <p><input id="file" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg"></p>
+  <p>Trecho:
+    <select id="len"><option value="20">primeiros 20 s (teste rápido)</option><option value="45" selected>primeiros 45 s</option><option value="0">música inteira</option></select>
+    <button id="btnRun" disabled>Separar</button></p>
+  <progress id="pRun" value="0" max="1" hidden></progress>
+  <div id="stats"></div>
+</div>
+
+<div class="box" id="out" hidden><b>4. Resultado</b> <small>(ouça cada trilha; o violino deve cair em “other”)</small><div id="stems"></div></div>
+
+<div class="box"><b>Registro</b><pre id="log"></pre></div>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const log = (...a) => { $('log').textContent += a.join(' ') + '\n'; $('log').scrollTop = 1e9; console.log(...a); };
+const row = (k, v) => { $('env').insertAdjacentHTML('beforeend', `<tr><td>${k}</td><td><b>${v}</b></td></tr>`); };
+
+// ambiente
+row('Navegador', navigator.userAgent.replace(/\).*/, ')'));
+row('Núcleos de CPU', navigator.hardwareConcurrency ?? '?');
+row('Memória do aparelho (GB, aprox.)', navigator.deviceMemory ?? 'não informado');
+let gpuInfo = 'não disponível';
+try { const ad = await navigator.gpu?.requestAdapter(); if (ad) { const i = ad.info ?? {}; gpuInfo = `sim (${[i.vendor, i.architecture, i.device].filter(Boolean).join(' ') || 'adaptador encontrado'})`; } } catch {}
+row('WebGPU', gpuInfo);
+
+let ort; let processor; let CONSTANTS;
+const ORT_URL = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.webgpu.min.mjs';
+const DEMUCS_URL = 'https://esm.sh/demucs-web?external=onnxruntime-web';
+
+$('btnLoad').onclick = async () => {
+  $('btnLoad').disabled = true;
+  try {
+    log('Carregando bibliotecas…');
+    ort = await import(/* @vite-ignore */ ORT_URL);
+    ort.env.wasm.numThreads = 1; // sem SharedArrayBuffer: não exige cabeçalhos especiais
+    ort.env.webgpu = { powerPreference: 'high-performance' };
+    const lib = await import(/* @vite-ignore */ DEMUCS_URL);
+    CONSTANTS = lib.CONSTANTS;
+    const t0 = performance.now();
+    $('pDl').hidden = false;
+    processor = new lib.DemucsProcessor({
+      ort,
+      sessionOptions: { enableCpuMemArena: false, enableMemPattern: false },
+      onProgress: (p) => { const v = typeof p === 'number' ? p : p.progress; $('pRun').value = v; },
+      onLog: (phase, msg) => log(`[${phase}] ${msg}`),
+      onDownloadProgress: (loaded, total) => { $('pDl').value = total ? loaded / total : 0; },
+    });
+    await processor.loadModel($('modelUrl').value.trim());
+    const s = ((performance.now() - t0) / 1000).toFixed(1);
+    log(`Modelo pronto em ${s} s.`);
+    $('stats').innerHTML = `<small>Modelo carregado em ${s} s.</small>`;
+    $('btnRun').disabled = false;
+  } catch (e) {
+    log('ERRO ao carregar: ' + (e?.stack || e));
+    $('btnLoad').disabled = false;
+  }
+};
+
+const wav = (l, r, sr) => {
+  const n = l.length; const b = new ArrayBuffer(44 + n * 4); const v = new DataView(b);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 4, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 4, true);
+  const c = (x) => Math.max(-1, Math.min(1, x)) * 0x7fff;
+  for (let i = 0, o = 44; i < n; i++, o += 4) { v.setInt16(o, c(l[i]), true); v.setInt16(o + 2, c(r[i]), true); }
+  return new Blob([b], { type: 'audio/wav' });
+};
+
+$('btnRun').onclick = async () => {
+  const f = $('file').files?.[0];
+  if (!f) { log('Escolha um arquivo de áudio.'); return; }
+  $('btnRun').disabled = true; $('out').hidden = true; $('stems').replaceChildren();
+  try {
+    const SR = 44100;
+    const ctx = new AudioContext({ sampleRate: SR });
+    log('Lendo o arquivo…');
+    const buf = await ctx.decodeAudioData(await f.arrayBuffer());
+    const secs = Number($('len').value) || buf.duration;
+    const n = Math.min(buf.length, Math.floor(secs * SR));
+    const L = buf.getChannelData(0).slice(0, n);
+    const R = (buf.numberOfChannels > 1 ? buf.getChannelData(1) : buf.getChannelData(0)).slice(0, n);
+    log(`Áudio: ${(n / SR).toFixed(1)} s, ${buf.numberOfChannels} canal(is).`);
+    $('pRun').hidden = false; $('pRun').value = 0;
+    const t0 = performance.now();
+    const res = await processor.separate(L, R);
+    const dt = (performance.now() - t0) / 1000;
+    const ratio = (n / SR) / dt;
+    const mem = performance.memory ? ` · memória JS: ${(performance.memory.usedJSHeapSize / 1048576).toFixed(0)} MB` : '';
+    $('stats').innerHTML = `<b>Separou ${(n / SR).toFixed(1)} s de áudio em ${dt.toFixed(1)} s</b> (${ratio.toFixed(2)}× o tempo real${ratio < 1 ? ' — mais lento que tocar' : ''})${mem}`;
+    log(`Separação: ${dt.toFixed(1)} s (${ratio.toFixed(2)}× tempo real).`);
+    for (const name of ['vocals', 'drums', 'bass', 'other']) {
+      const s = res[name]; if (!s) continue;
+      const blob = wav(s.left, s.right, SR); const url = URL.createObjectURL(blob);
+      $('stems').insertAdjacentHTML('beforeend', `<div class="stem"><b>${name}</b><audio controls src="${url}"></audio><a href="${url}" download="${name}.wav">baixar</a></div>`);
+    }
+    $('out').hidden = false;
+  } catch (e) {
+    log('ERRO ao separar: ' + (e?.stack || e));
+  } finally { $('btnRun').disabled = false; }
+};
+</script>
+</body>
+</html>
