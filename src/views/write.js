@@ -10,6 +10,8 @@ import { pitchClassName, keyLabel } from '../music/theory.js';
 import { createSlider, tempoName } from '../ui/slider.js';
 import { createVolumeControl } from '../ui/volume.js';
 import { load, save } from '../storage.js';
+import { takeForWrite } from '../ui/handoff.js';
+import { transcribeAudio } from '../music/fromAudio.js';
 
 const DEFAULTS = { bpm: 80, meter: '4/4', names: true, fingers: true };
 const METERS = [['4/4', '4/4 (quatro tempos)'], ['3/4', '3/4 (valsa)'], ['2/4', '2/4 (dois tempos)']];
@@ -27,6 +29,7 @@ export function mountWrite(root) {
   let ctrl = null; // controle da pauta desenhada
   let song = null;
   let play = null; // { raf, end }
+  let alive = true;
   let sel = -1; // nota selecionada para editar (índice do evento)
 
   // ---- microfone -----------------------------------------------------------------------------------
@@ -80,6 +83,8 @@ export function mountWrite(root) {
       h('label', { class: 'wr-key' }, 'Armadura ', keySel)));
   editBar.hidden = true;
 
+  const banner = h('div', { class: 'wr-incoming' });
+  banner.hidden = true;
   const opts = h('div', { class: 'wr-opts' },
     h('label', { class: 'wr-opt' }, h('input', { type: 'checkbox', checked: cfg.names, onchange: (e) => { cfg.names = e.target.checked; persist(); draw(true); } }), ' Nomes das notas'),
     h('label', { class: 'wr-opt' }, h('input', { type: 'checkbox', checked: cfg.fingers, onchange: (e) => { cfg.fingers = e.target.checked; persist(); draw(true); } }), ' Dedos'));
@@ -90,8 +95,26 @@ export function mountWrite(root) {
       h('div', { class: 'wr-heard-box' }, h('span', { class: 'wr-heard-l', text: 'Ouvindo' }), heard)),
     h('div', { class: 'wr-ctl' }, h('div', { class: 'wr-tempo' }, h('div', { class: 'wr-tr' }, slider.el, vol.el), bpmLbl), meterSel, h('div', { class: 'wr-btns' }, btnGo, btnPlay))),
   // a tela entra em dois blocos, como as outras abas (barra de controles + área de trabalho): a animação de troca fica igual
-  h('section', { class: 'card wr-card' }, status, opts, staff, empty, editBar, resultBox));
+  h('section', { class: 'card wr-card' }, banner, status, opts, staff, empty, editBar, resultBox));
 
+  // trilha vinda do Separar: vira partitura a partir do áudio (andamento estimado)
+  const incoming = takeForWrite();
+  if (incoming) {
+    const info = h('span', { class: 'wr-in-t', text: `Trilha pronta: ${incoming.label} — ${incoming.name} (${incoming.seconds.toFixed(0)} s)${incoming.region ? ', trecho marcado' : ''}.` });
+    const bTr = h('button', { class: 'btn primary wr-go', type: 'button', onclick: async () => {
+      bTr.disabled = true; status.textContent = 'Analisando a trilha…';
+      try {
+        const r = await transcribeAudio(incoming.mono, incoming.sr, { meter: meter(), yieldFn: () => new Promise((res) => setTimeout(res)) });
+        if (!alive) return;
+        cfg.bpm = Math.max(40, Math.min(160, r.bpm)); persist(); slider.set(cfg.bpm); paintBpm();
+        result = r; sel = -1;
+        status.textContent = r.notes ? `Pronto: ${r.bars} ${r.bars === 1 ? 'compasso' : 'compassos'}, ${r.notes} notas, andamento ${r.estimated ? 'estimado em ' : ''}${cfg.bpm} bpm. Confira e ajuste: o andamento e as notas podem precisar de correção.` : 'Não encontrei notas nessa trilha.';
+        draw(true);
+      } catch (err) { status.textContent = `Não consegui transcrever: ${err?.message || err}`; } finally { bTr.disabled = false; }
+    } }, '✍ Transcrever');
+    banner.append(info, bTr);
+    banner.hidden = false;
+  }
   function setBpm(v) { cfg.bpm = Math.round(v); persist(); paintBpm(); }
   function paintBpm() { bpmLbl.textContent = `${cfg.bpm} bpm · ${tempoName(cfg.bpm)}`; }
   function paintBtn() { btnGo.textContent = run ? '■ Parar' : '● Gravar'; btnGo.classList.toggle('on', !!run); btnGo.setAttribute('aria-pressed', String(!!run)); }
@@ -300,6 +323,7 @@ export function mountWrite(root) {
   draw(true);
 
   return () => {
+    alive = false;
     document.removeEventListener('keydown', onKey);
     stopPlay();
     if (run) { clearInterval(run.timer); cancelAnimationFrame(run.raf); run = null; stopAll(); }

@@ -61,3 +61,22 @@ test('transcribe devolve notação que o leitor de músicas aceita', () => {
   assert.ok(r.bars >= 1);
   assert.doesNotThrow(() => buildSong({ id: 't', title: 't', keyN: r.keyN, meter: [4, 4], notation: r.notation, tempo: 120, harmony: [] }));
 });
+
+test('áudio gravado: acha o andamento e escreve a escada', async () => {
+  const { transcribeAudio } = await import('../src/music/fromAudio.js');
+  const sr = 44100;
+  const bpm = 100;
+  const slot = 60 / bpm; // semínimas
+  const midis = [60, 62, 64, 65, 67, 69, 71, 72];
+  const x = new Float32Array(Math.round(sr * slot * midis.length));
+  midis.forEach((m, i) => {
+    const f = 440 * 2 ** ((m - 69) / 12);
+    const a = Math.round(i * slot * sr);
+    const len = Math.round(slot * 0.9 * sr);
+    for (let j = 0; j < len; j++) x[a + j] = 0.3 * Math.sin((2 * Math.PI * f * j) / sr) * Math.min(1, j / 400, (len - j) / 400);
+  });
+  const r = await transcribeAudio(x, sr, { meter: [4, 4] });
+  assert.equal(r.notes, 8);
+  assert.ok(Math.abs(r.bpm - bpm) <= 4, `bpm ${r.bpm}`);
+  assert.ok(r.bars >= 2, `compassos ${r.bars} bpm ${r.bpm} ${r.notation}`);
+});

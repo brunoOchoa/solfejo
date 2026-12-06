@@ -23,7 +23,7 @@
 .sp-ms.on { background: var(--brand); color: #fff; border-color: var(--brand); }
 .sp-vol { width: 100%; min-width: 60px; accent-color: var(--brand); }
 .sp-opt { display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; cursor: pointer; }
-@media (max-width: 560px) { .sp-row { grid-template-columns: 1fr auto auto auto; } .sp-vol { grid-column: 1 / -1; grid-row: 2; } .sp-name { grid-column: 1; } }
+@media (max-width: 560px) { .sp-row { grid-template-columns: 1fr auto auto auto; } .sp-acts { grid-column: 4; grid-row: 1; } .sp-vol { grid-column: 1 / -1; grid-row: 2; } .sp-name { grid-column: 1; } }
 
 /* área da música: grande, clicável e aceita arrastar o arquivo */
 .sp-drop { display: flex; align-items: center; gap: var(--s-4); width: 100%; min-height: 88px; padding: 14px 18px; border: 2px dashed var(--line); border-radius: 16px; background: color-mix(in srgb, var(--bg) 70%, transparent); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color .2s, background .2s; }
@@ -113,3 +113,5 @@
 .sp-saved-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sp-saved-name small { color: var(--muted); }
 .sp-saved-clear { justify-self: start; }
+
+.sp-acts { display: flex; gap: 6px; }

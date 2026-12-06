@@ -7,6 +7,7 @@ import { encodeWav } from '../music/wav.js';
 import { chromaOf, detectKey, keyName } from '../music/keyDetect.js';
 import { pitchShift } from '../music/pitchShift.js';
 import { load, save } from '../storage.js';
+import { sendToWrite } from '../ui/handoff.js';
 import { saveSeparation, listSeparations, getSeparation, deleteSeparation, clearSeparations, sepKey } from '../music/sepStore.js';
 
 const DEFAULTS = { model: '6', secs: '45', keep: true };
@@ -272,8 +273,9 @@ export function mountSeparate(root) {
       const bS = h('button', { class: 'btn sp-ms', type: 'button', title: 'Ouvir só esta', 'aria-label': `Ouvir só ${nm}`, 'aria-pressed': 'false', onclick: () => { st.solo = !st.solo; bS.classList.toggle('on', st.solo); bS.setAttribute('aria-pressed', String(st.solo)); gains(); } }, 'S');
       const vol = h('input', { type: 'range', min: 0, max: 100, value: 100, class: 'sp-vol', 'aria-label': `Volume de ${nm}`, oninput: (e) => { st.vol = e.target.value / 100; gains(); } });
       const dl = h('button', { class: 'btn sp-dl', type: 'button', title: 'Baixar esta trilha (WAV)', onclick: () => download(st) }, '⬇');
+      const bW = h('button', { class: 'btn sp-dl', type: 'button', title: 'Escrever a partitura desta trilha', 'aria-label': `Escrever a partitura de ${nm}`, onclick: () => toWrite(st) }, '✍');
       st.btns = { bM, bS };
-      st.row = h('div', { class: 'sp-row' }, h('div', { class: 'sp-name' }, h('strong', { text: nm }), h('small', { text: sub })), bM, bS, vol, dl);
+      st.row = h('div', { class: 'sp-row' }, h('div', { class: 'sp-name' }, h('strong', { text: nm }), h('small', { text: sub })), bM, bS, vol, h('div', { class: 'sp-acts' }, bW, dl));
       rows.append(st.row);
     });
     mixCard.hidden = false;
@@ -395,6 +397,17 @@ export function mountSeparate(root) {
     if (was) stopMix();
     mx.offset = f * mx.dur; timeEl.textContent = `${fmt(mx.offset)} / ${fmt(mx.dur)}`;
     if (was) startMix();
+  }
+  /** manda a trilha (só o trecho marcado, se houver) para o Escrever transcrever */
+  function toWrite(st) {
+    const { a, b } = mx.loop;
+    const region = a != null && b != null;
+    const i0 = region ? Math.floor(a * SAMPLE_RATE) : 0;
+    const i1 = region ? Math.min(st.res.left.length, Math.ceil(b * SAMPLE_RATE)) : st.res.left.length;
+    const mono = new Float32Array(i1 - i0);
+    for (let i = 0; i < mono.length; i++) mono[i] = (st.res.left[i0 + i] + st.res.right[i0 + i]) / 2;
+    sendToWrite({ mono, sr: SAMPLE_RATE, label: LABEL[st.name][0], name: srcName || file?.name || 'música', seconds: mono.length / SAMPLE_RATE, region });
+    location.hash = '#/escrever';
   }
   function download(st) {
     const url = URL.createObjectURL(encodeWav(st.cur.left, st.cur.right, SAMPLE_RATE));
