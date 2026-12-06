@@ -8,7 +8,9 @@ import { chromium } from 'playwright-core';
 const VITE = fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url));
 const PORT = 4173;
 const BASE = `http://localhost:${PORT}/`;
-const ROUTES = ['leitura', 'ritmo', 'instrumento', 'afinador', 'progresso'];
+const ROUTES = ['leitura', 'ritmo', 'instrumento', 'escrever', 'separar', 'afinador', 'progresso'];
+// Progresso não é aba do menu: abre pelo chip de nível, no canto
+const NO_MENU = new Set(['progresso']);
 const falhas = [];
 const falha = (msg) => { falhas.push(msg); console.log(`  ✗ ${msg}`); };
 
@@ -57,10 +59,10 @@ try {
   await page.goto(`${BASE}#/leitura`);
   await page.waitForSelector('#nav a');
   for (const r of [...ROUTES, ...ROUTES.slice().reverse()]) {
-    await page.click(`#nav a[data-route="${r}"]`);
+    await page.click(NO_MENU.has(r) ? '.hud-chip.level' : `#nav a[data-route="${r}"]`);
     try {
-      await page.waitForFunction((n) => document.querySelector(`#nav a[data-route="${n}"]`)?.classList.contains('active')
-        && !document.getElementById('view').textContent.includes('Não foi possível'), r, { timeout: 8000 });
+      await page.waitForFunction(([n, fora]) => (fora ? location.hash === `#/${n}` : document.querySelector(`#nav a[data-route="${n}"]`)?.classList.contains('active'))
+        && !document.getElementById('view').textContent.includes('Não foi possível'), [r, NO_MENU.has(r)], { timeout: 8000 });
       await page.waitForFunction(() => document.getElementById('view').children.length > 0, null, { timeout: 8000 });
     } catch { erros.push(`${r}: a tela não apareceu depois do clique no menu`); }
   }
