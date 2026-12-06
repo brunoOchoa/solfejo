@@ -43,7 +43,7 @@ const ROUTES = {
   escrever: { label: 'Escrever', icon: 'escrever', load: () => import('./views/write.js').then((m) => m.mountWrite) },
   separar: { label: 'Separar', icon: 'separar', beta: true, load: () => import('./views/separate.js').then((m) => m.mountSeparate) },
   afinador: { label: 'Afinar', icon: 'afinar', load: () => import('./views/tuner.js').then((m) => m.mountTuner) },
-  progresso: { label: 'Progresso', icon: 'progresso', load: () => import('./views/progress.js').then((m) => m.mountProgress) },
+  progresso: { label: 'Progresso', noNav: true, icon: 'progresso', load: () => import('./views/progress.js').then((m) => m.mountProgress) },
 };
 
 const nav = document.getElementById('nav');
@@ -88,6 +88,7 @@ async function route() {
     else a.removeAttribute('aria-current');
   });
   movePill();
+  document.querySelector('.hud-chip.level')?.classList.toggle('active', name === 'progresso');
   const loading = Promise.all([ROUTES[name].load().catch(() => null), fontsReady]).then(([m]) => m); // baixa a tela nova enquanto a antiga sai
   let outs = [];
   if (animate && hadView && dir) {
@@ -130,7 +131,7 @@ pill.className = 'nav-pill';
 pill.setAttribute('aria-hidden', 'true');
 function movePill() {
   const a = nav.querySelector('a.active');
-  if (!a || !a.offsetWidth) return;
+  if (!a || !a.offsetWidth) { pill.style.width = '0px'; return; } // sem aba ativa (ex.: Progresso): a pílula some
   pill.style.width = `${a.offsetWidth}px`;
   pill.style.transform = `translateX(${a.offsetLeft}px)`;
 }
@@ -144,6 +145,8 @@ function paintHud() {
   const lvChip = document.createElement('a');
   lvChip.className = 'hud-chip level';
   lvChip.href = '#/progresso';
+  lvChip.classList.toggle('active', current === 'progresso');
+  if (current === 'progresso') lvChip.setAttribute('aria-current', 'page');
   lvChip.title = `Nível ${lv.level} · ${lv.title} · ${lv.into}/${lv.span} XP`;
   lvChip.innerHTML = `<b>Nv ${lv.level}</b><span class="xpbar"><i style="width:${Math.round(lv.pct * 100)}%"></i></span>`;
   const chip = document.createElement('span');
@@ -167,6 +170,7 @@ window.addEventListener('combochange', () => {
 });
 
 for (const [name, r] of Object.entries(ROUTES)) {
+  if (r.noNav) continue; // Progresso abre pelo chip de nível, ao lado do botão de tema
   const a = document.createElement('a');
   a.href = `#/${name}`;
   a.dataset.route = name;
