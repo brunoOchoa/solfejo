@@ -76,27 +76,57 @@ export function shorter(grid, idx) {
   g[f.b].splice(f.i + 1, 0, { midi: null, slots: left });
   return done(g, s);
 }
-/** Duração maior: toma o espaço da pausa que vem logo depois (se houver o bastante). */
+/**
+ * Duração maior: toma o espaço que vem logo depois no compasso. Pausas vêm primeiro; se o compasso não tiver pausa suficiente,
+ * a nota toma também o lugar das notas seguintes (o que sobrar de uma nota cortada vira pausa).
+ */
 export function longer(grid, idx) {
   const f = at(grid, idx);
   if (!f) return null;
   const k = VALID.indexOf(f.it.slots);
   if (k < 0 || k >= VALID.length - 1) return null;
-  const next = grid[f.b][f.i + 1];
-  if (!next || next.midi != null) return null;
-  // a pausa vizinha pode ter várias partes: junta todas as pausas seguidas do compasso
-  let room = 0;
-  let j = f.i + 1;
-  while (j < grid[f.b].length && grid[f.b][j].midi == null) { room += grid[f.b][j].slots; j++; }
-  const want = VALID.find((v) => v > f.it.slots && v - f.it.slots <= room);
+  const bar = grid[f.b];
+  const after = bar.slice(f.i + 1);
+  const restRoom = (() => { let r = 0; for (const it of after) { if (it.midi != null) break; r += it.slots; } return r; })();
+  const allRoom = after.reduce((n, it) => n + it.slots, 0);
+  const fits = (room) => VALID.find((v) => v > f.it.slots && v - f.it.slots <= room);
+  const want = fits(restRoom) ?? fits(allRoom); // com pausa suficiente, só ela; senão, também as notas seguintes
   if (!want) return null;
+  let need = want - f.it.slots;
   const s = startSlot(grid, idx);
   const g = clone(grid);
-  const take = want - f.it.slots;
   g[f.b][f.i].slots = want;
-  g[f.b].splice(f.i + 1, j - f.i - 1, { midi: null, slots: room - take });
-  g[f.b] = g[f.b].filter((it) => it.slots > 0);
+  let j = f.i + 1;
+  while (need > 0 && j < g[f.b].length) {
+    const it = g[f.b][j];
+    if (it.slots <= need) { need -= it.slots; g[f.b].splice(j, 1); } else {
+      const left = it.slots - need;
+      g[f.b][j] = { midi: null, slots: left }; // o resto da nota cortada vira pausa
+      need = 0;
+    }
+  }
   return done(g, s);
+}
+/** Leva a nota para o começo do compasso seguinte (cria o compasso se for o último); no lugar dela fica uma pausa. */
+export function moveToNextBar(grid, idx, barSlots) {
+  const f = at(grid, idx);
+  if (!f || f.it.midi == null) return null;
+  const g = clone(grid);
+  const note = { ...g[f.b][f.i] };
+  g[f.b][f.i] = { midi: null, slots: note.slots };
+  if (f.b === g.length - 1) g.push([{ midi: null, slots: barSlots }]);
+  const nb = g[f.b + 1];
+  let need = note.slots;
+  while (need > 0 && nb.length) {
+    const it = nb[0];
+    if (it.slots <= need) { need -= it.slots; nb.shift(); } else { nb[0] = { midi: null, slots: it.slots - need }; need = 0; }
+  }
+  nb.unshift(note);
+  const n = normalize(g);
+  // posição do item movido: o primeiro item do compasso seguinte
+  let k = 0;
+  for (let b = 0; b <= f.b; b++) k += n[b].length;
+  return { grid: n, idx: k };
 }
 /** Acrescenta um compasso de pausa no fim. */
 export function addBar(grid, barSlots) {

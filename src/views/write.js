@@ -4,7 +4,7 @@ import { Mic } from '../music/mic.js';
 import { INSTRUMENT_PROFILES } from '../music/instrument.js';
 import { getCtx, scheduleClick, scheduleFreq, stopAll, outputLatencyMs, loadBank } from '../music/audio.js';
 import { transcribe, toNotation } from '../music/transcribe.js';
-import { shiftPitch, toRest, toNote, shorter, longer, addBar, removeLastBar } from '../music/scoreEdit.js';
+import { shiftPitch, toRest, toNote, shorter, longer, moveToNextBar, addBar, removeLastBar } from '../music/scoreEdit.js';
 import { buildSong } from '../music/songs.js';
 import { pitchClassName, keyLabel } from '../music/theory.js';
 import { createSlider, tempoName } from '../ui/slider.js';
@@ -82,6 +82,7 @@ export function mountWrite(root) {
       tb('½ tom ↑', 'Sobe meio tom', () => edit((g, i) => shiftPitch(g, i, 1), true)), tb('½ tom ↓', 'Desce meio tom', () => edit((g, i) => shiftPitch(g, i, -1), true)),
       tb('8ª ↑', 'Sobe uma oitava', () => edit((g, i) => shiftPitch(g, i, 12), true)), tb('8ª ↓', 'Desce uma oitava', () => edit((g, i) => shiftPitch(g, i, -12), true)),
       tb('Mais curta', 'Diminui a duração (o que sobra vira pausa)', () => edit((g, i) => shorter(g, i))), tb('Mais longa', 'Aumenta a duração, usando a pausa seguinte', () => edit((g, i) => longer(g, i))),
+      tb('Compasso ▸', 'Leva a nota para o começo do próximo compasso (depois use “Mais longa” para ela durar)', () => edit((g, i) => moveToNextBar(g, i, meter()[0] * 2))),
       btnRest,
       tb('+ Compasso', 'Acrescenta um compasso no fim', () => edit((g) => ({ grid: addBar(g, meter()[0] * 2), idx: sel }), false, true)),
       tb('− Compasso', 'Tira o último compasso', () => edit((g) => ({ grid: removeLastBar(g), idx: Math.min(sel, g.flat().length - 1) }), false, true)),
@@ -315,7 +316,7 @@ export function mountWrite(root) {
     if (sel < 0 && !anySel) { status.textContent = 'Toque numa nota da pauta para escolher o que editar.'; return; }
     stopPlay();
     const r = fn(result.grid, sel);
-    if (!r) { status.textContent = 'Essa edição não cabe aqui.'; return; }
+    if (!r) { status.textContent = 'Essa edição não cabe aqui. Se a nota está no fim do compasso, use “Compasso ▸” para levá-la ao começo do próximo e então “Mais longa”.'; return; }
     result.grid = r.grid;
     result.bars = r.grid.length;
     result.notation = toNotation(r.grid, result.keyN);

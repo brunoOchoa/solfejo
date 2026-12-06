@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { shiftPitch, toRest, toNote, shorter, longer, normalize, addBar, removeLastBar, startSlot } from '../src/music/scoreEdit.js';
+import { shiftPitch, toRest, toNote, shorter, longer, moveToNextBar, normalize, addBar, removeLastBar, startSlot } from '../src/music/scoreEdit.js';
 
 const sum = (g) => g.map((b) => b.reduce((s, x) => s + x.slots, 0));
 const G = () => [[{ midi: 62, slots: 2 }, { midi: 64, slots: 2 }, { midi: 66, slots: 4 }], [{ midi: 67, slots: 8 }]];
@@ -32,7 +32,10 @@ test('mais curta: sobra vira pausa; mais longa: toma a pausa seguinte', () => {
   const l = longer(s.grid, 2); // volta a 4
   assert.deepEqual(sum(l.grid), [8, 8]);
   assert.equal(l.grid[0][2].slots, 4);
-  assert.equal(longer(G(), 0), null); // vizinha é nota
+  const t = longer(G(), 0); // a vizinha é nota: a mais longa toma o lugar dela (o que sobra vira pausa)
+  assert.deepEqual(sum(t.grid), [8, 8]);
+  assert.equal(t.grid[0][0].slots, 3);
+  assert.equal(t.grid[0][1].midi, null);
   assert.equal(shorter([[{ midi: 60, slots: 1 }, { midi: null, slots: 7 }]], 0), null);
 });
 
@@ -43,4 +46,18 @@ test('compassos: acrescentar e tirar', () => {
   assert.equal(removeLastBar([[{ midi: null, slots: 8 }]]).length, 1);
   assert.equal(startSlot(G(), 3), 8);
   assert.deepEqual(normalize([[{ midi: null, slots: 5 }, { midi: null, slots: 3 }]])[0].map((x) => x.slots), [8]);
+});
+
+test('nota no fim da partitura: leva ao compasso seguinte e fica mais longa', () => {
+  const g = [[{ midi: 62, slots: 7 }, { midi: 60, slots: 1 }]];
+  assert.equal(longer(g, 1), null); // sem espaço no compasso
+  const m = moveToNextBar(g, 1, 8);
+  assert.equal(m.grid.length, 2);
+  assert.deepEqual(m.grid[0].map((x) => [x.midi, x.slots]), [[62, 7], [null, 1]]);
+  assert.equal(m.grid[1][0].midi, 60);
+  assert.equal(m.idx, 2);
+  let cur = m;
+  for (let i = 0; i < 3; i++) cur = longer(cur.grid, cur.idx); // 1 → 2 → 3 → 4
+  assert.equal(cur.grid[1][0].slots, 4);
+  assert.deepEqual(cur.grid.map((b) => b.reduce((n, x) => n + x.slots, 0)), [8, 8]);
 });
