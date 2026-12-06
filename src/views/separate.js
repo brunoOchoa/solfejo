@@ -4,7 +4,7 @@ import {
   MODELS, SAMPLE_RATE, loadSeparator, isModelCached, clearModels, stemLevels, visibleStems,
 } from '../music/separate.js';
 import { encodeWav } from '../music/wav.js';
-import { chromaOf, detectKey, keyName } from '../music/keyDetect.js';
+import { chromaOf, detectKey, keyName, keyFifths } from '../music/keyDetect.js';
 import { estimateBpm } from '../music/tempo.js';
 import { runPitchJobs } from '../music/pitchPool.js';
 import { load, save } from '../storage.js';
@@ -416,16 +416,40 @@ export function mountSeparate(root) {
     mx.offset = f * mx.dur; timeEl.textContent = `${fmt(mx.offset)} / ${fmt(mx.dur)}`;
     if (was) startMix();
   }
-  /** manda a trilha (só o trecho marcado, se houver) para o Escrever transcrever */
-  function toWrite(st) {
-    const { a, b } = mx.loop;
-    const region = a != null && b != null;
-    const i0 = region ? Math.floor(a * SAMPLE_RATE) : 0;
-    const i1 = region ? Math.min(st.res.left.length, Math.ceil(b * SAMPLE_RATE)) : st.res.left.length;
-    const mono = new Float32Array(i1 - i0);
-    for (let i = 0; i < mono.length; i++) mono[i] = (st.res.left[i0 + i] + st.res.right[i0 + i]) / 2;
-    sendToWrite({ mono, sr: SAMPLE_RATE, label: LABEL[st.name][0], name: srcName || file?.name || 'música', seconds: mono.length / SAMPLE_RATE, region });
-    location.hash = '#/escrever';
+  /**
+   * Manda a trilha para o Escrever: só o trecho marcado, no tom que você está ouvindo (transposto), na armadura e no andamento
+   * originais da música. A velocidade reduzida não entra: a partitura sai no andamento real.
+   */
+  let sending = false;
+  async function toWrite(st) {
+    if (sending || !mx) return;
+    sending = true;
+    const m = mx;
+    try {
+      const { a, b } = m.loop;
+      const region = a != null && b != null;
+      const i0 = region ? Math.floor(a * SAMPLE_RATE) : 0;
+      const i1 = region ? Math.min(st.res.left.length, Math.ceil(b * SAMPLE_RATE)) : st.res.left.length;
+      let L = st.res.left.subarray(i0, i1);
+      let R = st.res.right.subarray(i0, i1);
+      const shift = m.shift;
+      if (shift) {
+        toneState.textContent = 'Preparando a trilha no tom escolhido…';
+        const outs = await runPitchJobs([{ data: L, shift, speed: 1 }, { data: R, shift, speed: 1 }], { workers: 2 }).promise;
+        if (!outs || mx !== m) return;
+        [L, R] = outs;
+        toneState.textContent = '';
+      }
+      const mono = new Float32Array(L.length);
+      for (let i = 0; i < mono.length; i++) mono[i] = (L[i] + R[i]) / 2;
+      const tpc = (m.key.pc + shift + 120) % 12;
+      const keyN = keyFifths(tpc, m.key.minor);
+      const bpm = m.tempo ? Math.round(m.tempo) : null;
+      const parts = [region ? `trecho ${fmt(a)}–${fmt(b)}` : 'música toda', `tom ${keyName(tpc, m.key.minor)}${shift ? ` (${shift > 0 ? '+' : ''}${shift})` : ''}`];
+      if (bpm) parts.push(`${bpm} bpm`);
+      sendToWrite({ mono, sr: SAMPLE_RATE, label: LABEL[st.name][0], name: srcName || file?.name || 'música', seconds: mono.length / SAMPLE_RATE, region, bpm, keyN, info: parts.join(' · ') });
+      location.hash = '#/escrever';
+    } catch (err) { toneState.textContent = `Não consegui preparar a trilha: ${err?.message || err}`; } finally { sending = false; }
   }
   function download(st) {
     const url = URL.createObjectURL(encodeWav(st.cur.left, st.cur.right, SAMPLE_RATE));

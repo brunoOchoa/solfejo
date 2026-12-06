@@ -70,3 +70,11 @@ export function detectKey(chroma) {
   const [best, second] = scored;
   return { pc: best.pc, minor: best.minor, score: best.score, confidence: Math.max(0, Math.min(1, (best.score - second.score) * 6)), ranking: scored.slice(0, 4) };
 }
+
+/** Armadura (−5 bemóis … +5 sustenidos) do tom dado; null se passar de 5 acidentes (o seletor do app vai até aí). */
+export function keyFifths(pc, minor) {
+  const major = ((minor ? pc + 3 : pc) % 12 + 12) % 12; // o menor usa a armadura do seu relativo maior
+  let f = (major * 7) % 12; // 0..11 quintas acima de Dó
+  if (f > 6) f -= 12; // 7..11 viram −5..−1
+  return Math.abs(f) <= 5 ? f : null;
+}

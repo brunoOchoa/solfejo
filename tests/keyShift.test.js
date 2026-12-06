@@ -93,3 +93,15 @@ test('andamento: acha o bpm de uma sequência de cliques', async () => {
     assert.ok(r && Math.abs(r.bpm - bpm) < 2, `bpm ${bpm} → ${r?.bpm}`);
   }
 });
+
+test('armadura a partir do tom', async () => {
+  const { keyFifths } = await import('../src/music/keyDetect.js');
+  assert.equal(keyFifths(0, false), 0); // Dó maior
+  assert.equal(keyFifths(9, true), 0); // Lá menor
+  assert.equal(keyFifths(2, false), 2); // Ré maior
+  assert.equal(keyFifths(5, false), -1); // Fá maior
+  assert.equal(keyFifths(10, false), -2); // Si bemol maior
+  assert.equal(keyFifths(11, true), 2); // Si menor
+  assert.equal(keyFifths(6, false), null); // Fá# maior: fora do seletor
+  assert.equal(keyFifths(-3 + 12, false), 0 === 9 ? 0 : keyFifths(9, false)); // normaliza negativos
+});

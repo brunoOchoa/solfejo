@@ -105,11 +105,11 @@ export function mountWrite(root) {
   // trilha vinda do Separar: vira partitura a partir do áudio (andamento estimado)
   const incoming = takeForWrite();
   if (incoming) {
-    const info = h('span', { class: 'wr-in-t', text: `Trilha pronta: ${incoming.label} — ${incoming.name} (${incoming.seconds.toFixed(0)} s)${incoming.region ? ', trecho marcado' : ''}.` });
+    const info = h('span', { class: 'wr-in-t', text: `Trilha pronta: ${incoming.label} — ${incoming.name} (${incoming.seconds.toFixed(0)} s). ${incoming.info ?? ''}` });
     const bTr = h('button', { class: 'btn primary wr-go', type: 'button', onclick: async () => {
       bTr.disabled = true; status.textContent = 'Analisando a trilha…';
       try {
-        const r = await transcribeAudio(incoming.mono, incoming.sr, { meter: meter(), yieldFn: () => new Promise((res) => setTimeout(res)) });
+        const r = await transcribeAudio(incoming.mono, incoming.sr, { meter: meter(), bpm: incoming.bpm ? Math.max(40, Math.min(160, incoming.bpm)) : null, keyN: incoming.keyN ?? null, yieldFn: () => new Promise((res) => setTimeout(res)) });
         if (!alive) return;
         cfg.bpm = Math.max(40, Math.min(160, r.bpm)); persist(); slider.set(cfg.bpm); paintBpm();
         result = r; sel = -1;

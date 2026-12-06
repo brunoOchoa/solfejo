@@ -16,13 +16,13 @@ export async function framesFromAudio(mono, sr, detect = {}, { yieldFn } = {}) {
 }
 
 /** Transcreve o áudio: andamento estimado (ou o dado em `bpm`), compasso `meter`. Devolve o resultado de transcribe() + bpm e se o andamento foi estimado. */
-export async function transcribeAudio(mono, sr, { meter = [4, 4], bpm = null, detect = { minFreq: 80, maxFreq: 3000 }, yieldFn } = {}) {
+export async function transcribeAudio(mono, sr, { meter = [4, 4], bpm = null, keyN = null, detect = { minFreq: 80, maxFreq: 3000 }, yieldFn } = {}) {
   const frames = await framesFromAudio(mono, sr, detect, { yieldFn });
   const notes = segmentFrames(frames);
-  const est = bpm ? null : estimateTempo(notes);
+  const est = bpm ? estimateTempo(notes, { lo: bpm, hi: bpm }) : estimateTempo(notes); // com o andamento dado, só acha onde a grade começa
   // andamentos muito lentos costumam ser a metade do real (as notas caem em colcheias): prefere o dobro
   const use = bpm || (est ? (est.bpm < 70 ? est.bpm * 2 : est.bpm) : 80);
   const startMs = est ? est.startMs : (notes[0]?.t0 ?? 0);
-  const r = transcribe(frames, { bpm: use, startMs, meter, minBars: 1, trim: true });
-  return { ...r, bpm: use, estimated: !!est, startMs };
+  const r = transcribe(frames, { bpm: use, startMs, meter, minBars: 1, trim: true, keyN });
+  return { ...r, bpm: use, estimated: !bpm && !!est, startMs };
 }

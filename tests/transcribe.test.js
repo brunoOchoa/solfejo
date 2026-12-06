@@ -80,3 +80,24 @@ test('áudio gravado: acha o andamento e escreve a escada', async () => {
   assert.ok(Math.abs(r.bpm - bpm) <= 4, `bpm ${r.bpm}`);
   assert.ok(r.bars >= 2, `compassos ${r.bars} bpm ${r.bpm} ${r.notation}`);
 });
+
+test('áudio gravado: usa o andamento e a armadura dados', async () => {
+  const { transcribeAudio } = await import('../src/music/fromAudio.js');
+  const sr = 44100;
+  const bpm = 90;
+  const slot = 60 / bpm;
+  const midis = [62, 64, 66, 67, 69, 71, 73, 74]; // Ré maior
+  const x = new Float32Array(Math.round(sr * slot * midis.length));
+  midis.forEach((m, i) => {
+    const f = 440 * 2 ** ((m - 69) / 12);
+    const a = Math.round(i * slot * sr);
+    const len = Math.round(slot * 0.9 * sr);
+    for (let j = 0; j < len; j++) x[a + j] = 0.3 * Math.sin((2 * Math.PI * f * j) / sr) * Math.min(1, j / 400, (len - j) / 400);
+  });
+  const r = await transcribeAudio(x, sr, { bpm, keyN: 2 });
+  assert.equal(r.bpm, bpm);
+  assert.equal(r.keyN, 2);
+  assert.equal(r.estimated, false);
+  assert.equal(r.notes, 8);
+  assert.ok(/F#4/.test(r.notation) && /C#5/.test(r.notation), r.notation);
+});
