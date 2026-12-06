@@ -126,3 +126,10 @@
 .sp-tg .sp-shift-badge strong { font-size: .95rem; }
 .sp-tg .sp-shift-badge small { font-size: .66rem; }
 @media (max-width: 560px) { .sp-tone-pair { gap: 10px 12px; } .sp-tg .sp-shift-badge { min-width: 78px; flex: 0 0 auto; } .sp-tg .sp-tone-ctl { flex: 0 0 auto; } }
+
+/* ocupa a largura toda: os dois grupos dividem a linha e o selo estica */
+.sp-tone-pair { flex-wrap: nowrap; gap: 14px 24px; }
+.sp-tg { flex: 1 1 0; min-width: 0; }
+.sp-tg .sp-tone-ctl { width: 100%; }
+.sp-tg .sp-shift-badge { flex: 1 1 auto; min-width: 0; }
+@media (max-width: 440px) { .sp-tone-pair { gap: 8px 12px; } .sp-tg .sp-step { min-width: 30px; padding: 0 6px; } .sp-tg .sp-tone-ctl { gap: 4px; } }
