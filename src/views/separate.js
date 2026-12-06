@@ -140,7 +140,7 @@ export function mountSeparate(root) {
     if (!mx?.tempo) return;
     mx.tempo = mx.tempo <= 100 ? mx.tempo * 2 : mx.tempo / 2;
     paintTone();
-  } }, '½·2×');
+  } }, '×2');
   bTempoFix.hidden = true;
   // corrigir o tom detectado: escolhe o tom certo e os rótulos (e o "tom original") passam a usá-lo
   const fixSel = h('select', { class: 'sp-fix-sel', 'aria-label': 'Tom correto da música', onchange: () => {
@@ -443,6 +443,12 @@ export function mountSeparate(root) {
     shiftName.replaceChildren(h('strong', { text: keyName(t, mx.key.minor) }), h('small', { text: mx.shift ? `${mx.shift > 0 ? '+' : ''}${mx.shift} semitom${Math.abs(mx.shift) > 1 ? 's' : ''} · original: ${keyName(mx.key.pc, mx.key.minor)}` : 'tom original' }));
     const tp = mx.tempo;
     bTempoFix.hidden = !tp;
+    if (tp) { // o rótulo mostra o que o clique faz
+      const dbl = tp <= 100;
+      bTempoFix.textContent = dbl ? '×2' : '÷2';
+      bTempoFix.title = dbl ? `O andamento está certo? Se a música é mais rápida, use ×2 (${Math.round(tp * 2)} bpm)` : `O andamento está certo? Se a música é mais lenta, use ÷2 (${Math.round(tp / 2)} bpm)`;
+      bTempoFix.setAttribute('aria-label', bTempoFix.title);
+    }
     if (tp) speedName.replaceChildren(h('strong', { text: `${Math.round(tp * mx.speed)} bpm` }), h('small', { text: mx.speed === 1 ? 'original' : `original ${Math.round(tp)} · ${Math.round(mx.speed * 100)}%` }));
     else speedName.replaceChildren(h('strong', { text: `${Math.round(mx.speed * 100)}%` }), h('small', { text: mx.speed === 1 ? 'normal' : 'mais lento' }));
     sMinus.disabled = mx.speed <= 0.5; sPlus.disabled = mx.speed >= 1;
