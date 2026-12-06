@@ -9,7 +9,16 @@ import { pitchShift } from '../music/pitchShift.js';
 import { load, save } from '../storage.js';
 
 const DEFAULTS = { model: '6', secs: '45' };
-const LENGTHS = [['45', 'Primeiros 45 s (rápido)'], ['90', 'Primeiros 90 s'], ['240', 'Música inteira (até 4 min)']];
+/** Limite de duração conforme a memória do aparelho: celular 3 min; 8 GB ou mais, 10 min; 4 GB, 6 min; senão 4 min. */
+export function maxSeconds(mem = navigator.deviceMemory, mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '')) {
+  if (mobile) return 180;
+  if (mem >= 8) return 600;
+  if (mem >= 4) return 360;
+  return 240;
+}
+const MAXS = maxSeconds();
+const LENGTHS = [['45', 'Primeiros 45 s (rápido)'], ['90', 'Primeiros 90 s'], ...(MAXS > 180 ? [['180', 'Primeiros 3 min']] : []),
+  [String(MAXS), `Música inteira (até ${MAXS / 60} min)`]];
 const LABEL = {
   vocals: ['Voz', 'voz cantada'], drums: ['Bateria', 'percussão'], bass: ['Baixo', 'graves'],
   piano: ['Piano', 'teclas'], guitar: ['Guitarra', 'violão e guitarra'], other: ['Outros', 'o violino fica aqui'],
@@ -20,6 +29,7 @@ const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(
 export function mountSeparate(root) {
   const cfg = { ...DEFAULTS, ...load('cfg.separate', DEFAULTS) };
   if (!MODELS[cfg.model]) cfg.model = '6';
+  if (!LENGTHS.some(([v]) => v === cfg.secs)) cfg.secs = LENGTHS[LENGTHS.length - 1][0] < cfg.secs ? LENGTHS[LENGTHS.length - 1][0] : '45';
   const persist = () => save('cfg.separate', cfg);
 
   let file = null;
@@ -163,6 +173,7 @@ export function mountSeparate(root) {
     if (!file) { status.textContent = 'Escolha uma música primeiro.'; return; }
     busy = true; btnGo.disabled = true; btnPick.disabled = true;
     stopMix();
+    if (mx) { clearTimeout(mx.timer); mx.actx.close?.(); mx = null; rows.replaceChildren(); } // libera a memória da separação anterior
     mixCard.hidden = true;
     bar.hidden = false; bar.value = 0;
     try {
@@ -173,10 +184,11 @@ export function mountSeparate(root) {
       if (!alive) return;
       status.textContent = 'Lendo a música…';
       const actx = new AudioContext({ sampleRate: SAMPLE_RATE });
-      const buf = await actx.decodeAudioData(await file.arrayBuffer());
+      let buf = await actx.decodeAudioData(await file.arrayBuffer());
       const n = Math.min(buf.length, Math.floor(Number(cfg.secs) * SAMPLE_RATE));
       const L = buf.getChannelData(0).slice(0, n);
       const R = (buf.numberOfChannels > 1 ? buf.getChannelData(1) : buf.getChannelData(0)).slice(0, n);
+      buf = null; // o áudio inteiro decodificado não é mais necessário
       bar.value = 0;
       status.textContent = 'Separando… 0%';
       const t0 = performance.now();
@@ -201,7 +213,10 @@ export function mountSeparate(root) {
       const r = res[name];
       const b = actx.createBuffer(2, r.left.length, SAMPLE_RATE);
       b.copyToChannel(r.left, 0); b.copyToChannel(r.right, 1);
-      return { name, buf: b, orig: b, vol: 1, mute: false, solo: false, quiet: !visible.has(name), res: r, cur: r, url: null };
+      // a trilha usa os próprios dados do AudioBuffer: a cópia solta do resultado é liberada (metade da memória)
+      const own = { left: b.getChannelData(0), right: b.getChannelData(1) };
+      res[name] = own;
+      return { name, buf: b, orig: b, vol: 1, mute: false, solo: false, quiet: !visible.has(name), res: own, cur: own, url: null };
     });
     mx = { actx, stems, dur: stems[0].buf.duration, playing: false, offset: 0, startAt: 0, raf: 0, key: { pc: 0, minor: false, confidence: 0, cents: 0 }, loop: { a: null, b: null, on: false }, shift: 0, speed: 1, k: 1, cache: new Map(), token: 0, timer: 0 };
     rows.replaceChildren();

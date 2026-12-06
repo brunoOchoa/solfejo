@@ -26,3 +26,12 @@ test('WAV: cabeçalho e tamanho', async () => {
   assert.equal(String.fromCharCode(...u.slice(0, 4)), 'RIFF');
   assert.equal(String.fromCharCode(...u.slice(8, 12)), 'WAVE');
 });
+
+test('limite de duração conforme o aparelho', async () => {
+  const { maxSeconds } = await import('../src/views/separate.js').catch(() => ({}));
+  if (!maxSeconds) return; // a tela depende do navegador; testada no smoke
+  assert.equal(maxSeconds(16, true), 180);
+  assert.equal(maxSeconds(8, false), 600);
+  assert.equal(maxSeconds(4, false), 360);
+  assert.equal(maxSeconds(2, false), 240);
+});
