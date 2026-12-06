@@ -37,3 +37,5 @@
 .wr-btns { align-items: center; }
 .wr-btns .btn { box-sizing: border-box; height: 52px; min-height: 52px; margin: 0; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; font-size: 1.05rem; font-weight: 800; }
 .wr-tr .vol, .wr-tr > :last-child { flex: 0 0 auto; }
+.wr-card { width: 100%; box-sizing: border-box; margin: 0 auto; }
+.wr-card [hidden], .wr-btns [hidden], .wr-edit[hidden], .wr-result[hidden] { display: none !important; }
