@@ -58,10 +58,9 @@ export function mountSeparate(root) {
     modelNote, gpuNote, bar, status);
 
   // ---- mixer ---------------------------------------------------------------------------------------
-  const btnPlay = h('button', { class: 'btn primary sp-play', type: 'button', onclick: () => { if (!mx) return; if (mx.playing) stopMix(); else startMix(); } }, '▶ Tocar');
+  const btnPlay = h('button', { class: 'btn primary sp-play', type: 'button', 'aria-label': 'Tocar', onclick: () => { if (!mx) return; if (mx.playing) stopMix(); else startMix(); } }, '▶');
   const seek = h('input', { class: 'sp-seek', type: 'range', min: 0, max: 1000, value: 0, 'aria-label': 'Posição', oninput: (e) => onSeek(e.target.value / 1000) });
   const timeEl = h('span', { class: 'sp-time', text: '0:00 / 0:00' });
-  const presets = h('div', { class: 'sp-presets' });
   const rows = h('div', { class: 'sp-rows' });
   const showAll = h('label', { class: 'sp-opt' }, h('input', { type: 'checkbox', onchange: () => applyVisibility() }), ' Mostrar também as trilhas sem som');
   const hiddenNote = h('div', { class: 'sp-note' });
@@ -74,16 +73,17 @@ export function mountSeparate(root) {
   const shiftName = h('strong', { class: 'sp-shift-name' });
   const bMinus = h('button', { class: 'btn sp-step', type: 'button', 'aria-label': 'Um semitom abaixo', onclick: () => setShift(mx.shift - 1) }, '−');
   const bPlus = h('button', { class: 'btn sp-step', type: 'button', 'aria-label': 'Um semitom acima', onclick: () => setShift(mx.shift + 1) }, '+');
-  const bOrig = h('button', { class: 'btn sp-preset', type: 'button', onclick: () => setShift(0) }, 'Tom original');
+  const bOrig = h('button', { class: 'btn sp-orig', type: 'button', onclick: () => setShift(0) }, 'Tom original');
   const toneBar = h('div', { class: 'sp-tone' },
-    h('div', { class: 'sp-tone-row' }, h('span', { class: 'sp-lbl', text: 'Tom da música' }), keySel, keyInfo),
-    h('div', { class: 'sp-tone-row' }, h('span', { class: 'sp-lbl', text: 'Tocar em' }), bMinus, shiftName, bPlus, bOrig),
-    h('div', { class: 'sp-tone-state', role: 'status' }));
+    h('div', { class: 'sp-tone-row' },
+      h('div', { class: 'sp-tone-key' }, h('span', { class: 'sp-lbl', text: 'Tom da música' }), keySel),
+      h('div', { class: 'sp-tone-to' }, h('span', { class: 'sp-lbl', text: 'Tocar em' }), h('div', { class: 'sp-tone-ctl' }, bMinus, shiftName, bPlus), bOrig)),
+    h('div', { class: 'sp-tone-foot' }, keyInfo, h('span', { class: 'sp-tone-state', role: 'status' })));
   const toneState = toneBar.querySelector('.sp-tone-state');
   const mixCard = h('section', { class: 'card sp-card' },
     h('h2', { text: 'Resultado' }),
     h('div', { class: 'sp-transport' }, btnPlay, seek, timeEl),
-    toneBar, presets, rows, hiddenNote, showAll);
+    toneBar, rows, hiddenNote, showAll);
   mixCard.hidden = true;
 
   root.append(head, mixCard);
@@ -156,7 +156,6 @@ export function mountSeparate(root) {
     });
     mixCard.hidden = false;
     seek.value = 0; timeEl.textContent = `0:00 / ${fmt(mx.dur)}`;
-    buildPresets();
     applyVisibility();
     paintTone();
     analyzeKey(mx);
@@ -169,18 +168,8 @@ export function mountSeparate(root) {
     hiddenNote.textContent = hid.length ? `Ocultei ${hid.join(', ')}: não há som relevante nessas trilhas.` : '';
     hiddenNote.hidden = !hid.length;
     showAll.hidden = !mx.stems.some((s) => s.quiet);
-    buildPresets();
     gains();
     if (mx.shift) scheduleShift(); // trilhas mostradas depois também precisam do tom novo
-  }
-  function buildPresets() {
-    if (!mx) return;
-    presets.replaceChildren();
-    const list = mx.stems.filter(active);
-    const add = (label, fn) => presets.append(h('button', { class: 'btn sp-preset', type: 'button', onclick: () => { mx.stems.forEach((s) => { s.solo = false; s.btns.bS.classList.remove('on'); s.btns.bS.setAttribute('aria-pressed', 'false'); s.mute = fn(s); s.btns.bM.classList.toggle('on', s.mute); s.btns.bM.setAttribute('aria-pressed', String(s.mute)); }); gains(); } }, label));
-    add('Tudo', () => false);
-    list.forEach((st) => { if (list.length > 1) add(`Sem ${LABEL[st.name][0].toLowerCase()}`, (s) => s.name === st.name); });
-    list.forEach((st) => { if (list.length > 2) add(`Só ${LABEL[st.name][0].toLowerCase()}`, (s) => s.name !== st.name); });
   }
   function gains() {
     if (!mx) return;
@@ -203,7 +192,7 @@ export function mountSeparate(root) {
       s.src = src; s.node = g;
     });
     mx.startAt = actx.currentTime - mx.offset;
-    mx.playing = true; btnPlay.textContent = '❚❚ Pausar';
+    mx.playing = true; btnPlay.textContent = '❚❚'; btnPlay.setAttribute('aria-label', 'Pausar');
     const tick = () => {
       if (!mx?.playing) return;
       const t = mx.actx.currentTime - mx.startAt;
@@ -217,7 +206,7 @@ export function mountSeparate(root) {
     if (!mx) return;
     if (mx.playing) mx.offset = reset ? 0 : mx.actx.currentTime - mx.startAt;
     mx.stems.forEach((s) => { try { s.src?.stop(); } catch { /* já parou */ } s.src = null; s.node = null; });
-    cancelAnimationFrame(mx.raf); mx.playing = false; btnPlay.textContent = '▶ Tocar';
+    cancelAnimationFrame(mx.raf); mx.playing = false; btnPlay.textContent = '▶'; btnPlay.setAttribute('aria-label', 'Tocar');
     if (reset) { seek.value = 0; timeEl.textContent = `0:00 / ${fmt(mx.dur)}`; }
   }
   function onSeek(f) {
