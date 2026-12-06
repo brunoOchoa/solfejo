@@ -33,3 +33,7 @@
 .wr-tr .slider, .wr-tr > :first-child { flex: 1 1 auto; min-width: 0; }
 .wr-btns { display: flex; gap: var(--s-2); flex: 1 1 260px; }
 .wr-btns .btn { flex: 1 1 0; }
+/* Gravar e Ouvir: mesma altura, mesmo peso, centralizados */
+.wr-btns { align-items: center; }
+.wr-btns .btn { box-sizing: border-box; height: 52px; min-height: 52px; margin: 0; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; font-size: 1.05rem; font-weight: 800; }
+.wr-tr .vol, .wr-tr > :last-child { flex: 0 0 auto; }
