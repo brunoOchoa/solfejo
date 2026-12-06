@@ -51,6 +51,8 @@ test('armadura e grafia: Ré maior escreve F# e C#', () => {
   assert.equal(spell(61, 2), 'C#4');
   assert.equal(spell(70, -1), 'Bb4');
   assert.equal(spell(68, 0), 'G#4');
+  assert.equal(spell(62, -5), 'D4'); // natural fora da armadura
+  for (let k = -5; k <= 5; k++) for (let m = 48; m < 96; m++) assert.match(spell(m, k), /^[A-G][#b]?\d$/);
 });
 
 test('transcribe devolve notação que o leitor de músicas aceita', () => {

@@ -125,6 +125,7 @@ export function spell(midi, keyN) {
   let letter = null;
   let a = 0;
   LETTERS.forEach((L, i) => { if ((NAT[L] + acc[i] + 12) % 12 === pc) { letter = L; a = acc[i]; } });
+  if (letter == null && LETTERS.some((L) => NAT[L] === pc)) { letter = LETTERS.find((L) => NAT[L] === pc); a = 0; } // nota natural fora da armadura: bequadro
   if (letter == null) {
     const sharp = keyN >= 0;
     letter = LETTERS.find((L) => NAT[L] === (sharp ? (pc + 11) % 12 : (pc + 1) % 12));
