@@ -63,3 +63,13 @@
 .sp-step { min-width: 40px; min-height: 40px; }
 .sp-tone-foot { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .8rem; color: var(--muted); min-height: 1.2em; }
 .sp-tone-state { font-size: .8rem; color: var(--muted); }
+
+/* correções de especificidade (.btn.primary do app força largura total) */
+.sp-card[hidden] { display: none !important; }
+.btn.sp-play { width: 44px; height: 44px; min-width: 44px; min-height: 44px; margin: 0; padding: 0; flex: none; border-radius: 50%; font-size: .95rem; }
+.sp-transport .sp-seek { flex: 1 1 0; width: auto; min-width: 0; min-height: 0; height: 24px; margin: 0; }
+.sp-transport .sp-time { flex: none; }
+.btn.sp-go { width: auto; margin: 0; }
+.sp-tone-key { flex: 0 0 190px; }
+.sp-tone-key [data-select] { width: 100%; min-width: 0; }
+.sp-tone-row > .sp-tone-to { flex: 1 1 auto; }
