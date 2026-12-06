@@ -1,19 +1,23 @@
 // Partitura a partir de um áudio já gravado (uma trilha separada): mede altura e volume por quadro, acha o andamento e escreve.
-import { WINDOW, hopFor, analyzeBlock } from './captureCore.js';
+import { analyzeBlock } from './captureCore.js';
 import { segmentFrames, estimateTempo, transcribe } from './transcribe.js';
 
 /** mono: Float32Array. Devolve os quadros { t (ms), midi|null, rms }. */
-export async function framesFromAudio(mono, sr, detect = {}, { yieldFn } = {}) {
-  const hop = hopFor(sr);
+export async function framesFromAudio(mono, sr, detect = {}, { yieldFn, winMs = 46, hopMs = 12 } = {}) {
+  // áudio gravado: janela curta (~46 ms) e passo curto, para pegar notas rápidas e repetidas (o microfone ao vivo usa outra)
+  const win = 2 ** Math.round(Math.log2((sr * winMs) / 1000));
+  const hop = Math.max(64, Math.round((sr * hopMs) / 1000));
   const frames = [];
   let k = 0;
-  for (let i = 0; i + WINDOW <= mono.length; i += hop) {
-    const r = analyzeBlock(mono.subarray(i, i + WINDOW), sr, detect);
-    frames.push({ t: ((i + WINDOW / 2) / sr) * 1000, midi: r.freq && r.clarity >= 0.85 ? 12 * Math.log2(r.freq / 440) + 69 : null, rms: r.rms });
+  for (let i = 0; i + win <= mono.length; i += hop) {
+    const r = analyzeBlock(mono.subarray(i, i + win), sr, detect);
+    frames.push({ t: ((i + win / 2) / sr) * 1000, midi: r.freq && r.clarity >= 0.85 ? 12 * Math.log2(r.freq / 440) + 69 : null, rms: r.rms });
     if (yieldFn && ++k % 150 === 0) await yieldFn();
   }
   return frames;
 }
+
+export const SEG = { minMs: 90, gapMs: 70, switchFrames: 8, tol: 0.8 };
 
 /** Faixa de frequências onde procurar a nota, conforme a trilha (evita achar a oitava de baixo). */
 export function detectFor(label) {
@@ -65,7 +69,7 @@ export async function transcribeAudio(mono, sr, { meter = [4, 4], bpm = null, ke
   const raw = await framesFromAudio(mono, sr, detect, { yieldFn });
   const frames = fixOctaves(foldToFloor(raw, detect.floor));
   const stats = { frames: raw.length, voiced: raw.filter((f) => f.midi != null).length };
-  let notes = segmentFrames(frames);
+  let notes = segmentFrames(frames, SEG);
   if (keyN != null && bpm) notes = snapToKey(notes, keyN, (60000 / bpm) * 1.5); // só com o andamento conhecido: "curta" = menos que uma semínima e meia
   const est = bpm ? estimateTempo(notes, { lo: bpm, hi: bpm }) : estimateTempo(notes); // com o andamento dado, só acha onde a grade começa
   // andamentos muito lentos costumam ser a metade do real (as notas caem em colcheias): prefere o dobro
