@@ -52,9 +52,10 @@ export function mountWrite(root) {
   const staff = h('div', { class: 'staff paper wide wr-staff' });
   const empty = h('div', { class: 'wr-empty' }, 'Aperte “Gravar”, escute a contagem e toque. As notas aparecem na pauta conforme você toca, no tempo do metrônomo.');
   const out = h('textarea', { class: 'wr-out', readonly: true, rows: 3, 'aria-label': 'Notação escrita' });
-  const btnPlay = h('button', { class: 'btn primary wr-play', type: 'button', onclick: () => (play ? stopPlay() : startPlay()) }, '▶ Ouvir');
+  const btnPlay = h('button', { class: 'btn wr-go wr-play', type: 'button', onclick: () => (play ? stopPlay() : startPlay()) }, '▶ Ouvir');
   const btnCopy = h('button', { class: 'btn', type: 'button', onclick: copy }, 'Copiar notação');
-  const resultBox = h('div', { class: 'wr-result' }, h('div', { class: 'wr-result-h' }, h('strong', { text: 'Notação' }), h('div', { class: 'wr-result-b' }, btnPlay, btnCopy)), out);
+  const resultBox = h('details', { class: 'wr-result' }, h('summary', { text: 'Texto da partitura (avançado)' }), h('div', { class: 'wr-result-h' }, h('span', { class: 'wr-edit-hint', text: 'O mesmo formato das músicas do app, para copiar e guardar.' }), btnCopy), out);
+  btnPlay.hidden = true;
   resultBox.hidden = true;
 
   // ---- edição ---------------------------------------------------------------------------------------
@@ -87,7 +88,7 @@ export function mountWrite(root) {
     h('div', { class: 'wr-top' },
       h('div', {}, h('h2', { class: 'wr-title', text: 'Escrever partitura' }), h('p', { class: 'wr-sub', text: 'Toque o violino e a pauta se escreve sozinha.' })),
       h('div', { class: 'wr-heard-box' }, h('span', { class: 'wr-heard-l', text: 'Ouvindo' }), heard)),
-    h('div', { class: 'wr-ctl' }, h('div', { class: 'wr-tempo' }, slider.el, bpmLbl), meterSel, vol.el, btnGo),
+    h('div', { class: 'wr-ctl' }, h('div', { class: 'wr-tempo' }, slider.el, bpmLbl), meterSel, vol.el, btnGo, btnPlay),
     status, opts, staff, empty, editBar, resultBox));
 
   function setBpm(v) { cfg.bpm = Math.round(v); persist(); paintBpm(); }
@@ -175,6 +176,7 @@ export function mountWrite(root) {
     empty.hidden = !!result?.notation;
     staff.hidden = !result?.notation;
     resultBox.hidden = !result?.notation || !!run;
+    btnPlay.hidden = !result?.notation || !!run;
     editBar.hidden = !result?.grid || !result?.notation || !!run;
     if (result?.grid) keySel.value = String(result.keyN);
     out.value = result?.notation ?? '';

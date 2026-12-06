@@ -28,3 +28,4 @@
 .wr-key { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: .86rem; color: var(--muted); }
 .wr-staff { cursor: pointer; }
 .wr-selbox { fill: var(--brand); opacity: .16; stroke: var(--brand); stroke-opacity: .6; stroke-width: 1.5; pointer-events: none; }
+.wr-result summary { cursor: pointer; font-size: .86rem; color: var(--muted); }
