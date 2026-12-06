@@ -78,3 +78,18 @@ test('velocidade: 0,5× dobra a duração e mantém o tom; com +2 semitons sobe 
   assert.ok(Math.abs(z.length / x.length - 1.25) < 0.02, `razão ${z.length / x.length}`);
   assert.ok(Math.abs(dominant(z) - 493.88) / 493.88 < 0.015, `f ${dominant(z)}`);
 });
+
+test('andamento: acha o bpm de uma sequência de cliques', async () => {
+  const { estimateBpm } = await import('../src/music/tempo.js');
+  for (const bpm of [80, 100, 128]) {
+    const sr = 22050;
+    const x = new Float32Array(sr * 20);
+    const beat = (60 / bpm) * sr;
+    for (let t = 0; t < x.length - 400; t += beat) {
+      const a = Math.round(t);
+      for (let j = 0; j < 400; j++) x[a + j] += 0.8 * Math.sin(j * 0.9) * Math.exp(-j / 60);
+    }
+    const r = await estimateBpm(x, sr);
+    assert.ok(r && Math.abs(r.bpm - bpm) < 2, `bpm ${bpm} → ${r?.bpm}`);
+  }
+});

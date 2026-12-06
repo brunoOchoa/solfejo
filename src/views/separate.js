@@ -5,6 +5,7 @@ import {
 } from '../music/separate.js';
 import { encodeWav } from '../music/wav.js';
 import { chromaOf, detectKey, keyName } from '../music/keyDetect.js';
+import { estimateBpm } from '../music/tempo.js';
 import { runPitchJobs } from '../music/pitchPool.js';
 import { load, save } from '../storage.js';
 import { createDrawer, section, row, toggle } from '../ui/drawer.js';
@@ -125,8 +126,22 @@ export function mountSeparate(root) {
   const bOrig = h('button', { class: 'btn sp-step sp-reset', type: 'button', title: 'Voltar ao tom original', 'aria-label': 'Voltar ao tom original', onclick: () => setShift(0) }, '↺');
   const SPEEDS = [0.5, 0.6, 0.7, 0.8, 0.9, 1];
   const speedName = h('div', { class: 'sp-shift-badge sp-speed-badge', 'aria-live': 'polite' });
-  const sMinus = h('button', { class: 'btn sp-step', type: 'button', 'aria-label': 'Mais devagar', onclick: () => setSpeed(SPEEDS[Math.max(0, SPEEDS.indexOf(mx.speed) - 1)]) }, '−');
-  const sPlus = h('button', { class: 'btn sp-step', type: 'button', 'aria-label': 'Mais rápido', onclick: () => setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, SPEEDS.indexOf(mx.speed) + 1)]) }, '+');
+  // com o andamento detectado, a velocidade anda de 5 em 5 bpm (como num metrônomo); sem ele, em passos de 10%
+  const stepSpeed = (dir) => {
+    const t = mx.tempo;
+    if (!t) return SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, SPEEDS.indexOf(mx.speed) + dir))];
+    const cur = Math.round(t * mx.speed);
+    const target = (dir < 0 ? Math.ceil(cur / 5) - 1 : Math.floor(cur / 5) + 1) * 5;
+    return Math.round(Math.max(0.5, Math.min(1, target / t)) * 10000) / 10000;
+  };
+  const sMinus = h('button', { class: 'btn sp-step', type: 'button', 'aria-label': 'Mais devagar', onclick: () => setSpeed(stepSpeed(-1)) }, '−');
+  const sPlus = h('button', { class: 'btn sp-step', type: 'button', 'aria-label': 'Mais rápido', onclick: () => setSpeed(stepSpeed(1)) }, '+');
+  const bTempoFix = h('button', { class: 'btn sp-step sp-reset', type: 'button', title: 'Dobrar ou dividir por dois o andamento detectado (se ele veio pela metade ou o dobro)', 'aria-label': 'Dobrar ou dividir o andamento detectado', onclick: () => {
+    if (!mx?.tempo) return;
+    mx.tempo = mx.tempo <= 100 ? mx.tempo * 2 : mx.tempo / 2;
+    paintTone();
+  } }, '½·2×');
+  bTempoFix.hidden = true;
   // corrigir o tom detectado: escolhe o tom certo e os rótulos (e o "tom original") passam a usá-lo
   const fixSel = h('select', { class: 'sp-fix-sel', 'aria-label': 'Tom correto da música', onchange: () => {
     if (!mx) return;
@@ -155,7 +170,7 @@ export function mountSeparate(root) {
   const toneBar = h('div', { class: 'sp-tone' },
     h('div', { class: 'sp-tone-pair' },
       h('div', { class: 'sp-tg' }, h('span', { class: 'sp-lbl', text: 'Tom' }), h('div', { class: 'sp-tone-ctl' }, bMinus, shiftName, bPlus, bOrig)),
-      h('div', { class: 'sp-tg' }, h('span', { class: 'sp-lbl', text: 'Velocidade' }), h('div', { class: 'sp-tone-ctl' }, sMinus, speedName, sPlus))),
+      h('div', { class: 'sp-tg' }, h('span', { class: 'sp-lbl', text: 'Velocidade' }), h('div', { class: 'sp-tone-ctl' }, sMinus, speedName, sPlus, bTempoFix))),
     h('div', { class: 'sp-tone-foot' }, keyInfo, bFix, h('span', { class: 'sp-tone-state', role: 'status' })),
     fixPanel);
   const toneState = toneBar.querySelector('.sp-tone-state');
@@ -267,7 +282,7 @@ export function mountSeparate(root) {
       res[name] = own;
       return { name, buf: b, orig: b, vol: 1, mute: false, solo: false, quiet: !visible.has(name), res: own, cur: own, url: null };
     });
-    mx = { actx, stems, dur: stems[0].buf.duration, playing: false, offset: 0, startAt: 0, raf: 0, key: { pc: 0, minor: false, confidence: 0, cents: 0 }, loop: { a: null, b: null, on: false }, shift: 0, speed: 1, k: 1, cache: new Map(), token: 0, timer: 0 };
+    mx = { actx, stems, dur: stems[0].buf.duration, playing: false, offset: 0, startAt: 0, raf: 0, key: { pc: 0, minor: false, confidence: 0, cents: 0 }, loop: { a: null, b: null, on: false }, shift: 0, speed: 1, tempo: null, k: 1, cache: new Map(), token: 0, timer: 0 };
     rows.replaceChildren();
     stems.forEach((st) => {
       const [nm, sub] = LABEL[st.name];
@@ -286,6 +301,7 @@ export function mountSeparate(root) {
     applyVisibility();
     paintTone();
     analyzeKey(mx);
+    analyzeTempo(mx);
   }
   function active(s) { return showAll.querySelector('input').checked || !s.quiet; }
   function applyVisibility() {
@@ -425,9 +441,24 @@ export function mountSeparate(root) {
     if (!mx) return;
     const t = (mx.key.pc + mx.shift + 120) % 12;
     shiftName.replaceChildren(h('strong', { text: keyName(t, mx.key.minor) }), h('small', { text: mx.shift ? `${mx.shift > 0 ? '+' : ''}${mx.shift} semitom${Math.abs(mx.shift) > 1 ? 's' : ''} · original: ${keyName(mx.key.pc, mx.key.minor)}` : 'tom original' }));
-    speedName.replaceChildren(h('strong', { text: `${Math.round(mx.speed * 100)}%` }), h('small', { text: mx.speed === 1 ? 'normal' : 'mais lento' }));
-    sMinus.disabled = mx.speed <= SPEEDS[0]; sPlus.disabled = mx.speed >= 1;
+    const tp = mx.tempo;
+    bTempoFix.hidden = !tp;
+    if (tp) speedName.replaceChildren(h('strong', { text: `${Math.round(tp * mx.speed)} bpm` }), h('small', { text: mx.speed === 1 ? 'original' : `original ${Math.round(tp)} · ${Math.round(mx.speed * 100)}%` }));
+    else speedName.replaceChildren(h('strong', { text: `${Math.round(mx.speed * 100)}%` }), h('small', { text: mx.speed === 1 ? 'normal' : 'mais lento' }));
+    sMinus.disabled = mx.speed <= 0.5; sPlus.disabled = mx.speed >= 1;
     bMinus.disabled = mx.shift <= -6; bPlus.disabled = mx.shift >= 6; bOrig.disabled = mx.shift === 0;
+  }
+  async function analyzeTempo(m) {
+    try {
+      const use = m.stems.filter((st) => !st.quiet);
+      const n = m.stems[0].res.left.length;
+      const mono = new Float32Array(n);
+      (use.length ? use : m.stems).forEach((st) => { for (let i = 0; i < n; i++) mono[i] += (st.res.left[i] + st.res.right[i]) / 2; });
+      const r = await estimateBpm(mono, SAMPLE_RATE, { onYield: tick });
+      if (mx !== m || !r) return;
+      m.tempo = r.bpm;
+      paintTone();
+    } catch { /* sem andamento: a velocidade fica em porcentagem */ }
   }
   async function analyzeKey(m) {
     try {
