@@ -79,10 +79,17 @@ export function mountSeparate(root) {
   const bMinus = h('button', { class: 'btn sp-step', type: 'button', 'aria-label': 'Um semitom abaixo', onclick: () => setShift(mx.shift - 1) }, '−');
   const bPlus = h('button', { class: 'btn sp-step', type: 'button', 'aria-label': 'Um semitom acima', onclick: () => setShift(mx.shift + 1) }, '+');
   const bOrig = h('button', { class: 'btn sp-orig', type: 'button', onclick: () => setShift(0) }, 'Tom original');
+  const SPEEDS = [0.5, 0.6, 0.7, 0.8, 0.9, 1];
+  const speedName = h('div', { class: 'sp-shift-badge sp-speed-badge', 'aria-live': 'polite' });
+  const sMinus = h('button', { class: 'btn sp-step', type: 'button', 'aria-label': 'Mais devagar', onclick: () => setSpeed(SPEEDS[Math.max(0, SPEEDS.indexOf(mx.speed) - 1)]) }, '−');
+  const sPlus = h('button', { class: 'btn sp-step', type: 'button', 'aria-label': 'Mais rápido', onclick: () => setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, SPEEDS.indexOf(mx.speed) + 1)]) }, '+');
   const toneBar = h('div', { class: 'sp-tone' },
     h('div', { class: 'sp-tone-row' },
       h('span', { class: 'sp-lbl', text: 'Tom' }),
       h('div', { class: 'sp-tone-ctl' }, bMinus, shiftName, bPlus), bOrig),
+    h('div', { class: 'sp-tone-row' },
+      h('span', { class: 'sp-lbl', text: 'Velocidade' }),
+      h('div', { class: 'sp-tone-ctl' }, sMinus, speedName, sPlus), h('span', { class: 'sp-tone-info', text: 'O tom não muda' })),
     h('div', { class: 'sp-tone-foot' }, keyInfo, h('span', { class: 'sp-tone-state', role: 'status' })));
   const toneState = toneBar.querySelector('.sp-tone-state');
   const mixCard = h('section', { class: 'card sp-card' },
@@ -148,7 +155,7 @@ export function mountSeparate(root) {
       b.copyToChannel(r.left, 0); b.copyToChannel(r.right, 1);
       return { name, buf: b, orig: b, vol: 1, mute: false, solo: false, quiet: !visible.has(name), res: r, cur: r, url: null };
     });
-    mx = { actx, stems, dur: stems[0].buf.duration, playing: false, offset: 0, startAt: 0, raf: 0, key: { pc: 0, minor: false, confidence: 0, cents: 0 }, loop: { a: null, b: null, on: false }, shift: 0, cache: new Map(), token: 0, timer: 0 };
+    mx = { actx, stems, dur: stems[0].buf.duration, playing: false, offset: 0, startAt: 0, raf: 0, key: { pc: 0, minor: false, confidence: 0, cents: 0 }, loop: { a: null, b: null, on: false }, shift: 0, speed: 1, k: 1, cache: new Map(), token: 0, timer: 0 };
     rows.replaceChildren();
     stems.forEach((st) => {
       const [nm, sub] = LABEL[st.name];
@@ -176,7 +183,7 @@ export function mountSeparate(root) {
     hiddenNote.hidden = !hid.length;
     showAll.hidden = !mx.stems.some((s) => s.quiet);
     gains();
-    if (mx.shift) scheduleShift(); // trilhas mostradas depois também precisam do tom novo
+    if (mx.shift || mx.speed !== 1) scheduleShift(); // trilhas mostradas depois também precisam do tom novo
   }
   function gains() {
     if (!mx) return;
@@ -190,7 +197,7 @@ export function mountSeparate(root) {
   }
   /** posição atual (s), contando a volta do trecho repetido */
   function curPos() {
-    let t = mx.actx.currentTime - mx.startAt;
+    let t = (mx.actx.currentTime - mx.startAt) / mx.k; // tempo da música (k = duração do áudio esticado / original)
     const { a, b, on } = mx.loop;
     if (on && t >= b) t = a + ((t - a) % (b - a));
     return t;
@@ -202,13 +209,13 @@ export function mountSeparate(root) {
     actx.resume?.();
     mx.stems.forEach((s) => {
       const src = actx.createBufferSource(); src.buffer = s.buf;
-      if (on) { src.loop = true; src.loopStart = a; src.loopEnd = b; } // repetição sem corte
+      if (on) { src.loop = true; src.loopStart = a * mx.k; src.loopEnd = b * mx.k; } // repetição sem corte
       const g = actx.createGain(); g.gain.value = s.g;
       src.connect(g).connect(actx.destination);
-      src.start(0, mx.offset);
+      src.start(0, mx.offset * mx.k);
       s.src = src; s.node = g;
     });
-    mx.startAt = actx.currentTime - mx.offset;
+    mx.startAt = actx.currentTime - mx.offset * mx.k;
     mx.playing = true; btnPlay.textContent = '❚❚'; btnPlay.setAttribute('aria-label', 'Pausar');
     const tick = () => {
       if (!mx?.playing) return;
@@ -281,7 +288,7 @@ export function mountSeparate(root) {
   }
   function download(st) {
     const url = URL.createObjectURL(encodeWav(st.cur.left, st.cur.right, SAMPLE_RATE));
-    const tom = mx.shift ? ` (${keyName(mx.key.pc + mx.shift, mx.key.minor)})` : '';
+    const tom = `${mx.shift ? ` (${keyName(mx.key.pc + mx.shift, mx.key.minor)})` : ''}${mx.speed !== 1 ? ` ${Math.round(mx.speed * 100)}%` : ''}`;
     const a = h('a', { href: url, download: `${(file?.name || 'musica').replace(/\.[^.]+$/, '')} - ${LABEL[st.name][0]}${tom}.wav` });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
@@ -293,6 +300,8 @@ export function mountSeparate(root) {
     if (!mx) return;
     const t = (mx.key.pc + mx.shift + 120) % 12;
     shiftName.replaceChildren(h('strong', { text: keyName(t, mx.key.minor) }), h('small', { text: mx.shift ? `${mx.shift > 0 ? '+' : ''}${mx.shift} semitom${Math.abs(mx.shift) > 1 ? 's' : ''} · original: ${keyName(mx.key.pc, mx.key.minor)}` : 'tom original' }));
+    speedName.replaceChildren(h('strong', { text: `${Math.round(mx.speed * 100)}%` }), h('small', { text: mx.speed === 1 ? 'normal' : 'mais lento' }));
+    sMinus.disabled = mx.speed <= SPEEDS[0]; sPlus.disabled = mx.speed >= 1;
     bMinus.disabled = mx.shift <= -6; bPlus.disabled = mx.shift >= 6; bOrig.disabled = mx.shift === 0;
   }
   async function analyzeKey(m) {
@@ -317,27 +326,36 @@ export function mountSeparate(root) {
     paintTone();
     scheduleShift();
   }
+  function setSpeed(v) {
+    if (!mx || v == null) return;
+    mx.speed = v;
+    paintTone();
+    scheduleShift();
+  }
   /** espera o usuário parar de apertar e então renderiza (ou reaproveita) o tom pedido */
   function scheduleShift() {
     clearTimeout(mx.timer);
-    toneState.textContent = mx.shift ? 'Preparando o novo tom…' : '';
+    toneState.textContent = mx.shift || mx.speed !== 1 ? 'Preparando…' : '';
     mx.timer = setTimeout(() => applyShift(), 450);
   }
   async function applyShift() {
     const m = mx;
     if (!m) return;
     const shift = m.shift;
+    const speed = m.speed;
+    const ck = `${shift}|${speed}`;
+    const changed = shift !== 0 || speed !== 1;
     const my = ++m.token;
-    if (shift !== 0) {
-      let set = m.cache.get(shift);
-      if (!set) { set = new Map(); m.cache.set(shift, set); }
+    if (changed) {
+      let set = m.cache.get(ck);
+      if (!set) { set = new Map(); m.cache.set(ck, set); }
       const need = m.stems.filter((st) => active(st) && !set.has(st.name));
       let done = 0;
       const total = need.length * 2;
       for (const st of need) {
         const ch = [];
         for (const c of ['left', 'right']) {
-          ch.push(await pitchShift(st.res[c], shift, { yieldFn: tick, onProgress: (p) => { if (mx === m && m.token === my) toneState.textContent = `Mudando o tom… ${Math.round(((done + p) / total) * 100)}%`; } }));
+          ch.push(await pitchShift(st.res[c], shift, { speed, yieldFn: tick, onProgress: (p) => { if (mx === m && m.token === my) toneState.textContent = `Processando… ${Math.round(((done + p) / total) * 100)}%`; } }));
           done++;
           if (mx !== m || m.token !== my) return; // pediu outro tom: abandona este
         }
@@ -346,16 +364,17 @@ export function mountSeparate(root) {
         set.set(st.name, { left: ch[0], right: ch[1], buf: b });
       }
       // guarda só os últimos tons calculados (a memória é grande)
-      while (m.cache.size > 3) { const first = [...m.cache.keys()].find((k) => k !== shift); m.cache.delete(first); }
+      while (m.cache.size > 3) { const first = [...m.cache.keys()].find((k) => k !== ck); m.cache.delete(first); }
     }
     if (mx !== m || m.token !== my) return;
     const was = m.playing;
     if (was) stopMix();
     m.stems.forEach((st) => {
-      const e = shift ? m.cache.get(shift)?.get(st.name) : null;
-      st.buf = e ? e.buf : (shift ? st.buf : st.orig);
-      st.cur = e ? { left: e.left, right: e.right } : (shift ? st.cur : st.res);
+      const e = changed ? m.cache.get(ck)?.get(st.name) : null;
+      st.buf = e ? e.buf : (changed ? st.buf : st.orig);
+      st.cur = e ? { left: e.left, right: e.right } : (changed ? st.cur : st.res);
     });
+    m.k = changed ? (m.stems.find((st) => active(st) && m.cache.get(ck)?.has(st.name))?.buf.duration ?? m.dur) / m.dur : 1;
     toneState.textContent = '';
     if (was) startMix();
   }

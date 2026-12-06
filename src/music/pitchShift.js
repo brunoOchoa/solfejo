@@ -4,14 +4,15 @@ import { fft } from './fft.js';
 const wrap = (x) => x - 2 * Math.PI * Math.round(x / (2 * Math.PI));
 
 /**
- * x: Float32Array (um canal). semitones: +2 sobe um tom inteiro. Devolve um Float32Array do mesmo tamanho.
+ * x: Float32Array (um canal). semitones: +2 sobe um tom inteiro. speed (<1 = mais lento) muda a duração sem mudar o tom. Devolve um Float32Array (do mesmo tamanho se speed = 1).
  * onProgress(0–1) e `yieldFn` (async) deixam a tela respirar em áudios longos.
  */
-export async function pitchShift(x, semitones, { frame = 2048, hop = 512, onProgress, yieldFn } = {}) {
-  if (!semitones) return Float32Array.from(x);
+export async function pitchShift(x, semitones, { frame = 2048, hop = 512, speed = 1, onProgress, yieldFn } = {}) {
+  if (!semitones && speed === 1) return Float32Array.from(x);
   const ratio = 2 ** (semitones / 12);
   const n = x.length;
-  const Hs = Math.max(1, Math.round(hop * ratio));
+  const Hs = Math.max(1, Math.round((hop * ratio) / speed));
+  const st = Hs / hop; // esticamento efetivo
   const N = frame;
   const half = N / 2;
   const win = new Float64Array(N);
@@ -64,8 +65,9 @@ export async function pitchShift(x, semitones, { frame = 2048, hop = 512, onProg
   }
   for (let i = 0; i < outLen; i++) if (wsum[i] > 1e-6) y[i] /= wsum[i];
   // o quadro f estava centrado em f*hop (original) e agora em f*Hs + half: reamostra lendo a `ratio` por amostra
-  const out = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
+  const outN = speed === 1 ? n : Math.max(1, Math.floor((n * st) / ratio));
+  const out = new Float32Array(outN);
+  for (let i = 0; i < outN; i++) {
     const pos = i * ratio + half; // posição no sinal esticado
     const i0 = Math.floor(pos);
     const fr = pos - i0;

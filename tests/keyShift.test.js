@@ -68,3 +68,13 @@ test('mudança de tom: o volume se mantém', async () => {
   const rms = (a) => Math.sqrt(a.slice(4000, 40000).reduce((s, v) => s + v * v, 0) / 36000);
   assert.ok(Math.abs(rms(y) / rms(x) - 1) < 0.15, `razão ${rms(y) / rms(x)}`);
 });
+
+test('velocidade: 0,5× dobra a duração e mantém o tom; com +2 semitons sobe o tom', async () => {
+  const x = tone([440], 2);
+  const y = await pitchShift(x, 0, { speed: 0.5 });
+  assert.ok(Math.abs(y.length / x.length - 2) < 0.02, `razão ${y.length / x.length}`);
+  assert.ok(Math.abs(dominant(y) - 440) / 440 < 0.015, `f ${dominant(y)}`);
+  const z = await pitchShift(x, 2, { speed: 0.8 });
+  assert.ok(Math.abs(z.length / x.length - 1.25) < 0.02, `razão ${z.length / x.length}`);
+  assert.ok(Math.abs(dominant(z) - 493.88) / 493.88 < 0.015, `f ${dominant(z)}`);
+});
