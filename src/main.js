@@ -18,6 +18,7 @@ import './audio.css';
 import './pbar.css';
 import './psub.css';
 import './dock.css';
+import './write.css';
 import './mobile.css';
 import { setAudioTab } from './music/audio.js';
 import { getStats, streakDays, save } from './storage.js';
@@ -38,6 +39,7 @@ const ROUTES = {
   leitura: { label: 'Leitura e solfejo', short: 'Leitura', icon: 'notas', load: () => import('./views/reading.js').then((m) => m.mountReading) },
   ritmo: { label: 'Ritmo', icon: 'ritmo', load: () => import('./views/rhythm.js').then((m) => m.mountRhythm) },
   instrumento: { label: 'Praticar', icon: 'praticar', load: () => import('./views/instrument.js').then((m) => m.mountInstrument) },
+  escrever: { label: 'Escrever', icon: 'escrever', load: () => import('./views/write.js').then((m) => m.mountWrite) },
   afinador: { label: 'Afinar', icon: 'afinar', load: () => import('./views/tuner.js').then((m) => m.mountTuner) },
   progresso: { label: 'Progresso', icon: 'progresso', load: () => import('./views/progress.js').then((m) => m.mountProgress) },
 };

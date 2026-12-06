@@ -1,0 +1,168 @@
+// Escrever: toque o violino com o metrônomo e a partitura aparece na pauta, no tempo em que você toca.
+import { h, select } from '../dom.js';
+import { Mic } from '../music/mic.js';
+import { INSTRUMENT_PROFILES } from '../music/instrument.js';
+import { getCtx, scheduleClick, stopAll, outputLatencyMs } from '../music/audio.js';
+import { transcribe } from '../music/transcribe.js';
+import { buildSong } from '../music/songs.js';
+import { pitchClassName } from '../music/theory.js';
+import { createSlider, tempoName } from '../ui/slider.js';
+import { createVolumeControl } from '../ui/volume.js';
+import { load, save } from '../storage.js';
+
+const DEFAULTS = { bpm: 80, meter: '4/4', names: true, fingers: true };
+const METERS = [['4/4', '4/4 (quatro tempos)'], ['3/4', '3/4 (valsa)'], ['2/4', '2/4 (dois tempos)']];
+const LOOKAHEAD = 0.25; // segundos de cliques agendados à frente
+
+export function mountWrite(root) {
+  const cfg = { ...DEFAULTS, ...load('cfg.write', DEFAULTS) };
+  const persist = () => save('cfg.write', cfg);
+  const meter = () => cfg.meter.split('/').map(Number);
+  const beatMs = () => 60000 / cfg.bpm;
+
+  let run = null; // { startPerf, countBeats, frames, nextClick, t0, timer, raf, last }
+  let result = null; // { notation, keyN, bars }
+  let renderToken = '';
+
+  // ---- microfone -----------------------------------------------------------------------------------
+  const prof = INSTRUMENT_PROFILES.violin;
+  const heard = h('div', { class: 'wr-heard', 'aria-live': 'off' }, '—');
+  const mic = new Mic((f) => {
+    const midi = f.freq && f.clarity >= 0.85 ? 12 * Math.log2(f.freq / 440) + 69 : null;
+    if (run) run.frames.push({ t: f.t, midi, rms: f.rms ?? 0 });
+    heard.textContent = midi == null ? '—' : `${pitchClassName(midi)}${Math.floor(Math.round(midi) / 12) - 1}`;
+  }, prof.mic);
+
+  // ---- tela ----------------------------------------------------------------------------------------
+  const status = h('div', { class: 'wr-status', role: 'status' });
+  const btnGo = h('button', { class: 'btn primary wr-go', type: 'button', onclick: () => (run ? stop() : start()) });
+  const bpmLbl = h('span', { class: 'wr-bpm' });
+  const slider = createSlider({
+    label: 'Andamento', min: 40, max: 160, step: 1, value: cfg.bpm, compact: true, format: () => '',
+    onInput: (v) => setBpm(v), onChange: (v) => setBpm(v),
+  });
+  slider.el.querySelector('.sl-val')?.remove();
+  const meterSel = select(METERS, cfg.meter, (v) => { cfg.meter = v; persist(); });
+  const vol = createVolumeControl({ inst: false, iconOnly: true });
+  const staff = h('div', { class: 'staff paper wide wr-staff' });
+  const empty = h('div', { class: 'wr-empty' }, 'Aperte “Gravar”, escute a contagem e toque. As notas aparecem na pauta conforme você toca, no tempo do metrônomo.');
+  const out = h('textarea', { class: 'wr-out', readonly: true, rows: 3, 'aria-label': 'Notação escrita' });
+  const btnCopy = h('button', { class: 'btn', type: 'button', onclick: copy }, 'Copiar notação');
+  const resultBox = h('div', { class: 'wr-result' }, h('div', { class: 'wr-result-h' }, h('strong', { text: 'Notação' }), btnCopy), out);
+  resultBox.hidden = true;
+
+  const opts = h('div', { class: 'wr-opts' },
+    h('label', { class: 'wr-opt' }, h('input', { type: 'checkbox', checked: cfg.names, onchange: (e) => { cfg.names = e.target.checked; persist(); draw(true); } }), ' Nomes das notas'),
+    h('label', { class: 'wr-opt' }, h('input', { type: 'checkbox', checked: cfg.fingers, onchange: (e) => { cfg.fingers = e.target.checked; persist(); draw(true); } }), ' Dedos'));
+
+  root.append(h('section', { class: 'card wr-card' },
+    h('div', { class: 'wr-top' },
+      h('div', {}, h('h2', { class: 'wr-title', text: 'Escrever partitura' }), h('p', { class: 'wr-sub', text: 'Toque o violino e a pauta se escreve sozinha.' })),
+      h('div', { class: 'wr-heard-box' }, h('span', { class: 'wr-heard-l', text: 'Ouvindo' }), heard)),
+    h('div', { class: 'wr-ctl' }, h('div', { class: 'wr-tempo' }, slider.el, bpmLbl), meterSel, vol.el, btnGo),
+    status, opts, staff, empty, resultBox));
+
+  function setBpm(v) { cfg.bpm = Math.round(v); persist(); paintBpm(); }
+  function paintBpm() { bpmLbl.textContent = `${cfg.bpm} bpm · ${tempoName(cfg.bpm)}`; }
+  function paintBtn() { btnGo.textContent = run ? '■ Parar' : '● Gravar'; btnGo.classList.toggle('on', !!run); btnGo.setAttribute('aria-pressed', String(!!run)); }
+  paintBpm(); paintBtn();
+
+  // ---- gravação ------------------------------------------------------------------------------------
+  async function start() {
+    status.textContent = '';
+    if (!mic.active) {
+      try { mic.detect = prof.mic; await mic.start(); } catch (err) {
+        status.textContent = err.name === 'NotSupportedError' ? 'Este navegador não permite microfone (use HTTPS ou localhost).' : 'Microfone bloqueado. Permita o acesso no ícone de cadeado da barra de endereço e tente de novo.';
+        return;
+      }
+    }
+    const c = getCtx();
+    await c.resume?.();
+    const lead = 0.5;
+    const t0 = c.currentTime + lead;
+    const countBeats = meter()[0];
+    const startPerf = performance.now() + lead * 1000 + countBeats * beatMs();
+    result = null;
+    run = { t0, startPerf, countBeats, frames: [], k: 0, last: '' };
+    run.timer = setInterval(schedule, 60);
+    schedule();
+    run.raf = requestAnimationFrame(tick);
+    resultBox.hidden = true;
+    paintBtn();
+  }
+  function schedule() {
+    if (!run) return;
+    const c = getCtx();
+    const b = beatMs() / 1000;
+    const per = meter()[0];
+    while (run.t0 + run.k * b < c.currentTime + LOOKAHEAD) {
+      scheduleClick(run.t0 + run.k * b, run.k % per === 0);
+      run.k++;
+    }
+  }
+  const startMs = () => run.startPerf + outputLatencyMs(); // você toca no que ouve: o relógio do que se ouve está atrasado pela saída
+  function build(final) {
+    const r = run ?? result?.run;
+    const now = performance.now();
+    const elapsedBars = Math.max(1, Math.floor((now - startMs()) / (beatMs() * meter()[0])) + 1);
+    return transcribe(r.frames, { bpm: cfg.bpm, startMs: startMs(), meter: meter(), minBars: final ? 1 : elapsedBars, trim: final });
+  }
+  function tick() {
+    if (!run) return;
+    const now = performance.now();
+    if (now < run.startPerf) {
+      const k = Math.floor((now - outputLatencyMs() - (run.startPerf - run.countBeats * beatMs())) / beatMs()) + 1;
+      status.textContent = k < 1 ? 'Prepare-se…' : `Contagem: ${Math.min(k, run.countBeats)}`;
+    } else {
+      const bar = Math.floor((now - startMs()) / (beatMs() * meter()[0])) + 1;
+      status.textContent = `Gravando — compasso ${Math.max(1, bar)}`;
+      if (now - (run.lastBuild ?? 0) > 280) { run.lastBuild = now; result = { ...build(false), run }; draw(); }
+    }
+    run.raf = requestAnimationFrame(tick);
+  }
+  function stop() {
+    if (!run) return;
+    clearInterval(run.timer);
+    cancelAnimationFrame(run.raf);
+    stopAll();
+    const r = run;
+    run = null;
+    mic.stop();
+    heard.textContent = '—';
+    run = r; // build usa o relógio da gravação
+    result = { ...build(true), run: r };
+    run = null;
+    status.textContent = result.notes ? `Pronto: ${result.bars} ${result.bars === 1 ? 'compasso' : 'compassos'}, ${result.notes} notas.` : 'Não ouvi nenhuma nota. Confira o microfone e toque mais perto.';
+    paintBtn();
+    draw(true);
+  }
+
+  // ---- pauta ---------------------------------------------------------------------------------------
+  function draw(force) {
+    const key = `${result?.notation}|${result?.keyN}|${cfg.names}|${cfg.fingers}|${cfg.meter}`;
+    if (!force && key === renderToken) return;
+    renderToken = key;
+    empty.hidden = !!result?.notation;
+    staff.hidden = !result?.notation;
+    resultBox.hidden = !result?.notation || !!run;
+    out.value = result?.notation ?? '';
+    if (!result?.notation) return;
+    import('../render/songStaff.js').then(({ renderSong }) => {
+      try {
+        const song = buildSong({ id: 'escrever', title: 'Minha partitura', keyN: result.keyN, meter: meter(), tempo: cfg.bpm, notation: result.notation, harmony: [] });
+        renderSong(staff, song, { names: cfg.names, fingers: cfg.fingers });
+      } catch (err) { staff.textContent = `Não consegui desenhar: ${err.message}`; }
+    });
+  }
+  async function copy() {
+    try { await navigator.clipboard.writeText(out.value); btnCopy.textContent = 'Copiado ✓'; } catch { out.select(); }
+    setTimeout(() => { btnCopy.textContent = 'Copiar notação'; }, 1600);
+  }
+  draw(true);
+
+  return () => {
+    if (run) { clearInterval(run.timer); cancelAnimationFrame(run.raf); run = null; stopAll(); }
+    mic.stop();
+    vol.close();
+  };
+}
