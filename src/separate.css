@@ -73,3 +73,11 @@
 .sp-tone-key [data-select] { width: 100%; min-width: 0; }
 .sp-tone-row > .sp-tone-to { flex: 1 1 auto; }
 @media (max-width: 560px) { .sp-tone-key { flex: 1 1 100%; } .sp-shift-name { min-width: 0; flex: 1; } }
+
+/* tom: um selo com o tom atual entre os botões − e + */
+.sp-tone-row { align-items: center; gap: var(--s-2) var(--s-3); }
+.sp-tone-row > .sp-lbl { min-width: 0; }
+.sp-shift-badge { display: grid; justify-items: center; gap: 1px; min-width: 170px; padding: 6px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--brand) 40%, var(--line)); background: color-mix(in srgb, var(--brand) 9%, transparent); line-height: 1.2; }
+.sp-shift-badge strong { font-size: 1.05rem; }
+.sp-shift-badge small { font-size: .72rem; color: var(--muted); text-align: center; }
+@media (max-width: 560px) { .sp-shift-badge { min-width: 0; flex: 1; } .sp-tone-ctl { flex: 1 1 100%; } .sp-tone-row > .sp-lbl { flex: 1 0 100%; } }

@@ -65,19 +65,15 @@ export function mountSeparate(root) {
   const showAll = h('label', { class: 'sp-opt' }, h('input', { type: 'checkbox', onchange: () => applyVisibility() }), ' Mostrar também as trilhas sem som');
   const hiddenNote = h('div', { class: 'sp-note' });
   // ---- tom: detectado + mudança na hora ---------------------------------------------------------------------
-  const keyOptions = [];
-  for (let pc = 0; pc < 12; pc++) keyOptions.push([`${pc}:0`, keyName(pc, false)]);
-  for (let pc = 0; pc < 12; pc++) keyOptions.push([`${pc}:1`, keyName(pc, true)]);
-  const keySel = select(keyOptions, '0:0', (v) => { if (!mx) return; const [pc, mn] = v.split(':').map(Number); mx.key.pc = pc; mx.key.minor = !!mn; paintTone(); });
   const keyInfo = h('span', { class: 'sp-tone-info', text: 'Analisando o tom…' });
-  const shiftName = h('strong', { class: 'sp-shift-name' });
+  const shiftName = h('div', { class: 'sp-shift-badge', 'aria-live': 'polite' });
   const bMinus = h('button', { class: 'btn sp-step', type: 'button', 'aria-label': 'Um semitom abaixo', onclick: () => setShift(mx.shift - 1) }, '−');
   const bPlus = h('button', { class: 'btn sp-step', type: 'button', 'aria-label': 'Um semitom acima', onclick: () => setShift(mx.shift + 1) }, '+');
   const bOrig = h('button', { class: 'btn sp-orig', type: 'button', onclick: () => setShift(0) }, 'Tom original');
   const toneBar = h('div', { class: 'sp-tone' },
     h('div', { class: 'sp-tone-row' },
-      h('div', { class: 'sp-tone-key' }, h('span', { class: 'sp-lbl', text: 'Tom da música' }), keySel),
-      h('div', { class: 'sp-tone-to' }, h('span', { class: 'sp-lbl', text: 'Tocar em' }), h('div', { class: 'sp-tone-ctl' }, bMinus, shiftName, bPlus), bOrig)),
+      h('span', { class: 'sp-lbl', text: 'Tom' }),
+      h('div', { class: 'sp-tone-ctl' }, bMinus, shiftName, bPlus), bOrig),
     h('div', { class: 'sp-tone-foot' }, keyInfo, h('span', { class: 'sp-tone-state', role: 'status' })));
   const toneState = toneBar.querySelector('.sp-tone-state');
   const mixCard = h('section', { class: 'card sp-card' },
@@ -228,9 +224,8 @@ export function mountSeparate(root) {
   const tick = () => new Promise((r) => setTimeout(r));
   function paintTone() {
     if (!mx) return;
-    keySel.value = `${mx.key.pc}:${mx.key.minor ? 1 : 0}`;
     const t = (mx.key.pc + mx.shift + 120) % 12;
-    shiftName.textContent = mx.shift ? `${keyName(t, mx.key.minor)} (${mx.shift > 0 ? '+' : ''}${mx.shift} semitom${Math.abs(mx.shift) > 1 ? 's' : ''})` : `${keyName(mx.key.pc, mx.key.minor)} (original)`;
+    shiftName.replaceChildren(h('strong', { text: keyName(t, mx.key.minor) }), h('small', { text: mx.shift ? `${mx.shift > 0 ? '+' : ''}${mx.shift} semitom${Math.abs(mx.shift) > 1 ? 's' : ''} · original: ${keyName(mx.key.pc, mx.key.minor)}` : 'tom original' }));
     bMinus.disabled = mx.shift <= -6; bPlus.disabled = mx.shift >= 6; bOrig.disabled = mx.shift === 0;
   }
   async function analyzeKey(m) {
@@ -245,7 +240,7 @@ export function mountSeparate(root) {
       const k = detectKey(chroma);
       m.key = { pc: k.pc, minor: k.minor, confidence: k.confidence, cents };
       const conf = k.confidence > 0.55 ? 'confiança alta' : k.confidence > 0.25 ? 'confiança média' : 'confiança baixa: confira';
-      keyInfo.textContent = `detectado · ${conf}${Math.abs(cents) >= 12 ? ` · afinação ${cents > 0 ? '+' : ''}${cents} cents` : ''}`;
+      keyInfo.textContent = `Tom detectado automaticamente · ${conf}${Math.abs(cents) >= 12 ? ` · afinação ${cents > 0 ? '+' : ''}${cents} cents` : ''}`;
       paintTone();
     } catch { keyInfo.textContent = 'Não consegui detectar o tom.'; }
   }
