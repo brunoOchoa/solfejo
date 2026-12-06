@@ -63,6 +63,28 @@ export function mountSeparate(root) {
   const timeEl = h('span', { class: 'sp-time', text: '0:00 / 0:00' });
   const loopBand = h('div', { class: 'sp-loop-band' });
   loopBand.hidden = true;
+  // alças nas bordas do trecho: arraste para ajustar o início e o fim
+  const hA = h('span', { class: 'sp-handle a', title: 'Arraste para ajustar o início' });
+  const hB = h('span', { class: 'sp-handle b', title: 'Arraste para ajustar o fim' });
+  loopBand.append(hA, hB);
+  for (const [el, which] of [[hA, 'a'], [hB, 'b']]) {
+    el.addEventListener('pointerdown', (e) => {
+      if (!mx || mx.loop.a == null || mx.loop.b == null) return;
+      e.preventDefault(); el.setPointerCapture(e.pointerId);
+      const move = (ev) => {
+        const r = timeline.getBoundingClientRect();
+        const t = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * mx.dur;
+        const L = mx.loop;
+        if (which === 'a') L.a = Math.max(0, Math.min(t, L.b - MIN_LOOP)); else L.b = Math.min(mx.dur, Math.max(t, L.a + MIN_LOOP));
+        paintLoop();
+      };
+      const up = () => {
+        el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
+        if (mx.playing) { const { a, b } = mx.loop; const pos = curPosSafe(); stopMix(); mx.offset = pos >= a && pos < b ? pos : a; if (mx.loop.on) startMix(); else { mx.offset = pos; startMix(); } }
+      };
+      el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    });
+  }
   const timeline = h('div', { class: 'sp-timeline' }, loopBand, seek);
   const bA = h('button', { class: 'btn sp-loop-b', type: 'button', title: 'Marcar o início do trecho na posição atual', onclick: () => markLoop('a') }, '[ Início');
   const bB = h('button', { class: 'btn sp-loop-b', type: 'button', title: 'Marcar o fim do trecho na posição atual', onclick: () => markLoop('b') }, 'Fim ]');
@@ -245,6 +267,7 @@ export function mountSeparate(root) {
     loopBand.style.left = `${x0 * 100}%`;
     loopBand.style.width = both ? `${(x1 - x0) * 100}%` : '3px';
     loopBand.classList.toggle('on', on);
+    loopBand.classList.toggle('both', both);
     bLoop.disabled = !both;
     bLoop.classList.toggle('on', on);
     bLoop.setAttribute('aria-pressed', String(on));

@@ -94,3 +94,10 @@
 .sp-loop-b.on { background: var(--brand); color: #fff; border-color: var(--brand); }
 .sp-loop-info { font-size: .8rem; color: var(--muted); margin-left: auto; }
 @media (max-width: 560px) { .sp-loop-info { margin-left: 0; flex: 1 0 100%; } }
+
+/* alças arrastáveis nas bordas do trecho */
+.sp-handle { display: none; position: absolute; top: -6px; bottom: -6px; width: 16px; cursor: ew-resize; touch-action: none; pointer-events: auto; }
+.sp-loop-band.both .sp-handle { display: block; }
+.sp-handle::after { content: ''; position: absolute; top: 4px; bottom: 4px; left: 50%; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--brand); }
+.sp-handle.a { left: -8px; }
+.sp-handle.b { right: -8px; }
