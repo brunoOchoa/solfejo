@@ -462,7 +462,8 @@ export function mountSeparate(root) {
       (use.length ? use : m.stems).forEach((st) => { for (let i = 0; i < n; i++) mono[i] += (st.res.left[i] + st.res.right[i]) / 2; });
       const r = await estimateBpm(mono, SAMPLE_RATE, { onYield: tick });
       if (mx !== m || !r) return;
-      m.tempo = r.bpm;
+      // a detecção costuma achar o dobro em músicas lentas: começa sempre pelo valor menor (÷2); o botão ×2 volta ao detectado
+      m.tempo = r.bpm >= 90 ? r.bpm / 2 : r.bpm;
       paintTone();
     } catch { /* sem andamento: a velocidade fica em porcentagem */ }
   }
