@@ -87,7 +87,7 @@ export function mountWrite(root) {
   root.append(h('section', { class: 'card wr-card' },
     h('div', { class: 'wr-top' },
       h('div', {}, h('h2', { class: 'wr-title', text: 'Escrever partitura' }), h('p', { class: 'wr-sub', text: 'Toque o violino e a pauta se escreve sozinha.' })),
-      h('div', { class: 'wr-side' }, h('a', { class: 'wr-beta', href: './lab/separar.html', target: '_blank', rel: 'noopener', title: 'Teste experimental: separar voz e instrumentos de uma música, direto no navegador' }, h('span', { class: 'wr-beta-tag', text: 'Beta' }), ' Separar áudio'), h('div', { class: 'wr-heard-box' }, h('span', { class: 'wr-heard-l', text: 'Ouvindo' }), heard))),
+      h('div', { class: 'wr-heard-box' }, h('span', { class: 'wr-heard-l', text: 'Ouvindo' }), heard)),
     h('div', { class: 'wr-ctl' }, h('div', { class: 'wr-tempo' }, h('div', { class: 'wr-tr' }, slider.el, vol.el), bpmLbl), meterSel, h('div', { class: 'wr-btns' }, btnGo, btnPlay))),
   // a tela entra em dois blocos, como as outras abas (barra de controles + área de trabalho): a animação de troca fica igual
   h('section', { class: 'card wr-card' }, status, opts, staff, empty, editBar, resultBox));

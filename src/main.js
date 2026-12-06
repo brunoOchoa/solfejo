@@ -19,6 +19,7 @@ import './pbar.css';
 import './psub.css';
 import './dock.css';
 import './write.css';
+import './separate.css';
 import './mobile.css';
 import { setAudioTab } from './music/audio.js';
 import { getStats, streakDays, save } from './storage.js';
@@ -40,6 +41,7 @@ const ROUTES = {
   ritmo: { label: 'Ritmo', icon: 'ritmo', load: () => import('./views/rhythm.js').then((m) => m.mountRhythm) },
   instrumento: { label: 'Praticar', icon: 'praticar', load: () => import('./views/instrument.js').then((m) => m.mountInstrument) },
   escrever: { label: 'Escrever', icon: 'escrever', load: () => import('./views/write.js').then((m) => m.mountWrite) },
+  separar: { label: 'Separar', icon: 'separar', beta: true, load: () => import('./views/separate.js').then((m) => m.mountSeparate) },
   afinador: { label: 'Afinar', icon: 'afinar', load: () => import('./views/tuner.js').then((m) => m.mountTuner) },
   progresso: { label: 'Progresso', icon: 'progresso', load: () => import('./views/progress.js').then((m) => m.mountProgress) },
 };
@@ -168,7 +170,7 @@ for (const [name, r] of Object.entries(ROUTES)) {
   const a = document.createElement('a');
   a.href = `#/${name}`;
   a.dataset.route = name;
-  a.innerHTML = `<span class="ni" aria-hidden="true">${icon(r.icon, '1em')}</span>${r.short ? `<span class="nl-full">${r.label}</span><span class="nl-short" aria-hidden="true">${r.short}</span>` : `<span>${r.label}</span>`}`;
+  a.innerHTML = `<span class="ni" aria-hidden="true">${icon(r.icon, '1em')}</span>${r.short ? `<span class="nl-full">${r.label}</span><span class="nl-short" aria-hidden="true">${r.short}</span>` : `<span>${r.label}</span>`}${r.beta ? '<span class="nbeta">beta</span>' : ''}`;
   if (r.short) a.setAttribute('aria-label', r.label);
   nav.append(a);
 }

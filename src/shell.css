@@ -301,3 +301,9 @@ body.focus-mode .inst-grid .staff-card.no-board .staff.wide.paper { --staff-max:
   .inst-grid .staff-card.no-board .staff.wide.paper, body.focus-mode .inst-grid .staff-card.no-board .staff.wide.paper { --staff-max: max(260px, calc(100dvh - 330px)); }
 }
 .staff-only-btn.active { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+
+/* selo Beta na aba */
+nav a .nbeta { font-size: .56rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; padding: 1px 5px; border-radius: 999px; background: color-mix(in srgb, var(--brand) 18%, transparent); color: var(--brand); align-self: center; }
+nav a.active .nbeta { background: rgba(255,255,255,.28); color: inherit; }
+@media (min-width: 761px) and (max-width: 1099px) { nav a { padding: 7px 10px; gap: 5px; font-size: .8rem; } }
+@media (max-width: 760px) { nav { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; } nav a .nbeta { display: none; } }

@@ -39,7 +39,3 @@
 .wr-tr .vol, .wr-tr > :last-child { flex: 0 0 auto; }
 .wr-card { width: 100%; box-sizing: border-box; margin: 0 auto; }
 .wr-card [hidden], .wr-btns [hidden], .wr-edit[hidden], .wr-result[hidden] { display: none !important; }
-.wr-side { display: grid; justify-items: end; gap: 8px; }
-.wr-beta { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: .82rem; font-weight: 700; color: inherit; text-decoration: none; background: var(--bg); }
-.wr-beta:hover { border-color: var(--brand); }
-.wr-beta-tag { background: var(--brand); color: #fff; border-radius: 999px; padding: 1px 7px; font-size: .68rem; letter-spacing: .04em; text-transform: uppercase; }
