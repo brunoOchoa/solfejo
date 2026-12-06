@@ -88,7 +88,7 @@ export function mountWrite(root) {
     h('div', { class: 'wr-top' },
       h('div', {}, h('h2', { class: 'wr-title', text: 'Escrever partitura' }), h('p', { class: 'wr-sub', text: 'Toque o violino e a pauta se escreve sozinha.' })),
       h('div', { class: 'wr-heard-box' }, h('span', { class: 'wr-heard-l', text: 'Ouvindo' }), heard)),
-    h('div', { class: 'wr-ctl' }, h('div', { class: 'wr-tempo' }, slider.el, bpmLbl), meterSel, vol.el, btnGo, btnPlay),
+    h('div', { class: 'wr-ctl' }, h('div', { class: 'wr-tempo' }, h('div', { class: 'wr-tr' }, slider.el, vol.el), bpmLbl), meterSel, h('div', { class: 'wr-btns' }, btnGo, btnPlay)),
     status, opts, staff, empty, editBar, resultBox));
 
   function setBpm(v) { cfg.bpm = Math.round(v); persist(); paintBpm(); }

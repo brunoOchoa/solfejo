@@ -29,3 +29,7 @@
 .wr-staff { cursor: pointer; }
 .wr-selbox { fill: var(--brand); opacity: .16; stroke: var(--brand); stroke-opacity: .6; stroke-width: 1.5; pointer-events: none; }
 .wr-result summary { cursor: pointer; font-size: .86rem; color: var(--muted); }
+.wr-tr { display: flex; align-items: center; gap: var(--s-2); }
+.wr-tr .slider, .wr-tr > :first-child { flex: 1 1 auto; min-width: 0; }
+.wr-btns { display: flex; gap: var(--s-2); flex: 1 1 260px; }
+.wr-btns .btn { flex: 1 1 0; }
