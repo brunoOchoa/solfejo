@@ -44,7 +44,6 @@
 .sp-tone { display: grid; gap: var(--s-2); padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--bg) 60%, transparent); }
 .sp-tone-info { font-size: .82rem; color: var(--muted); }
 .sp-step { min-width: 44px; min-height: 42px; font-size: 1.25rem; font-weight: 800; padding: 0 12px; }
-@media (max-width: 560px) { 
 /* player: botão pequeno, linha do tempo larga */
 .sp-transport { display: flex; align-items: center; gap: var(--s-3); }
 .sp-play { flex: none; width: 46px; height: 46px; min-width: 46px; min-height: 46px; padding: 0; border-radius: 50%; font-size: 1rem; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
@@ -73,3 +72,4 @@
 .sp-tone-key { flex: 0 0 190px; }
 .sp-tone-key [data-select] { width: 100%; min-width: 0; }
 .sp-tone-row > .sp-tone-to { flex: 1 1 auto; }
+@media (max-width: 560px) { .sp-tone-key { flex: 1 1 100%; } .sp-shift-name { min-width: 0; flex: 1; } }
