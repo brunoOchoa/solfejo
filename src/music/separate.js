@@ -5,12 +5,12 @@ export const SAMPLE_RATE = 44100;
 export const SEG = 343980; // amostras por janela do modelo (7,8 s)
 export const MODELS = {
   6: {
-    label: '6 trilhas: voz, bateria, baixo, piano, guitarra e outros', mb: 285,
+    label: '6 trilhas: voz, bateria, baixo, piano, guitarra e outros', short: '6 trilhas · com piano e guitarra', desc: 'Separa voz, bateria, baixo, piano, guitarra e outros (o violino fica em “outros”).', mb: 285,
     url: 'https://huggingface.co/kramp/htdemucs-6s-webgpu-onnx/resolve/main/htdemucs_6s.onnx',
     stems: ['drums', 'bass', 'other', 'vocals', 'guitar', 'piano'],
   },
   4: {
-    label: '4 trilhas: voz, bateria, baixo e outros', mb: 172,
+    label: '4 trilhas: voz, bateria, baixo e outros', short: '4 trilhas · mais leve', desc: 'Separa voz, bateria, baixo e outros (piano e violino ficam juntos).', mb: 172,
     url: 'https://huggingface.co/timcsy/demucs-web-onnx/resolve/main/htdemucs_embedded.onnx',
     stems: ['drums', 'bass', 'other', 'vocals'],
   },

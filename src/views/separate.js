@@ -27,10 +27,15 @@ export function mountSeparate(root) {
 
   // ---- controles -----------------------------------------------------------------------------------
   const hasGpu = !!navigator.gpu;
-  const fileLabel = h('span', { class: 'sp-file-name', text: 'Nenhum arquivo escolhido' });
+  const fileLabel = h('span', { class: 'sp-drop-sub', text: 'mp3, wav, m4a ou ogg' });
   const fileIn = h('input', { type: 'file', accept: 'audio/*,.mp3,.wav,.m4a,.ogg,.flac', hidden: true, onchange: (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) pick(f); } });
-  const btnPick = h('button', { class: 'btn', type: 'button', onclick: () => { if (!busy) fileIn.click(); } }, '📂 Escolher música');
-  const modelSel = select(Object.entries(MODELS).map(([k, m]) => [k, `${m.label} (${m.mb} MB)`]), cfg.model, (v) => { cfg.model = v; persist(); paintModelNote(); });
+  const dropTitle = h('strong', { class: 'sp-drop-title', text: 'Escolher música ou arrastar o arquivo aqui' });
+  const btnPick = h('button', { class: 'sp-drop', type: 'button', onclick: () => { if (!busy) fileIn.click(); } },
+    h('span', { class: 'sp-drop-ic', 'aria-hidden': 'true', text: '🎵' }), h('span', { class: 'sp-drop-tx' }, dropTitle, fileLabel));
+  ['dragenter', 'dragover'].forEach((ev) => btnPick.addEventListener(ev, (e) => { e.preventDefault(); btnPick.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((ev) => btnPick.addEventListener(ev, (e) => { e.preventDefault(); btnPick.classList.remove('over'); }));
+  btnPick.addEventListener('drop', (e) => { const f = e.dataTransfer?.files?.[0]; if (f && !busy) pick(f); });
+  const modelSel = select(Object.entries(MODELS).map(([k, m]) => [k, `${m.short} (${m.mb} MB)`]), cfg.model, (v) => { cfg.model = v; persist(); paintModelNote(); });
   const lenSel = select(LENGTHS, cfg.secs, (v) => { cfg.secs = v; persist(); });
   const btnGo = h('button', { class: 'btn primary sp-go', type: 'button', onclick: () => run() }, 'Separar');
   const bar = h('progress', { class: 'sp-bar', max: 1, value: 0 });
@@ -43,12 +48,12 @@ export function mountSeparate(root) {
   const head = h('section', { class: 'card sp-card' },
     h('div', { class: 'sp-title' }, h('h2', { text: 'Separar instrumentos' }), h('span', { class: 'sp-beta', text: 'Beta' })),
     h('p', { class: 'sp-sub', text: 'Escolha uma música e o app separa cada instrumento. Tudo acontece no seu aparelho: o áudio não é enviado a ninguém.' }),
+    btnPick, fileIn,
     h('div', { class: 'sp-grid' },
-      h('div', { class: 'sp-field' }, h('span', { class: 'sp-lbl', text: 'Música' }), h('div', { class: 'sp-pick' }, btnPick, fileLabel), fileIn),
       h('div', { class: 'sp-field' }, h('span', { class: 'sp-lbl', text: 'Modelo' }), modelSel),
-      h('div', { class: 'sp-field' }, h('span', { class: 'sp-lbl', text: 'Trecho' }), lenSel)),
-    modelNote, gpuNote,
-    h('div', { class: 'sp-actions' }, btnGo), bar, status);
+      h('div', { class: 'sp-field' }, h('span', { class: 'sp-lbl', text: 'Trecho' }), lenSel),
+      btnGo),
+    modelNote, gpuNote, bar, status);
 
   // ---- mixer ---------------------------------------------------------------------------------------
   const btnPlay = h('button', { class: 'btn primary sp-play', type: 'button', onclick: () => { if (!mx) return; if (mx.playing) stopMix(); else startMix(); } }, '▶ Tocar');
@@ -70,11 +75,9 @@ export function mountSeparate(root) {
   async function paintModelNote() {
     const m = MODELS[cfg.model];
     const cached = await isModelCached(cfg.model);
-    modelNote.textContent = cached
-      ? 'Modelo já baixado neste aparelho.'
-      : `Na primeira vez o app baixa o modelo (${m.mb} MB). Depois ele fica guardado no navegador. Use Wi-Fi.`;
+    modelNote.textContent = `${m.desc} ${cached ? 'Modelo já baixado neste aparelho.' : `Na primeira vez o app baixa o modelo (${m.mb} MB); depois ele fica guardado no navegador. Use Wi-Fi.`}`;
   }
-  function pick(f) { file = f; fileLabel.textContent = f.name; status.textContent = ''; }
+  function pick(f) { file = f; dropTitle.textContent = f.name; fileLabel.textContent = `${(f.size / 1048576).toFixed(1)} MB · toque para trocar`; btnPick.classList.add('has'); status.textContent = ''; }
 
   // ---- separar -------------------------------------------------------------------------------------
   async function run() {
