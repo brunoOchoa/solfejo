@@ -141,10 +141,10 @@ export function toNotation(grid, keyN) {
 }
 
 /** Tudo junto: quadros → { notation, keyN, bars, notes }. */
-export function transcribe(frames, { bpm, startMs, meter = [4, 4], minBars = 0, keyN = null, trim = false } = {}) {
+export function transcribe(frames, { bpm, startMs, meter = [4, 4], minBars = 0, keyN = null, trim = false, notes: given = null } = {}) {
   const beatMs = 60000 / bpm;
   const barSlots = ((meter[0] * 4) / meter[1]) * 2;
-  const notes = segmentFrames(frames);
+  const notes = given ?? segmentFrames(frames);
   const grid = quantize(notes, { beatMs, startMs, barSlots, minBars, trim });
   const key = keyN ?? chooseKey(grid);
   return { grid, notation: grid.length ? toNotation(grid, key) : '', keyN: key, bars: grid.length, notes: notes.length };

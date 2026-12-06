@@ -59,3 +59,7 @@
   .wr-key { flex: 1 1 100%; justify-content: space-between; margin-left: 0; }
   .wr-key select, .wr-key [data-select] { max-width: 72%; }
 }
+
+/* braço do violino */
+.wr-board { position: relative; width: 100%; height: auto; padding: 8px 10px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--bg) 60%, transparent); }
+.wr-board[hidden] { display: none !important; }

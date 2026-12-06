@@ -12,10 +12,13 @@ import { createVolumeControl } from '../ui/volume.js';
 import { load, save } from '../storage.js';
 import { createDrawer, section, row, toggle } from '../ui/drawer.js';
 import { useHeaderSettings } from '../ui/settingsHub.js';
+import { createFingerboard } from '../ui/fingerboard.js';
+import { spellMap } from '../music/fingering.js';
 import { takeForWrite } from '../ui/handoff.js';
-import { transcribeAudio } from '../music/fromAudio.js';
+import { transcribeAudio, detectFor } from '../music/fromAudio.js';
 
-const DEFAULTS = { bpm: 80, meter: '4/4', names: true, fingers: true };
+const DEFAULTS = { bpm: 80, meter: '4/4', names: true, fingers: true, sound: 'violin', board: true };
+const SOUNDS = [['violin', 'Violino solo'], ['violinSso', 'Violino SSO (vibrato gravado)'], ['violinSsoN', 'Violino SSO (vibrato próprio)'], ['piano', 'Piano'], ['guitar', 'Violão de nylon']];
 const METERS = [['4/4', '4/4 (quatro tempos)'], ['3/4', '3/4 (valsa)'], ['2/4', '2/4 (dois tempos)']];
 const LOOKAHEAD = 0.25; // segundos de cliques agendados à frente
 
@@ -91,8 +94,30 @@ export function mountWrite(root) {
   const dr = createDrawer('Ajustes de Escrever', btnCfg);
   dr.body.append(section('🎼', 'Partitura',
     row('Nomes das notas', 'Escreve o nome (Dó, Ré…) embaixo de cada nota.', toggle(cfg.names, (v) => { cfg.names = v; persist(); draw(true); })),
-    row('Dedos', 'Mostra o número do dedo acima das notas.', toggle(cfg.fingers, (v) => { cfg.fingers = v; persist(); draw(true); }))));
+    row('Dedos', 'Mostra o número do dedo acima das notas.', toggle(cfg.fingers, (v) => { cfg.fingers = v; persist(); draw(true); })),
+    row('Braço do violino', 'Mostra no braço as notas que vão tocar, como em Praticar.', toggle(cfg.board !== false, (v) => { cfg.board = v; persist(); paintBoard(); }))),
+  section('🔊', 'Som',
+    row('Som ao ouvir', 'Instrumento usado em “Ouvir” e ao tocar uma nota.', select(SOUNDS, cfg.sound, (v) => { cfg.sound = v; persist(); loadBank(v); }))));
   useHeaderSettings(btnCfg);
+
+  // braço do violino (o mesmo de Praticar): mostra a nota da vez e as do compasso atual e do próximo
+  const board = createFingerboard({ position: '1' });
+  const boardHost = h('div', { class: 'graph-host wr-board' }, board.el);
+  boardHost.hidden = true;
+  let boardIdx = -2;
+  function paintBoard() { boardHost.hidden = cfg.board === false || !song || !!run || !result?.notation; if (!boardHost.hidden) { board.setConfig({ fold: false, back: 4000, ahead: 0, tolCents: 40, nearest: false, maxSamples: 400, position: '1' }); boardIdx = -2; showBoardFor(sel >= 0 ? sel : (song.events.find((e) => !e.rest)?.idx ?? 0)); } }
+  function showBoardFor(idx) {
+    if (!song || boardHost.hidden || idx === boardIdx) return;
+    boardIdx = idx;
+    const e = song.events[idx];
+    if (!e) return;
+    const bar = e.bar;
+    const notes = song.events.filter((x) => !x.rest && x.bar >= bar && x.bar <= bar + 1);
+    if (!notes.length) return;
+    board.setNames(spellMap(notes.map((n) => ({ step: n.pitch.step, acc: n.pitch.acc }))));
+    board.setScale([...new Set(notes.map((n) => n.midi))]);
+    if (!e.rest) board.setTargets([{ t0: -Infinity, t1: Infinity, midi: e.midi }]);
+  }
 
   root.append(h('section', { class: 'card wr-card' },
     h('div', { class: 'wr-top' },
@@ -100,7 +125,7 @@ export function mountWrite(root) {
       h('div', { class: 'wr-heard-box' }, h('span', { class: 'wr-heard-l', text: 'Ouvindo' }), heard)),
     h('div', { class: 'wr-ctl' }, h('div', { class: 'wr-tempo' }, h('div', { class: 'wr-tr' }, slider.el, vol.el), bpmLbl), meterSel, h('div', { class: 'wr-btns' }, btnGo, btnPlay))),
   // a tela entra em dois blocos, como as outras abas (barra de controles + área de trabalho): a animação de troca fica igual
-  h('section', { class: 'card wr-card' }, banner, status, staff, empty, editBar, resultBox), dr.scrim, dr.drawer, btnCfg);
+  h('section', { class: 'card wr-card' }, banner, status, staff, boardHost, empty, editBar, resultBox), dr.scrim, dr.drawer, btnCfg);
 
   // trilha vinda do Separar: vira partitura a partir do áudio (andamento estimado)
   const incoming = takeForWrite();
@@ -109,7 +134,7 @@ export function mountWrite(root) {
     const bTr = h('button', { class: 'btn primary wr-go', type: 'button', onclick: async () => {
       bTr.disabled = true; status.textContent = 'Analisando a trilha…';
       try {
-        const r = await transcribeAudio(incoming.mono, incoming.sr, { meter: meter(), bpm: incoming.bpm ? Math.max(40, Math.min(160, incoming.bpm)) : null, keyN: incoming.keyN ?? null, yieldFn: () => new Promise((res) => setTimeout(res)) });
+        const r = await transcribeAudio(incoming.mono, incoming.sr, { meter: meter(), bpm: incoming.bpm ? Math.max(40, Math.min(160, incoming.bpm)) : null, keyN: incoming.keyN ?? null, detect: detectFor(incoming.label), yieldFn: () => new Promise((res) => setTimeout(res)) });
         if (!alive) return;
         cfg.bpm = Math.max(40, Math.min(160, r.bpm)); persist(); slider.set(cfg.bpm); paintBpm();
         result = r; sel = -1;
@@ -215,18 +240,23 @@ export function mountWrite(root) {
         song = buildSong({ id: 'escrever', title: 'Minha partitura', keyN: result.keyN, meter: meter(), tempo: cfg.bpm, notation: result.notation, harmony: [] });
         ctrl = renderSong(staff, song, { names: cfg.names, fingers: cfg.fingers });
         paintSel();
+        paintBoard();
       } catch (err) { staff.textContent = `Não consegui desenhar: ${err.message}`; }
     });
   }
   // ---- ouvir a partitura escrita ----------------------------------------------------------------------------
   const midiHz = (m) => 440 * 2 ** ((m - 69) / 12);
-  const vbank = () => (['violinSso', 'violinSsoN'].includes(load('pref.violinBank', 'violin')) ? load('pref.violinBank', 'violin') : 'violin');
-  function startPlay() {
-    if (!song || run) return;
+  const vbank = () => (SOUNDS.some(([k]) => k === cfg.sound) ? cfg.sound : 'violin');
+  async function startPlay() {
+    if (!song || run || play) return;
     const c = getCtx();
     c.resume?.();
     const bank = vbank();
-    loadBank(bank);
+    btnPlay.textContent = 'Carregando o som…';
+    btnPlay.disabled = true;
+    await loadBank(bank); // sem isso a primeira vez toca o sintetizador simples
+    btnPlay.disabled = false;
+    if (!song || run) { btnPlay.textContent = '▶ Ouvir'; return; }
     const b = beatMs() / 1000;
     const t0 = c.currentTime + 0.35;
     song.events.forEach((e) => { if (!e.rest) scheduleFreq(midiHz(e.midi), t0 + e.startBeat * b, e.beats * b * 0.97, { bank, gain: 0.4, kind: 'inst' }); });
@@ -241,7 +271,7 @@ export function mountWrite(root) {
       ctrl?.fadePlayhead?.(Math.min(1, Math.max(0, (beat + 0.5) / 0.5)));
       let cur = song.events[0];
       for (const e of song.events) { if (e.startBeat <= Math.max(0, beat) + 1e-6) cur = e; else break; }
-      if (cur && beat >= 0) { ctrl?.setPlayhead(cur.idx, (beat - cur.startBeat) / cur.beats); if (!cur.rest) ctrl?.setActive(cur.idx); }
+      if (cur && beat >= 0) { ctrl?.setPlayhead(cur.idx, (beat - cur.startBeat) / cur.beats); if (!cur.rest) { ctrl?.setActive(cur.idx); showBoardFor(cur.idx); } }
       play.raf = requestAnimationFrame(step);
     };
     play.raf = requestAnimationFrame(step);
@@ -275,9 +305,10 @@ export function mountWrite(root) {
     sel = Math.max(0, Math.min(song.events.length - 1, i));
     paintSel();
     const e = song.events[sel];
+    showBoardFor(sel);
     if (e && !e.rest) hear(e.midi);
   }
-  function hear(midi) { const c = getCtx(); c.resume?.(); const bank = vbank(); loadBank(bank); scheduleFreq(midiHz(midi), c.currentTime + 0.02, 0.6, { bank, gain: 0.4, kind: 'inst' }); }
+  async function hear(midi) { const c = getCtx(); c.resume?.(); const bank = vbank(); await loadBank(bank); scheduleFreq(midiHz(midi), c.currentTime + 0.02, 0.6, { bank, gain: 0.4, kind: 'inst' }); }
   /** aplica uma edição na grade; `listen`: toca a nota nova; `anySel`: vale mesmo sem nota escolhida (compassos) */
   function edit(fn, listen = false, anySel = false) {
     if (!result?.grid || run) return;
@@ -334,5 +365,6 @@ export function mountWrite(root) {
     if (run) { clearInterval(run.timer); cancelAnimationFrame(run.raf); run = null; stopAll(); }
     mic.stop();
     vol.close();
+    board.destroy();
   };
 }

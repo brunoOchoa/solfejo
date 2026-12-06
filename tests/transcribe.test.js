@@ -101,3 +101,16 @@ test('áudio gravado: usa o andamento e a armadura dados', async () => {
   assert.equal(r.notes, 8);
   assert.ok(/F#4/.test(r.notation) && /C#5/.test(r.notation), r.notation);
 });
+
+test('erros de oitava e notas fora do tom', async () => {
+  const { fixOctaves, snapToKey } = await import('../src/music/fromAudio.js');
+  const fr = [72, 72, 72, 60, 72, 72, 72].map((m, i) => ({ t: i * 30, midi: m, rms: 0.1 }));
+  assert.deepEqual(fixOctaves(fr).map((f) => f.midi), [72, 72, 72, 72, 72, 72, 72]);
+  const real = [72, 74, 76, 77, 79].map((m, i) => ({ t: i * 30, midi: m, rms: 0.1 })); // sem erro: igual
+  assert.deepEqual(fixOctaves(real).map((f) => f.midi), [72, 74, 76, 77, 79]);
+  const notes = [{ t0: 0, t1: 200, midi: 61 }, { t0: 300, t1: 1500, midi: 61 }, { t0: 1600, t1: 1800, midi: 62 }];
+  const out = snapToKey(notes, 0, 600); // Dó maior
+  assert.equal(out[0].midi, 60); // curta e fora do tom: vai para Dó
+  assert.equal(out[1].midi, 61); // longa: fica
+  assert.equal(out[2].midi, 62);
+});
