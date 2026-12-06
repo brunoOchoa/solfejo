@@ -1,5 +1,6 @@
 // Prática de instrumento (teclado, violino, violão): escalas, terças, quintas e arpejos.
 // O microfone escuta o que você toca e valida nota a nota, sem tempo (espera cada nota) ou no tempo do metrônomo.
+import { useHeaderSettings } from '../ui/settingsHub.js';
 import { withStaffTransition } from '../ui/staffTransition.js';
 import { h, field, select, checkbox, isFormTarget } from '../dom.js';
 import {
@@ -288,6 +289,7 @@ function mountNotes(root, { remount }) {
     btnQuick.setAttribute('aria-expanded', open);
   } }, '🎼 Exercício');
   const btnCfg = iconButton('ajustes', 'Ajustes', () => toggleDrawer(true), { 'aria-haspopup': 'dialog' });
+  useHeaderSettings(btnCfg);
   const focus = createFocusMode({ iconOnly: true });
   const rows = createExerciseRows();
   const quick = rows.el;

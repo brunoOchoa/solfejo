@@ -1,3 +1,4 @@
+import { useHeaderSettings } from '../ui/settingsHub.js';
 import { h, field, select, isFormTarget } from '../dom.js';
 import {
   TIME_SIGNATURES, FIGURES, PRESETS, RIGOR, presetFigures, presetOf,
@@ -64,6 +65,7 @@ export function mountRhythm(root) {
   const metroRow = h('div', { class: 'metro-row one' });
   const btnCfg = h('button', { class: 'btn', 'aria-haspopup': 'dialog', onclick: () => dr.set(true) }, '⚙ Ajustes');
   const dr = createDrawer('Ajustes do ritmo', btnCfg);
+  useHeaderSettings(btnCfg);
   const staffCard = h('section', { class: 'card staff-card rhythm-staff' }, info, staff, status);
   const liveCard = h('section', { class: 'card live rhythm-live' },
     pad,

@@ -1,3 +1,4 @@
+import { clearHeaderSettings, openHeaderSettings, onHeaderSettings } from './ui/settingsHub.js';
 import '@fontsource/sora/latin-400.css';
 import '@fontsource/sora/latin-600.css';
 import '@fontsource/sora/latin-700.css';
@@ -102,6 +103,7 @@ async function route() {
   }
   resetCombo();
   if (unmount) { unmount(); unmount = null; }
+  clearHeaderSettings();
   setAudioTab(name); // volumes de instrumento e metrônomo são por aba
   setSfxRoute(name);
   keepAwake(name !== 'progresso'); // telas de prática mantêm o celular acordado
@@ -154,7 +156,7 @@ function paintHud() {
   chip.className = `hud-chip streak${days > 0 ? ' on' : ''}`;
   chip.title = days > 0 ? `${days} dia(s) seguidos praticando` : 'Pratique hoje para começar uma sequência';
   chip.innerHTML = `<span class="hi">${icon('chama', '1.05em')}</span><span>${days}</span>`;
-  hud.replaceChildren(comboChip, lvChip, chip, fxBtn, themeBtn);
+  hud.replaceChildren(comboChip, lvChip, chip, fxBtn, cfgBtn, themeBtn);
   paintCombo();
 }
 
@@ -196,6 +198,17 @@ function paintThemeBtn() {
 }
 themeBtn.addEventListener('click', () => toggleThemePicker(themeBtn));
 window.addEventListener('themechange', paintThemeBtn);
+
+const cfgBtn = document.createElement('button');
+cfgBtn.className = 'theme-btn';
+cfgBtn.type = 'button';
+cfgBtn.title = 'Ajustes desta tela';
+cfgBtn.setAttribute('aria-label', 'Ajustes desta tela');
+cfgBtn.setAttribute('aria-haspopup', 'dialog');
+cfgBtn.innerHTML = icon('ajustes', '1.1rem');
+cfgBtn.hidden = true;
+cfgBtn.addEventListener('click', openHeaderSettings);
+onHeaderSettings((has) => { cfgBtn.hidden = !has; });
 
 const fxBtn = document.createElement('button');
 fxBtn.className = 'theme-btn';

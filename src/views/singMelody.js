@@ -1,3 +1,4 @@
+import { useHeaderSettings } from '../ui/settingsHub.js';
 import { h, field, select, isFormTarget } from '../dom.js';
 import { MAX_ACCIDENTALS, keyLabel, noteName, midiOf, transpose } from '../music/theory.js';
 import { generateMelody, evaluateSung, MELODY_LEVELS } from '../music/melody.js';
@@ -35,6 +36,7 @@ export function mountMelodyMode(host, ctx) {
   const quick = h('div', { class: 'quick' });
   const btnCfg = h('button', { class: 'btn', 'aria-haspopup': 'dialog', onclick: () => dr.set(true) }, '⚙ Ajustes');
   const dr = createDrawer('Ajustes da melodia', btnCfg);
+  useHeaderSettings(btnCfg);
   const bpmSlider = createSlider({
     label: 'Andamento', icon: '🥁', min: 40, max: 100, step: 2, value: cfg.bpm, tap: true, format: (v) => `${v} bpm`,
     caption: tempoName, onChange: (v) => update({ bpm: v }, false),

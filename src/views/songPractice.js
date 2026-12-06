@@ -1,5 +1,6 @@
 // Praticar músicas no violino: a pauta da música inteira + o braço com as notas do trecho.
 // Modos: Ouvir (o app toca), Guiado (espera cada nota) e Tocar junto (no tempo, com metrônomo e/ou piano de acompanhamento).
+import { useHeaderSettings } from '../ui/settingsHub.js';
 import { withStaffTransition } from '../ui/staffTransition.js';
 import { h, field, select, isFormTarget } from '../dom.js';
 import {
@@ -214,6 +215,7 @@ export function mountSong(root, { defaults, remount }) {
     withStaffTransition(go);
   });
   const btnCfg = iconButton('ajustes', 'Ajustes', () => toggleDrawer(true), { 'aria-haspopup': 'dialog' });
+  useHeaderSettings(btnCfg);
   const focus = createFocusMode({ iconOnly: true, onChange: () => setTimeout(() => drawStaff(), 60) });
   const rows = createExerciseRows();
   const quick = rows.el;

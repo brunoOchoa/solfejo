@@ -1,5 +1,6 @@
 // Afinador: violão, violino e teclado. Automático (reconhece a corda/nota) ou corda escolhida;
 // ouve você afinando e/ou toca a nota de referência.
+import { useHeaderSettings } from '../ui/settingsHub.js';
 import { h, select, isFormTarget } from '../dom.js';
 import { pitchClassName } from '../music/theory.js';
 import {
@@ -112,6 +113,7 @@ function mountTunerCore(root) {
 
   const btnCfg = h('button', { class: 'btn', 'aria-haspopup': 'dialog', onclick: () => dr.set(true) }, '⚙ Ajustes');
   const dr = createDrawer('Ajustes do afinador', btnCfg);
+  useHeaderSettings(btnCfg);
   root.append(
     h('div', { class: 'inst-bar' }, instrTabs, h('span', { class: 'grow' }), btnMic, createVolumeControl({ click: false }).el, btnCfg),
     h('div', { class: 'inst-grid tuner-grid' }, mainCard, side),

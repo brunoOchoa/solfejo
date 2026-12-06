@@ -1,3 +1,4 @@
+import { useHeaderSettings } from '../ui/settingsHub.js';
 import { h, field, select, isFormTarget } from '../dom.js';
 import {
   CLEFS, SOLFEGE, LETTERS, MAX_ACCIDENTALS, keyAccidentals, keyLabel, letterOf, noteName, randomPitch,
@@ -29,6 +30,7 @@ export function mountNotes(root) {
   const quick = h('div', { class: 'quick' });
   const btnCfg = h('button', { class: 'btn', 'aria-haspopup': 'dialog', onclick: () => dr.set(true) }, '⚙ Ajustes');
   const dr = createDrawer('Ajustes das notas', btnCfg);
+  useHeaderSettings(btnCfg);
   root.classList.add('wide');
   root.append(
     h('div', { class: 'inst-bar' }, h('b', { class: 'bar-title', text: '🎼 Leitura de notas' }), h('span', { class: 'grow' }), createVolumeControl({ click: false }).el, quickToggle(quick), btnCfg),

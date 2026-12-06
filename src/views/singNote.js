@@ -1,4 +1,5 @@
 // Nota única: aparece uma nota, o app toca, você canta e ele confirma quando você a sustenta afinado.
+import { useHeaderSettings } from '../ui/settingsHub.js';
 import { h, field, select, isFormTarget } from '../dom.js';
 import { MAX_ACCIDENTALS, keyLabel, noteName, midiOf, pitchClassName, transpose } from '../music/theory.js';
 import { generateNote, foldCents } from '../music/melody.js';
@@ -42,6 +43,7 @@ export function mountNoteMode(host, ctx) {
   const quick = h('div', { class: 'quick' });
   const btnCfg = h('button', { class: 'btn', 'aria-haspopup': 'dialog', onclick: () => dr.set(true) }, '⚙ Ajustes');
   const dr = createDrawer('Ajustes da nota única', btnCfg);
+  useHeaderSettings(btnCfg);
   ctx.slot.append(createVolumeControl({ click: false }).el, quickToggle(quick), btnCfg);
   const staffCard = h('section', { class: 'card staff-card' }, staff, graph.el);
   const liveCard = h('section', { class: 'card live' },

@@ -1,5 +1,6 @@
 // Prática de acordes (violão e teclado): escala harmonizada e progressões. O microfone ouve o acorde inteiro
 // (cromagrama) e confere se as notas dele estão soando. Guiado (espera cada acorde) ou no tempo do metrônomo.
+import { useHeaderSettings } from '../ui/settingsHub.js';
 import { h, field, select, isFormTarget } from '../dom.js';
 import { MAX_ACCIDENTALS } from '../music/theory.js';
 import { SCALE_TYPES, DIRECTIONS } from '../music/scales.js';
@@ -184,6 +185,7 @@ export function mountChords(root, { defaults, remount }) {
     btnQuick.setAttribute('aria-expanded', open);
   } }, '🎼 Exercício');
   const btnCfg = iconButton('ajustes', 'Ajustes', () => toggleDrawer(true), { 'aria-haspopup': 'dialog' });
+  useHeaderSettings(btnCfg);
   const focus = createFocusMode({ iconOnly: true });
   const rows = createExerciseRows();
   const quick = rows.el;
