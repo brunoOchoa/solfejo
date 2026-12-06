@@ -3,7 +3,7 @@ import { h, select } from '../dom.js';
 import { Mic } from '../music/mic.js';
 import { INSTRUMENT_PROFILES } from '../music/instrument.js';
 import { getCtx, scheduleClick, scheduleFreq, stopAll, outputLatencyMs, loadBank } from '../music/audio.js';
-import { transcribe, segmentFrames } from '../music/transcribe.js';
+import { transcribe, segmentFrames, estimateTempo } from '../music/transcribe.js';
 import { WINDOW, hopFor, analyzeBlock } from '../music/captureCore.js';
 import { buildSong } from '../music/songs.js';
 import { pitchClassName } from '../music/theory.js';
@@ -169,11 +169,15 @@ export function mountWrite(root) {
         frames.push({ t: ((i + WINDOW / 2) / sr) * 1000, midi: r.freq && r.clarity >= 0.85 ? 12 * Math.log2(r.freq / 440) + 69 : null, rms: r.rms });
         if (k % 40 === 0) { status.textContent = `Analisando… ${Math.round((i / n) * 100)}%`; await new Promise((res) => setTimeout(res)); }
       }
-      const first = segmentFrames(frames)[0];
+      const found = segmentFrames(frames);
+      const first = found[0];
       if (!first) { status.textContent = 'Não encontrei notas nesse áudio. Funciona com uma nota por vez (violino ou outro instrumento solo), sem acompanhamento.'; draw(true); return; }
       // a 1ª nota vale o 1º tempo; o andamento é o do controle acima (ajuste e carregue de novo se ficar torto)
-      result = transcribe(frames, { bpm: cfg.bpm, startMs: first.t0, meter: meter(), minBars: 1, trim: true });
-      status.textContent = `Pronto: ${result.bars} ${result.bars === 1 ? 'compasso' : 'compassos'}, ${result.notes} notas${buf.length > n ? ` (só os primeiros ${maxSec} s)` : ''}. Se o ritmo ficou torto, ajuste o andamento e carregue de novo.`;
+      // andamento: estimado pelos ataques das notas (grade de colcheias que melhor encaixa); a 1ª nota marca o começo do compasso
+      const est = estimateTempo(found);
+      if (est) { cfg.bpm = est.bpm; persist(); slider.set(est.bpm); paintBpm(); }
+      result = transcribe(frames, { bpm: cfg.bpm, startMs: est ? est.startMs : first.t0, meter: meter(), minBars: 1, trim: true });
+      status.textContent = `Pronto: ${result.bars} ${result.bars === 1 ? 'compasso' : 'compassos'}, ${result.notes} notas${buf.length > n ? ` (só os primeiros ${maxSec} s)` : ''}. Andamento estimado: ${cfg.bpm} bpm. Se o ritmo ficou torto, ajuste o andamento e carregue de novo.`;
     } catch (err) {
       status.textContent = 'Não consegui ler esse arquivo. Tente mp3, wav ou m4a.';
     } finally {
