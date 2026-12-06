@@ -5,24 +5,43 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Teste de viabilidade — separar áudio no navegador</title>
 <style>
-  body { font: 15px/1.5 system-ui, sans-serif; max-width: 760px; margin: 24px auto; padding: 0 16px; color: #2a2118; background: #fdf8ee; }
-  h1 { font-size: 1.3rem; margin: 0 0 4px; }
-  .box { background: #fff; border: 1px solid #e3d6bd; border-radius: 12px; padding: 14px; margin: 12px 0; }
-  button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid #b8863d; background: #8a4b14; color: #fff; cursor: pointer; }
+  :root { --brand: #8a4b14; --brand-2: #b8702a; --bg: #fdf8ee; --card: #fffaf0; --line: #e6d8bd; --ink: #2a2118; --muted: #7a6850; }
+  * { box-sizing: border-box; }
+  body { font: 15px/1.5 'Sora', system-ui, -apple-system, 'Segoe UI', sans-serif; max-width: 780px; margin: 0 auto; padding: 20px 16px 48px; color: var(--ink); background: var(--bg); }
+  a { color: var(--brand); }
+  h1 { font-size: 1.35rem; margin: 6px 0 4px; letter-spacing: -.01em; }
+  small, .muted { color: var(--muted); }
+  .box { background: linear-gradient(180deg, #fffdf7, var(--card)); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; margin: 14px 0; box-shadow: 0 6px 18px rgba(80, 50, 10, .07); }
+  .box > b:first-child { font-size: 1.02rem; }
+  button { font: inherit; font-weight: 700; padding: 10px 18px; border-radius: 12px; border: 1px solid var(--brand); background: linear-gradient(180deg, var(--brand-2), var(--brand)); color: #fff; cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,.15); }
+  button.ghost { background: #fffaf0; color: var(--ink); border-color: var(--line); box-shadow: 0 2px 0 rgba(0,0,0,.08); }
+  button.ghost.on { background: var(--brand); color: #fff; border-color: var(--brand); }
   button:disabled { opacity: .5; cursor: default; }
-  input[type=text] { width: 100%; box-sizing: border-box; font: 13px monospace; padding: 6px; }
-  progress { width: 100%; }
-  pre { background: #1e1a14; color: #e8dcc4; padding: 10px; border-radius: 8px; max-height: 260px; overflow: auto; font-size: 12px; white-space: pre-wrap; }
-  table { border-collapse: collapse; width: 100%; } td { padding: 3px 6px; border-bottom: 1px solid #eee; }
-  .stem { display: grid; grid-template-columns: 90px 1fr auto; gap: 8px; align-items: center; margin: 6px 0; }
-  audio { width: 100%; }
-  small { color: #6b5a44; }
+  input[type=text], select { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); width: 100%; }
+  select { width: auto; }
+  input[type=text] { font: 12.5px 'JetBrains Mono', monospace; }
+  input[type=file] { font: inherit; }
+  input[type=range] { accent-color: var(--brand); }
+  progress { width: 100%; height: 8px; accent-color: var(--brand); }
+  pre { background: #1e1a14; color: #e8dcc4; padding: 12px; border-radius: 12px; max-height: 240px; overflow: auto; font-size: 12px; white-space: pre-wrap; }
+  table { border-collapse: collapse; width: 100%; } td { padding: 4px 6px; border-bottom: 1px solid #f0e6d0; }
+  .stats { margin-top: 8px; }
+  .transport { display: flex; align-items: center; gap: 12px; margin: 10px 0 6px; }
+  .transport input[type=range] { flex: 1; }
+  .time { font: 600 .85rem 'JetBrains Mono', monospace; min-width: 96px; text-align: right; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+  .stem { display: grid; grid-template-columns: 78px auto auto 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid #f0e6d0; }
+  .stem .nm { font-weight: 800; }
+  .stem .nm small { display: block; font-weight: 500; font-size: .72rem; }
+  .stem button { padding: 6px 12px; min-width: 40px; }
+  .stem.dim { opacity: .45; }
+  .badge { background: var(--brand); color: #fff; border-radius: 99px; padding: 1px 9px; font-size: .72rem; font-weight: 800; letter-spacing: .04em; margin-left: 6px; }
 </style>
 </head>
 <body>
-<p><a href="../#/escrever">← Voltar ao Solfejo</a> <span style="background:#8a4b14;color:#fff;border-radius:99px;padding:1px 8px;font-size:.75rem;font-weight:700;margin-left:6px">BETA</span></p>
+<p><a href="../#/escrever">← Voltar ao Solfejo</a> <span class="badge">BETA</span></p>
 <h1>Teste de viabilidade: separar áudio no navegador</h1>
-<small>Página solta, fora do app. Roda o modelo HTDemucs (MIT) com onnxruntime-web. Nada é enviado para servidor: só o modelo é baixado.</small>
+<small>Página de laboratório, fora do app. Roda o modelo HTDemucs (MIT) com onnxruntime-web. Nada é enviado para servidor: só o modelo é baixado.</small>
 
 <div class="box">
   <b>1. Seu aparelho</b>
@@ -43,10 +62,20 @@
     <select id="len"><option value="20">primeiros 20 s (teste rápido)</option><option value="45" selected>primeiros 45 s</option><option value="0">música inteira</option></select>
     <button id="btnRun" disabled>Separar</button></p>
   <progress id="pRun" value="0" max="1" hidden></progress>
-  <div id="stats"></div>
+  <div id="stats" class="stats"></div>
 </div>
 
-<div class="box" id="out" hidden><b>4. Resultado</b> <small>(ouça cada trilha; o violino deve cair em “other”)</small><div id="stems"></div></div>
+<div class="box" id="out" hidden>
+  <b>4. Resultado</b> <small>— o violino deve cair em “outros”</small>
+  <div class="transport"><button id="btnPlay">▶ Tocar</button><input id="seek" type="range" min="0" max="1000" value="0"><span class="time" id="time">0:00 / 0:00</span></div>
+  <div class="presets">
+    <button class="ghost" data-preset="all">Tudo</button>
+    <button class="ghost" data-preset="novocals">Sem voz</button>
+    <button class="ghost" data-preset="noother">Sem “outros”</button>
+    <button class="ghost" data-preset="onlyother">Só “outros”</button>
+  </div>
+  <div id="stems"></div>
+</div>
 
 <div class="box"><b>Registro</b><pre id="log"></pre></div>
 
@@ -106,6 +135,92 @@ const wav = (l, r, sr) => {
   return new Blob([b], { type: 'audio/wav' });
 };
 
+// ---- mixer: as quatro trilhas tocam juntas, com mudo, solo e volume por trilha ------------------------------
+const LABEL = { vocals: ['Voz', 'vocals'], drums: ['Bateria', 'drums'], bass: ['Baixo', 'bass'], other: ['Outros', 'violino e o resto'] };
+let mx = null; // { actx, stems, dur, playing, offset, startAt, raf }
+const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+function buildMixer(res, SR, actx) {
+  if (mx) { stopMix(); }
+  const stems = ['vocals', 'drums', 'bass', 'other'].filter((n) => res[n]).map((name) => {
+    const r = res[name];
+    const b = actx.createBuffer(2, r.left.length, SR);
+    b.copyToChannel(r.left, 0); b.copyToChannel(r.right, 1);
+    return { name, buf: b, vol: 1, mute: false, solo: false, url: URL.createObjectURL(wav(r.left, r.right, SR)) };
+  });
+  mx = { actx, stems, dur: stems[0].buf.duration, playing: false, offset: 0, startAt: 0, raf: 0, nodes: [] };
+  const box = $('stems');
+  box.replaceChildren();
+  stems.forEach((st) => {
+    const row = document.createElement('div');
+    row.className = 'stem';
+    row.innerHTML = `<div class="nm">${LABEL[st.name][0]}<small>${LABEL[st.name][1]}</small></div>
+      <button class="ghost" data-k="mute" title="Silenciar">M</button><button class="ghost" data-k="solo" title="Só esta trilha">S</button>
+      <input type="range" min="0" max="100" value="100" aria-label="Volume ${LABEL[st.name][0]}"><a href="${st.url}" download="${st.name}.wav">baixar</a>`;
+    st.row = row;
+    row.querySelector('[data-k=mute]').onclick = (e) => { st.mute = !st.mute; e.currentTarget.classList.toggle('on', st.mute); gains(); };
+    row.querySelector('[data-k=solo]').onclick = (e) => { st.solo = !st.solo; e.currentTarget.classList.toggle('on', st.solo); gains(); };
+    row.querySelector('input').oninput = (e) => { st.vol = e.target.value / 100; gains(); };
+    box.append(row);
+  });
+  gains();
+  $('time').textContent = `0:00 / ${fmt(mx.dur)}`;
+  $('seek').value = 0;
+}
+function gains() {
+  if (!mx) return;
+  const anySolo = mx.stems.some((s) => s.solo);
+  mx.stems.forEach((s) => {
+    const on = !s.mute && (!anySolo || s.solo);
+    s.g = on ? s.vol : 0;
+    s.row.classList.toggle('dim', !on);
+    if (s.node) s.node.gain.setTargetAtTime(s.g, mx.actx.currentTime, 0.015);
+  });
+}
+function startMix() {
+  const { actx } = mx;
+  actx.resume?.();
+  mx.stems.forEach((s) => {
+    const src = actx.createBufferSource(); src.buffer = s.buf;
+    const g = actx.createGain(); g.gain.value = s.g;
+    src.connect(g).connect(actx.destination);
+    src.start(0, mx.offset);
+    s.src = src; s.node = g;
+  });
+  mx.startAt = actx.currentTime - mx.offset;
+  mx.playing = true; $('btnPlay').textContent = '❚❚ Pausar';
+  const tick = () => {
+    if (!mx?.playing) return;
+    const t = mx.actx.currentTime - mx.startAt;
+    if (t >= mx.dur) { stopMix(true); return; }
+    $('seek').value = Math.round((t / mx.dur) * 1000); $('time').textContent = `${fmt(t)} / ${fmt(mx.dur)}`;
+    mx.raf = requestAnimationFrame(tick);
+  };
+  mx.raf = requestAnimationFrame(tick);
+}
+function stopMix(reset = false) {
+  if (!mx) return;
+  if (mx.playing) mx.offset = reset ? 0 : mx.actx.currentTime - mx.startAt;
+  mx.stems.forEach((s) => { try { s.src?.stop(); } catch {} s.src = null; s.node = null; });
+  cancelAnimationFrame(mx.raf); mx.playing = false; $('btnPlay').textContent = '▶ Tocar';
+  if (reset) { $('seek').value = 0; $('time').textContent = `0:00 / ${fmt(mx.dur)}`; }
+}
+$('btnPlay').onclick = () => { if (!mx) return; if (mx.playing) stopMix(); else startMix(); };
+$('seek').oninput = (e) => {
+  if (!mx) return;
+  const was = mx.playing; if (was) stopMix();
+  mx.offset = (e.target.value / 1000) * mx.dur; $('time').textContent = `${fmt(mx.offset)} / ${fmt(mx.dur)}`;
+  if (was) startMix();
+};
+document.querySelectorAll('[data-preset]').forEach((b) => { b.onclick = () => {
+  if (!mx) return; const p = b.dataset.preset;
+  mx.stems.forEach((s) => {
+    s.solo = false;
+    s.mute = (p === 'novocals' && s.name === 'vocals') || (p === 'noother' && s.name === 'other') || (p === 'onlyother' && s.name !== 'other');
+    s.row.querySelector('[data-k=mute]').classList.toggle('on', s.mute); s.row.querySelector('[data-k=solo]').classList.remove('on');
+  });
+  gains();
+}; });
+
 $('btnRun').onclick = async () => {
   const f = $('file').files?.[0];
   if (!f) { log('Escolha um arquivo de áudio.'); return; }
@@ -128,11 +243,7 @@ $('btnRun').onclick = async () => {
     const mem = performance.memory ? ` · memória JS: ${(performance.memory.usedJSHeapSize / 1048576).toFixed(0)} MB` : '';
     $('stats').innerHTML = `<b>Separou ${(n / SR).toFixed(1)} s de áudio em ${dt.toFixed(1)} s</b> (${ratio.toFixed(2)}× o tempo real${ratio < 1 ? ' — mais lento que tocar' : ''})${mem}`;
     log(`Separação: ${dt.toFixed(1)} s (${ratio.toFixed(2)}× tempo real).`);
-    for (const name of ['vocals', 'drums', 'bass', 'other']) {
-      const s = res[name]; if (!s) continue;
-      const blob = wav(s.left, s.right, SR); const url = URL.createObjectURL(blob);
-      $('stems').insertAdjacentHTML('beforeend', `<div class="stem"><b>${name}</b><audio controls src="${url}"></audio><a href="${url}" download="${name}.wav">baixar</a></div>`);
-    }
+    buildMixer(res, SR, ctx);
     $('out').hidden = false;
   } catch (e) {
     log('ERRO ao separar: ' + (e?.stack || e));
