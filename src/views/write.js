@@ -138,7 +138,7 @@ export function mountWrite(root) {
         if (!alive) return;
         cfg.bpm = Math.max(40, Math.min(160, r.bpm)); persist(); slider.set(cfg.bpm); paintBpm();
         result = r; sel = -1;
-        status.textContent = r.notes ? `Pronto: ${r.bars} ${r.bars === 1 ? 'compasso' : 'compassos'}, ${r.notes} notas, andamento ${r.estimated ? 'estimado em ' : ''}${cfg.bpm} bpm. Confira e ajuste: o andamento e as notas podem precisar de correção.` : 'Não encontrei notas nessa trilha.';
+        status.textContent = r.notes ? `Pronto: ${r.bars} ${r.bars === 1 ? 'compasso' : 'compassos'}, ${r.notes} notas, andamento ${r.estimated ? 'estimado em ' : ''}${cfg.bpm} bpm. Havia nota em ${Math.round((r.stats.voiced / Math.max(1, r.stats.frames)) * 100)}% do trecho. Confira e ajuste: o andamento e as notas podem precisar de correção.` : 'Não encontrei notas nessa trilha.';
         draw(true);
       } catch (err) { status.textContent = `Não consegui transcrever: ${err?.message || err}`; } finally { bTr.disabled = false; }
     } }, '✍ Transcrever');

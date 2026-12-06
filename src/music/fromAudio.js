@@ -18,11 +18,17 @@ export async function framesFromAudio(mono, sr, detect = {}, { yieldFn } = {}) {
 /** Faixa de frequências onde procurar a nota, conforme a trilha (evita achar a oitava de baixo). */
 export function detectFor(label) {
   const L = String(label || '').toLowerCase();
-  if (L.includes('voz')) return { minFreq: 80, maxFreq: 1100 };
-  if (L.includes('baixo')) return { minFreq: 40, maxFreq: 400 };
-  if (L.includes('piano')) return { minFreq: 60, maxFreq: 2200 };
-  if (L.includes('guitarra')) return { minFreq: 80, maxFreq: 1400 };
-  return { minFreq: 180, maxFreq: 3000 }; // "Outros": onde fica o violino
+  if (L.includes('voz')) return { minFreq: 80, maxFreq: 1100, floor: 48 };
+  if (L.includes('baixo')) return { minFreq: 40, maxFreq: 400, floor: 28 };
+  if (L.includes('piano')) return { minFreq: 60, maxFreq: 2200, floor: 36 };
+  if (L.includes('guitarra')) return { minFreq: 80, maxFreq: 1400, floor: 40 };
+  return { minFreq: 80, maxFreq: 3000, floor: 54 }; // "Outros": o violino começa no Sol 3 (55); o que cai abaixo disso é a oitava errada
+}
+
+/** Notas abaixo do piso viram a mesma nota nas oitavas de cima (em vez de sumirem): quase sempre é erro de oitava do detector. */
+export function foldToFloor(frames, floor) {
+  if (floor == null) return frames;
+  return frames.map((f) => (f.midi != null && f.midi < floor ? { ...f, midi: f.midi + 12 * Math.ceil((floor - f.midi) / 12) } : f));
 }
 
 /** Erros de oitava do detector: um quadro uma oitava (ou mais) fora da mediana dos vizinhos volta para a oitava dos vizinhos. */
@@ -56,7 +62,9 @@ export function snapToKey(notes, keyN, maxMs) {
 
 /** Transcreve o áudio: andamento estimado (ou o dado em `bpm`), compasso `meter`. Devolve o resultado de transcribe() + bpm e se o andamento foi estimado. */
 export async function transcribeAudio(mono, sr, { meter = [4, 4], bpm = null, keyN = null, detect = { minFreq: 80, maxFreq: 3000 }, yieldFn } = {}) {
-  const frames = fixOctaves(await framesFromAudio(mono, sr, detect, { yieldFn }));
+  const raw = await framesFromAudio(mono, sr, detect, { yieldFn });
+  const frames = fixOctaves(foldToFloor(raw, detect.floor));
+  const stats = { frames: raw.length, voiced: raw.filter((f) => f.midi != null).length };
   let notes = segmentFrames(frames);
   if (keyN != null && bpm) notes = snapToKey(notes, keyN, (60000 / bpm) * 1.5); // só com o andamento conhecido: "curta" = menos que uma semínima e meia
   const est = bpm ? estimateTempo(notes, { lo: bpm, hi: bpm }) : estimateTempo(notes); // com o andamento dado, só acha onde a grade começa
@@ -64,5 +72,5 @@ export async function transcribeAudio(mono, sr, { meter = [4, 4], bpm = null, ke
   const use = bpm || (est ? (est.bpm < 70 ? est.bpm * 2 : est.bpm) : 80);
   const startMs = est ? est.startMs : (notes[0]?.t0 ?? 0);
   const r = transcribe(frames, { bpm: use, startMs, meter, minBars: 1, trim: true, keyN, notes });
-  return { ...r, bpm: use, estimated: !bpm && !!est, startMs };
+  return { ...r, bpm: use, estimated: !bpm && !!est, startMs, stats };
 }

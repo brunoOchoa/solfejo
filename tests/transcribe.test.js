@@ -114,3 +114,9 @@ test('erros de oitava e notas fora do tom', async () => {
   assert.equal(out[1].midi, 61); // longa: fica
   assert.equal(out[2].midi, 62);
 });
+
+test('notas abaixo do piso sobem de oitava em vez de sumir', async () => {
+  const { foldToFloor } = await import('../src/music/fromAudio.js');
+  const fr = [43, 50, 55, 60, null].map((m, i) => ({ t: i, midi: m, rms: 0.1 }));
+  assert.deepEqual(foldToFloor(fr, 54).map((f) => f.midi), [55, 62, 55, 60, null]);
+});
