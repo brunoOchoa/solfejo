@@ -81,3 +81,16 @@
 .sp-shift-badge strong { font-size: 1.05rem; }
 .sp-shift-badge small { font-size: .72rem; color: var(--muted); text-align: center; }
 @media (max-width: 560px) { .sp-shift-badge { min-width: 0; flex: 1; } .sp-tone-ctl { flex: 1 1 100%; } .sp-tone-row > .sp-lbl { flex: 1 0 100%; } }
+
+/* altura do botão Separar igual à dos campos ao lado */
+.btn.sp-go { min-height: 40px; height: 40px; padding: 0 24px; }
+/* trecho para repetir */
+.sp-timeline { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; }
+.sp-timeline .sp-seek { position: relative; z-index: 1; width: 100%; background: transparent; }
+.sp-loop-band { position: absolute; top: 50%; height: 14px; transform: translateY(-50%); border-radius: 6px; background: color-mix(in srgb, var(--brand) 22%, transparent); border: 1px solid color-mix(in srgb, var(--brand) 45%, transparent); pointer-events: none; z-index: 2; min-width: 3px; }
+.sp-loop-band.on { background: color-mix(in srgb, var(--brand) 38%, transparent); border-color: var(--brand); }
+.sp-loop { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.sp-loop-b { min-height: 36px; padding: 4px 12px; font-size: .84rem; }
+.sp-loop-b.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+.sp-loop-info { font-size: .8rem; color: var(--muted); margin-left: auto; }
+@media (max-width: 560px) { .sp-loop-info { margin-left: 0; flex: 1 0 100%; } }

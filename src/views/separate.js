@@ -61,6 +61,15 @@ export function mountSeparate(root) {
   const btnPlay = h('button', { class: 'btn primary sp-play', type: 'button', 'aria-label': 'Tocar', onclick: () => { if (!mx) return; if (mx.playing) stopMix(); else startMix(); } }, '▶');
   const seek = h('input', { class: 'sp-seek', type: 'range', min: 0, max: 1000, value: 0, 'aria-label': 'Posição', oninput: (e) => onSeek(e.target.value / 1000) });
   const timeEl = h('span', { class: 'sp-time', text: '0:00 / 0:00' });
+  const loopBand = h('div', { class: 'sp-loop-band' });
+  loopBand.hidden = true;
+  const timeline = h('div', { class: 'sp-timeline' }, loopBand, seek);
+  const bA = h('button', { class: 'btn sp-loop-b', type: 'button', title: 'Marcar o início do trecho na posição atual', onclick: () => markLoop('a') }, '[ Início');
+  const bB = h('button', { class: 'btn sp-loop-b', type: 'button', title: 'Marcar o fim do trecho na posição atual', onclick: () => markLoop('b') }, 'Fim ]');
+  const bLoop = h('button', { class: 'btn sp-loop-b', type: 'button', 'aria-pressed': 'false', title: 'Repetir o trecho marcado', onclick: () => toggleLoop() }, '🔁 Repetir');
+  const bClear = h('button', { class: 'btn sp-loop-b', type: 'button', title: 'Tirar a marcação do trecho', onclick: () => clearLoop() }, 'Limpar');
+  const loopInfo = h('span', { class: 'sp-loop-info', text: 'Marque um trecho para repetir e praticar.' });
+  const loopBar = h('div', { class: 'sp-loop' }, bA, bB, bLoop, bClear, loopInfo);
   const rows = h('div', { class: 'sp-rows' });
   const showAll = h('label', { class: 'sp-opt' }, h('input', { type: 'checkbox', onchange: () => applyVisibility() }), ' Mostrar também as trilhas sem som');
   const hiddenNote = h('div', { class: 'sp-note' });
@@ -78,7 +87,8 @@ export function mountSeparate(root) {
   const toneState = toneBar.querySelector('.sp-tone-state');
   const mixCard = h('section', { class: 'card sp-card' },
     h('h2', { text: 'Resultado' }),
-    h('div', { class: 'sp-transport' }, btnPlay, seek, timeEl),
+    h('div', { class: 'sp-transport' }, btnPlay, timeline, timeEl),
+    loopBar,
     toneBar, rows, hiddenNote, showAll);
   mixCard.hidden = true;
 
@@ -138,7 +148,7 @@ export function mountSeparate(root) {
       b.copyToChannel(r.left, 0); b.copyToChannel(r.right, 1);
       return { name, buf: b, orig: b, vol: 1, mute: false, solo: false, quiet: !visible.has(name), res: r, cur: r, url: null };
     });
-    mx = { actx, stems, dur: stems[0].buf.duration, playing: false, offset: 0, startAt: 0, raf: 0, key: { pc: 0, minor: false, confidence: 0, cents: 0 }, shift: 0, cache: new Map(), token: 0, timer: 0 };
+    mx = { actx, stems, dur: stems[0].buf.duration, playing: false, offset: 0, startAt: 0, raf: 0, key: { pc: 0, minor: false, confidence: 0, cents: 0 }, loop: { a: null, b: null, on: false }, shift: 0, cache: new Map(), token: 0, timer: 0 };
     rows.replaceChildren();
     stems.forEach((st) => {
       const [nm, sub] = LABEL[st.name];
@@ -152,6 +162,7 @@ export function mountSeparate(root) {
     });
     mixCard.hidden = false;
     seek.value = 0; timeEl.textContent = `0:00 / ${fmt(mx.dur)}`;
+    paintLoop();
     applyVisibility();
     paintTone();
     analyzeKey(mx);
@@ -177,11 +188,21 @@ export function mountSeparate(root) {
       if (s.node) s.node.gain.setTargetAtTime(s.g, mx.actx.currentTime, 0.015);
     });
   }
+  /** posição atual (s), contando a volta do trecho repetido */
+  function curPos() {
+    let t = mx.actx.currentTime - mx.startAt;
+    const { a, b, on } = mx.loop;
+    if (on && t >= b) t = a + ((t - a) % (b - a));
+    return t;
+  }
   function startMix() {
     const { actx } = mx;
+    const { a, b, on } = mx.loop;
+    if (on && (mx.offset < a || mx.offset >= b)) mx.offset = a;
     actx.resume?.();
     mx.stems.forEach((s) => {
       const src = actx.createBufferSource(); src.buffer = s.buf;
+      if (on) { src.loop = true; src.loopStart = a; src.loopEnd = b; } // repetição sem corte
       const g = actx.createGain(); g.gain.value = s.g;
       src.connect(g).connect(actx.destination);
       src.start(0, mx.offset);
@@ -191,7 +212,7 @@ export function mountSeparate(root) {
     mx.playing = true; btnPlay.textContent = '❚❚'; btnPlay.setAttribute('aria-label', 'Pausar');
     const tick = () => {
       if (!mx?.playing) return;
-      const t = mx.actx.currentTime - mx.startAt;
+      const t = curPos();
       if (t >= mx.dur) { stopMix(true); return; }
       seek.value = Math.round((t / mx.dur) * 1000); timeEl.textContent = `${fmt(t)} / ${fmt(mx.dur)}`;
       mx.raf = requestAnimationFrame(tick);
@@ -200,10 +221,56 @@ export function mountSeparate(root) {
   }
   function stopMix(reset = false) {
     if (!mx) return;
-    if (mx.playing) mx.offset = reset ? 0 : mx.actx.currentTime - mx.startAt;
+    if (mx.playing) mx.offset = reset ? 0 : curPos();
     mx.stems.forEach((s) => { try { s.src?.stop(); } catch { /* já parou */ } s.src = null; s.node = null; });
     cancelAnimationFrame(mx.raf); mx.playing = false; btnPlay.textContent = '▶'; btnPlay.setAttribute('aria-label', 'Tocar');
     if (reset) { seek.value = 0; timeEl.textContent = `0:00 / ${fmt(mx.dur)}`; }
+  }
+  // ---- trecho para repetir ---------------------------------------------------------------------------------
+  const MIN_LOOP = 0.5;
+  function paintLoop() {
+    if (!mx) return;
+    const { a, b, on } = mx.loop;
+    const both = a != null && b != null;
+    loopBand.hidden = a == null && b == null;
+    const x0 = (a ?? b ?? 0) / mx.dur;
+    const x1 = (both ? b : a ?? b) / mx.dur;
+    loopBand.style.left = `${x0 * 100}%`;
+    loopBand.style.width = both ? `${(x1 - x0) * 100}%` : '3px';
+    loopBand.classList.toggle('on', on);
+    bLoop.disabled = !both;
+    bLoop.classList.toggle('on', on);
+    bLoop.setAttribute('aria-pressed', String(on));
+    bClear.disabled = a == null && b == null;
+    loopInfo.textContent = both ? `Trecho: ${fmt(a)} – ${fmt(b)} (${(b - a).toFixed(1)} s)${on ? ' · repetindo' : ''}` : a != null ? `Início em ${fmt(a)}. Agora marque o fim.` : b != null ? `Fim em ${fmt(b)}. Agora marque o início.` : 'Marque um trecho para repetir e praticar.';
+  }
+  /** aplica a mudança no trecho sem parar a música: recomeça no ponto em que estava (pos, calculado antes da mudança) */
+  function reloop(pos) {
+    paintLoop();
+    if (mx.playing) { stopMix(); mx.offset = pos; startMix(); }
+  }
+  const curPosSafe = () => Math.min(mx.dur - 0.01, curPos());
+  function markLoop(which) {
+    if (!mx) return;
+    const pos = mx.playing ? curPosSafe() : mx.offset;
+    const L = mx.loop;
+    if (which === 'a') { L.a = Math.min(pos, mx.dur - MIN_LOOP); if (L.b != null && L.b - L.a < MIN_LOOP) L.b = null; } else { L.b = Math.max(pos, MIN_LOOP); if (L.a != null && L.b - L.a < MIN_LOOP) L.a = null; }
+    L.on = L.a != null && L.b != null; // com o início e o fim marcados, já repete
+    reloop(pos);
+  }
+  function toggleLoop() {
+    if (!mx || mx.loop.a == null || mx.loop.b == null) return;
+    const pos = mx.playing ? curPosSafe() : mx.offset;
+    mx.loop.on = !mx.loop.on;
+    if (mx.playing) { stopMix(); mx.offset = pos; startMix(); }
+    paintLoop();
+  }
+  function clearLoop() {
+    if (!mx) return;
+    const pos = mx.playing ? curPosSafe() : mx.offset;
+    mx.loop = { a: null, b: null, on: false };
+    if (mx.playing) { stopMix(); mx.offset = pos; startMix(); }
+    paintLoop();
   }
   function onSeek(f) {
     if (!mx) return;
