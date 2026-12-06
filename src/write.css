@@ -19,3 +19,4 @@
 .wr-result { display: grid; gap: 6px; }
 .wr-result-h { display: flex; justify-content: space-between; align-items: center; }
 .wr-out { width: 100%; font: 500 .82rem/1.5 'JetBrains Mono', monospace; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: inherit; resize: vertical; }
+.wr-result-b { display: flex; gap: var(--s-2); }

@@ -2,7 +2,7 @@
 import { h, select } from '../dom.js';
 import { Mic } from '../music/mic.js';
 import { INSTRUMENT_PROFILES } from '../music/instrument.js';
-import { getCtx, scheduleClick, stopAll, outputLatencyMs } from '../music/audio.js';
+import { getCtx, scheduleClick, scheduleFreq, stopAll, outputLatencyMs, loadBank } from '../music/audio.js';
 import { transcribe, segmentFrames } from '../music/transcribe.js';
 import { WINDOW, hopFor, analyzeBlock } from '../music/captureCore.js';
 import { buildSong } from '../music/songs.js';
@@ -24,6 +24,9 @@ export function mountWrite(root) {
   let run = null; // { startPerf, countBeats, frames, nextClick, t0, timer, raf, last }
   let result = null; // { notation, keyN, bars }
   let renderToken = '';
+  let ctrl = null; // controle da pauta desenhada
+  let song = null;
+  let play = null; // { raf, end }
 
   // ---- microfone -----------------------------------------------------------------------------------
   const prof = INSTRUMENT_PROFILES.violin;
@@ -51,8 +54,9 @@ export function mountWrite(root) {
   const staff = h('div', { class: 'staff paper wide wr-staff' });
   const empty = h('div', { class: 'wr-empty' }, 'Aperte “Gravar”, escute a contagem e toque. As notas aparecem na pauta conforme você toca, no tempo do metrônomo.');
   const out = h('textarea', { class: 'wr-out', readonly: true, rows: 3, 'aria-label': 'Notação escrita' });
+  const btnPlay = h('button', { class: 'btn primary wr-play', type: 'button', onclick: () => (play ? stopPlay() : startPlay()) }, '▶ Ouvir');
   const btnCopy = h('button', { class: 'btn', type: 'button', onclick: copy }, 'Copiar notação');
-  const resultBox = h('div', { class: 'wr-result' }, h('div', { class: 'wr-result-h' }, h('strong', { text: 'Notação' }), btnCopy), out);
+  const resultBox = h('div', { class: 'wr-result' }, h('div', { class: 'wr-result-h' }, h('strong', { text: 'Notação' }), h('div', { class: 'wr-result-b' }, btnPlay, btnCopy)), out);
   resultBox.hidden = true;
 
   const opts = h('div', { class: 'wr-opts' },
@@ -73,6 +77,7 @@ export function mountWrite(root) {
 
   // ---- gravação ------------------------------------------------------------------------------------
   async function start() {
+    stopPlay();
     status.textContent = '';
     if (!mic.active) {
       try { mic.detect = prof.mic; await mic.start(); } catch (err) {
@@ -144,6 +149,7 @@ export function mountWrite(root) {
   // ---- arquivo de áudio (mp3, wav…): analisa o arquivo inteiro e escreve a partitura ------------------------
   async function fromFile(file) {
     if (busy || run) return;
+    stopPlay();
     busy = true;
     btnFile.disabled = true;
     result = null;
@@ -189,10 +195,47 @@ export function mountWrite(root) {
     if (!result?.notation) return;
     import('../render/songStaff.js').then(({ renderSong }) => {
       try {
-        const song = buildSong({ id: 'escrever', title: 'Minha partitura', keyN: result.keyN, meter: meter(), tempo: cfg.bpm, notation: result.notation, harmony: [] });
-        renderSong(staff, song, { names: cfg.names, fingers: cfg.fingers });
+        song = buildSong({ id: 'escrever', title: 'Minha partitura', keyN: result.keyN, meter: meter(), tempo: cfg.bpm, notation: result.notation, harmony: [] });
+        ctrl = renderSong(staff, song, { names: cfg.names, fingers: cfg.fingers });
       } catch (err) { staff.textContent = `Não consegui desenhar: ${err.message}`; }
     });
+  }
+  // ---- ouvir a partitura escrita ----------------------------------------------------------------------------
+  const midiHz = (m) => 440 * 2 ** ((m - 69) / 12);
+  const vbank = () => (['violinSso', 'violinSsoN'].includes(load('pref.violinBank', 'violin')) ? load('pref.violinBank', 'violin') : 'violin');
+  function startPlay() {
+    if (!song || run) return;
+    const c = getCtx();
+    c.resume?.();
+    const bank = vbank();
+    loadBank(bank);
+    const b = beatMs() / 1000;
+    const t0 = c.currentTime + 0.35;
+    song.events.forEach((e) => { if (!e.rest) scheduleFreq(midiHz(e.midi), t0 + e.startBeat * b, e.beats * b * 0.97, { bank, gain: 0.4, kind: 'inst' }); });
+    const total = song.bars * song.barBeats;
+    play = { raf: 0, end: t0 + total * b + 0.3 };
+    btnPlay.textContent = '■ Parar';
+    const step = () => {
+      if (!play) return;
+      const now = c.currentTime;
+      if (now >= play.end) { stopPlay(); return; }
+      const beat = (now - outputLatencyMs() / 1000 - t0) / b;
+      ctrl?.fadePlayhead?.(Math.min(1, Math.max(0, (beat + 0.5) / 0.5)));
+      let cur = song.events[0];
+      for (const e of song.events) { if (e.startBeat <= Math.max(0, beat) + 1e-6) cur = e; else break; }
+      if (cur && beat >= 0) { ctrl?.setPlayhead(cur.idx, (beat - cur.startBeat) / cur.beats); if (!cur.rest) ctrl?.setActive(cur.idx); }
+      play.raf = requestAnimationFrame(step);
+    };
+    play.raf = requestAnimationFrame(step);
+  }
+  function stopPlay() {
+    if (!play) return;
+    cancelAnimationFrame(play.raf);
+    play = null;
+    stopAll();
+    ctrl?.fadePlayhead?.(0);
+    ctrl?.setActive?.(-1);
+    btnPlay.textContent = '▶ Ouvir';
   }
   async function copy() {
     try { await navigator.clipboard.writeText(out.value); btnCopy.textContent = 'Copiado ✓'; } catch { out.select(); }
@@ -201,6 +244,7 @@ export function mountWrite(root) {
   draw(true);
 
   return () => {
+    stopPlay();
     if (run) { clearInterval(run.timer); cancelAnimationFrame(run.raf); run = null; stopAll(); }
     mic.stop();
     vol.close();
