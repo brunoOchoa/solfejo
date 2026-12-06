@@ -310,3 +310,6 @@ nav a.active .nbeta { background: rgba(255,255,255,.28); color: inherit; }
 .hud-chip.level.active { border-color: var(--brand); box-shadow: var(--glow); }
 
 .theme-btn[hidden] { display: none; }
+
+/* telas estreitas: o cabeçalho tem mais botões; o nome sai (a marca fica) para tudo caber */
+@media (max-width: 420px) { .top h1 { display: none; } .top { padding: 0 10px; } .hud { gap: 6px; } }

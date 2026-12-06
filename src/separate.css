@@ -140,3 +140,15 @@
   .sp-drop-title { white-space: normal; }
   .sp-card { padding-bottom: 14px; }
 }
+
+/* celular: nada passa da largura da tela */
+.sp-card, .sp-transport, .sp-timeline, .sp-rows, .sp-row, .sp-tone { min-width: 0; max-width: 100%; box-sizing: border-box; }
+@media (max-width: 560px) {
+  .sp-tone-pair { flex-wrap: wrap; }
+  .sp-tg { flex: 1 1 100%; }
+  .sp-tg .sp-shift-badge { min-width: 0; flex: 1 1 auto; }
+  .sp-tg .sp-tone-ctl { flex: 1 1 auto; width: 100%; }
+  .sp-time { font-size: .78rem; }
+  .sp-row { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 6px; }
+  .sp-ms, .sp-dl { min-width: 36px; padding: 4px 6px; }
+}
