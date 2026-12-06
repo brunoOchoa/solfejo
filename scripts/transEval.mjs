@@ -97,14 +97,21 @@ export function score(song, result) {
   const got = gridNotes(result.grid ?? []);
   const { dist, pairs } = align(truth, got);
   const notes = Math.max(0, 1 - dist / truth.length);
-  if (!pairs.length) return { notes, rhythm: 0, dur: 0, bars: (result.bars ?? 0) / song.bars, got: got.length, want: truth.length };
+  if (!pairs.length) return { notes, rhythm: 0, ioi: 0, dur: 0, bars: (result.bars ?? 0) / song.bars, got: got.length, want: truth.length };
   // deslocamento: o que mais se repete entre os pares (a transcrição pode começar uns tempos antes/depois)
   const offs = new Map();
   for (const [i, j] of pairs) { const d = got[j].start - truth[i].start; offs.set(d, (offs.get(d) ?? 0) + 1); }
   const off = [...offs.entries()].sort((x, y) => y[1] - x[1])[0][0];
   const rhythm = pairs.filter(([i, j]) => Math.abs(got[j].start - off - truth[i].start) < 1e-6).length / truth.length;
   const dur = pairs.filter(([i, j]) => got[j].dur === truth[i].dur).length / truth.length;
-  return { notes, rhythm, dur, bars: (result.bars ?? 0) / song.bars, got: got.length, want: truth.length };
+  // intervalo: entre duas notas casadas seguidas, a distância (em tempos) está certa? Não pune um escorregão para sempre.
+  let ioiOk = 0;
+  for (let k = 1; k < pairs.length; k++) {
+    const [i0, j0] = pairs[k - 1]; const [i1, j1] = pairs[k];
+    if (Math.abs((got[j1].start - got[j0].start) - (truth[i1].start - truth[i0].start)) < 1e-6) ioiOk++;
+  }
+  const ioi = ioiOk / Math.max(1, truth.length - 1);
+  return { notes, rhythm, ioi, dur, bars: (result.bars ?? 0) / song.bars, got: got.length, want: truth.length };
 }
 
 export const SCENARIOS = {
@@ -126,7 +133,7 @@ export async function evaluate({ songs = SONGS, scenarios = SCENARIOS, tempo = '
   const avg = {};
   for (const name of Object.keys(scenarios)) {
     const rs = rows.filter((r) => r.scenario === name);
-    avg[name] = Object.fromEntries(['notes', 'rhythm', 'dur', 'bars'].map((k) => [k, rs.reduce((a, r) => a + r[k], 0) / rs.length]));
+    avg[name] = Object.fromEntries(['notes', 'rhythm', 'ioi', 'dur', 'bars'].map((k) => [k, rs.reduce((a, r) => a + r[k], 0) / rs.length]));
   }
   return { rows, avg };
 }
@@ -136,8 +143,8 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   for (const tempo of ['conhecido', 'estimado']) {
     const { rows, avg } = await evaluate({ tempo });
     console.log(`\n== andamento ${tempo} ==`);
-    console.log('música              cenário     notas ritmo  dur. compassos  bpm');
-    for (const r of rows) console.log(`${r.song.padEnd(20)}${r.scenario.padEnd(11)}${pct(r.notes)} ${pct(r.rhythm)} ${pct(r.dur)}  ${pct(r.bars)}    ${r.bpm}`);
-    for (const [k, v] of Object.entries(avg)) console.log(`MÉDIA ${k.padEnd(25)}${pct(v.notes)} ${pct(v.rhythm)} ${pct(v.dur)}  ${pct(v.bars)}`);
+    console.log('música              cenário     notas ritmo inter.  dur. compassos  bpm');
+    for (const r of rows) console.log(`${r.song.padEnd(20)}${r.scenario.padEnd(11)}${pct(r.notes)} ${pct(r.rhythm)} ${pct(r.ioi)} ${pct(r.dur)}  ${pct(r.bars)}    ${r.bpm}`);
+    for (const [k, v] of Object.entries(avg)) console.log(`MÉDIA ${k.padEnd(25)}${pct(v.notes)} ${pct(v.rhythm)} ${pct(v.ioi)} ${pct(v.dur)}  ${pct(v.bars)}`);
   }
 }

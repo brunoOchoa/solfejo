@@ -54,14 +54,15 @@ const split = (n) => { const out = []; for (const v of VALID) while (n >= v) { o
  * Encaixa as notas na grade de colcheias do metrônomo. beatMs: duração de um tempo; startMs: hora do 1º tempo do 1º compasso;
  * barSlots: colcheias por compasso (4/4 → 8). Devolve os compassos [[{ midi|null, slots }]] (null = pausa), sem passar da barra de compasso.
  */
-export function quantize(notes, { beatMs, startMs, barSlots = 8, minBars = 0, trim = false } = {}) {
+export function quantize(notes, { beatMs, startMs, barSlots = 8, minBars = 0, trim = false, map = null } = {}) {
   const slotMs = beatMs / 2;
+  const at = map ?? ((t) => (t - startMs) / slotMs); // hora (ms) → posição em colcheias
   const q = [];
   for (const n of notes) {
-    const s = Math.round((n.t0 - startMs) / slotMs);
+    const s = Math.round(at(n.t0));
     if (s < -1) continue; // antes da contagem
     const start = Math.max(0, s);
-    const end = Math.max(start + 1, Math.round((n.t1 - startMs) / slotMs));
+    const end = Math.max(start + 1, Math.round(at(n.t1)));
     const prev = q[q.length - 1];
     if (prev && prev.start === start) { if (end > prev.end) { prev.end = end; prev.midi = n.midi; } continue; }
     q.push({ start, end, midi: n.midi });
@@ -97,6 +98,35 @@ export function quantize(notes, { beatMs, startMs, barSlots = 8, minBars = 0, tr
   fillRest(bars * barSlots);
   if (trim) while (grid.length > Math.max(1, minBars) && grid[grid.length - 1].every((x) => x.midi == null)) grid.pop(); // compassos finais só de pausa
   return grid;
+}
+
+/**
+ * Grade que acompanha o pulso de quem toca (sem metrônomo, o andamento oscila): segue os começos das notas, um por um, e
+ * corrige aos poucos a duração da colcheia pelo erro de cada intervalo. Devolve a função hora (ms) → posição (colcheias).
+ */
+export function tempoMap(notes, { beatMs, startMs, alpha = 0.2, span = [0.75, 1.33] } = {}) {
+  const base = beatMs / 2;
+  if (!notes.length) return (t) => (t - startMs) / base;
+  let P = base;
+  const first = notes[0].t0;
+  const anchors = [{ t: first, s: Math.max(0, Math.round((first - startMs) / base)), P }];
+  for (let i = 1; i < notes.length; i++) {
+    const last = anchors[anchors.length - 1];
+    const dt = notes[i].t0 - last.t;
+    if (dt < base * 0.3) continue; // ataque grudado no anterior: mesma posição
+    const k = Math.max(1, Math.round(dt / P));
+    const err = dt - k * P;
+    P = Math.min(base * span[1], Math.max(base * span[0], P + (alpha * err) / k));
+    anchors.push({ t: notes[i].t0, s: last.s + k, P });
+  }
+  return (t) => {
+    if (t <= anchors[0].t) return anchors[0].s - (anchors[0].t - t) / anchors[0].P;
+    let lo = 0; let hi = anchors.length - 1;
+    if (t >= anchors[hi].t) return anchors[hi].s + (t - anchors[hi].t) / anchors[hi].P;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (anchors[m].t <= t) lo = m; else hi = m; }
+    const a = anchors[lo]; const b = anchors[hi];
+    return a.s + ((t - a.t) / (b.t - a.t)) * (b.s - a.s);
+  };
 }
 
 /** Armadura (−5…5) em que mais notas (pelo tempo) ficam dentro da escala; empata a favor de menos acidentes. */
@@ -141,11 +171,12 @@ export function toNotation(grid, keyN) {
 }
 
 /** Tudo junto: quadros → { notation, keyN, bars, notes }. */
-export function transcribe(frames, { bpm, startMs, meter = [4, 4], minBars = 0, keyN = null, trim = false, notes: given = null } = {}) {
+export function transcribe(frames, { bpm, startMs, meter = [4, 4], minBars = 0, keyN = null, trim = false, notes: given = null, follow = false } = {}) {
   const beatMs = 60000 / bpm;
   const barSlots = ((meter[0] * 4) / meter[1]) * 2;
   const notes = given ?? segmentFrames(frames);
-  const grid = quantize(notes, { beatMs, startMs, barSlots, minBars, trim });
+  const map = follow ? tempoMap(notes, { beatMs, startMs }) : null; // sem metrônomo: a grade segue o pulso
+  const grid = quantize(notes, { beatMs, startMs, barSlots, minBars, trim, map });
   const key = keyN ?? chooseKey(grid);
   return { grid, notation: grid.length ? toNotation(grid, key) : '', keyN: key, bars: grid.length, notes: notes.length };
 }

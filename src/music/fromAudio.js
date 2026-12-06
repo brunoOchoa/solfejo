@@ -1,5 +1,6 @@
 // Partitura a partir de um áudio já gravado (uma trilha separada): mede altura e volume por quadro, acha o andamento e escreve.
 import { analyzeBlock } from './captureCore.js';
+import { detectOnsets, splitAtOnsets } from './onsets.js';
 import { segmentFrames, estimateTempo, transcribe } from './transcribe.js';
 
 /** mono: Float32Array. Devolve os quadros { t (ms), midi|null, rms }. */
@@ -69,12 +70,12 @@ export async function transcribeAudio(mono, sr, { meter = [4, 4], bpm = null, ke
   const raw = await framesFromAudio(mono, sr, detect, { yieldFn });
   const frames = fixOctaves(foldToFloor(raw, detect.floor));
   const stats = { frames: raw.length, voiced: raw.filter((f) => f.midi != null).length };
-  let notes = segmentFrames(frames, SEG);
+  let notes = splitAtOnsets(segmentFrames(frames, SEG), await detectOnsets(mono, sr, { yieldFn })); // notas repetidas: o ataque separa
   if (keyN != null && bpm) notes = snapToKey(notes, keyN, (60000 / bpm) * 1.5); // só com o andamento conhecido: "curta" = menos que uma semínima e meia
   const est = bpm ? estimateTempo(notes, { lo: bpm, hi: bpm }) : estimateTempo(notes); // com o andamento dado, só acha onde a grade começa
   // andamentos muito lentos costumam ser a metade do real (as notas caem em colcheias): prefere o dobro
   const use = bpm || (est ? (est.bpm < 70 ? est.bpm * 2 : est.bpm) : 80);
   const startMs = est ? est.startMs : (notes[0]?.t0 ?? 0);
-  const r = transcribe(frames, { bpm: use, startMs, meter, minBars: 1, trim: true, keyN, notes });
+  const r = transcribe(frames, { bpm: use, startMs, meter, minBars: 1, trim: true, keyN, notes, follow: true });
   return { ...r, bpm: use, estimated: !bpm && !!est, startMs, stats };
 }
