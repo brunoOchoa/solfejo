@@ -20,3 +20,11 @@
 .wr-result-h { display: flex; justify-content: space-between; align-items: center; }
 .wr-out { width: 100%; font: 500 .82rem/1.5 'JetBrains Mono', monospace; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: inherit; resize: vertical; }
 .wr-result-b { display: flex; gap: var(--s-2); }
+.wr-edit { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--bg) 70%, transparent); }
+.wr-edit-h { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.wr-edit-hint { font-size: .8rem; color: var(--muted); }
+.wr-edit-b { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.wr-tb { min-height: 38px; padding: 6px 12px; font-size: .86rem; }
+.wr-key { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: .86rem; color: var(--muted); }
+.wr-staff { cursor: pointer; }
+.wr-selbox { fill: var(--brand); opacity: .16; stroke: var(--brand); stroke-opacity: .6; stroke-width: 1.5; pointer-events: none; }

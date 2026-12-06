@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { segmentFrames, estimateTempo, quantize, chooseKey, spell, transcribe } from '../src/music/transcribe.js';
+import { segmentFrames, quantize, chooseKey, spell, transcribe } from '../src/music/transcribe.js';
 import { buildSong } from '../src/music/songs.js';
 
 // sintetiza quadros de 30 ms: lista de [midi|null, ms]
@@ -60,14 +60,4 @@ test('transcribe devolve notação que o leitor de músicas aceita', () => {
   const r = transcribe(f, { bpm: 120, startMs: 1000 });
   assert.ok(r.bars >= 1);
   assert.doesNotThrow(() => buildSong({ id: 't', title: 't', keyN: r.keyN, meter: [4, 4], notation: r.notation, tempo: 120, harmony: [] }));
-});
-
-test('estimativa de andamento: acha ~100 bpm numa melodia com leve imprecisão', () => {
-  const slot = 300; // colcheia a 100 bpm
-  const pos = [0, 2, 4, 5, 6, 8, 10, 11, 12, 14, 16];
-  const notes = pos.map((p, i) => ({ t0: 500 + p * slot + ((i * 37) % 40) - 20, t1: 600 + p * slot, midi: 60 }));
-  const r = estimateTempo(notes);
-  assert.ok(Math.abs(r.bpm - 100) <= 2, `bpm ${r.bpm}`);
-  assert.ok(Math.abs(r.startMs - 500) < 60);
-  assert.equal(estimateTempo(notes.slice(0, 2)), null);
 });

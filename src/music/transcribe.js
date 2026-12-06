@@ -147,24 +147,5 @@ export function transcribe(frames, { bpm, startMs, meter = [4, 4], minBars = 0, 
   const notes = segmentFrames(frames);
   const grid = quantize(notes, { beatMs, startMs, barSlots, minBars, trim });
   const key = keyN ?? chooseKey(grid);
-  return { notation: grid.length ? toNotation(grid, key) : '', keyN: key, bars: grid.length, notes: notes.length };
-}
-
-/**
- * Estima o andamento de uma gravação (sem metrônomo): procura o bpm cuja grade de colcheias melhor cai sobre os ataques das notas.
- * Devolve { bpm, startMs (hora do 1º tempo), error (0–0,5: quanto as notas fogem da grade) } ou null se houver poucas notas.
- */
-export function estimateTempo(notes, { lo = 50, hi = 150 } = {}) {
-  if (notes.length < 4) return null;
-  const t0 = notes[0].t0;
-  const ons = notes.map((n) => n.t0 - t0);
-  let best = null;
-  for (let bpm = lo; bpm <= hi; bpm += 0.25) {
-    const slot = 30000 / bpm;
-    const res = ons.map((t) => { const x = t / slot; return x - Math.round(x); });
-    const err = res.reduce((s, r) => s + Math.abs(r), 0) / res.length;
-    const score = err + 0.0005 * Math.abs(bpm - 90); // empate: o andamento mais comum
-    if (!best || score < best.score) best = { bpm, score, err, shift: median(res) * slot };
-  }
-  return { bpm: Math.round(best.bpm), startMs: t0 + best.shift, error: best.err };
+  return { grid, notation: grid.length ? toNotation(grid, key) : '', keyN: key, bars: grid.length, notes: notes.length };
 }
