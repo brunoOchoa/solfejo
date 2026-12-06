@@ -47,13 +47,13 @@ export function mountSeparate(root) {
   const hasGpu = !!navigator.gpu;
   const fileLabel = h('span', { class: 'sp-drop-sub', text: 'mp3, wav, m4a ou ogg' });
   const fileIn = h('input', { type: 'file', accept: 'audio/*,.mp3,.wav,.m4a,.ogg,.flac', hidden: true, onchange: (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) pick(f); } });
-  const dropTitle = h('strong', { class: 'sp-drop-title', text: 'Escolher música ou arrastar o arquivo aqui' });
+  const dropTitle = h('strong', { class: 'sp-drop-title', text: matchMedia('(hover: none)').matches ? 'Escolher a música' : 'Escolher música ou arrastar o arquivo aqui' });
   const btnPick = h('button', { class: 'sp-drop', type: 'button', onclick: () => { if (!busy) fileIn.click(); } },
     h('span', { class: 'sp-drop-ic', 'aria-hidden': 'true', text: '🎵' }), h('span', { class: 'sp-drop-tx' }, dropTitle, fileLabel));
   ['dragenter', 'dragover'].forEach((ev) => btnPick.addEventListener(ev, (e) => { e.preventDefault(); btnPick.classList.add('over'); }));
   ['dragleave', 'drop'].forEach((ev) => btnPick.addEventListener(ev, (e) => { e.preventDefault(); btnPick.classList.remove('over'); }));
   btnPick.addEventListener('drop', (e) => { const f = e.dataTransfer?.files?.[0]; if (f && !busy) pick(f); });
-  const modelSel = select(Object.entries(MODELS).map(([k, m]) => [k, `${m.short} (${m.mb} MB)`]), cfg.model, (v) => { cfg.model = v; persist(); paintModelNote(); });
+  const modelSel = select(Object.entries(MODELS).map(([k, m]) => [k, `${m.short.split(' · ')[0]} · ${m.mb} MB`]), cfg.model, (v) => { cfg.model = v; persist(); paintModelNote(); });
   const lenSel = select(LENGTHS, cfg.secs, (v) => { cfg.secs = v; persist(); });
   const btnGo = h('button', { class: 'btn primary sp-go', type: 'button', onclick: () => run() }, 'Separar');
   const bar = h('progress', { class: 'sp-bar', max: 1, value: 0 });

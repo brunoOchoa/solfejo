@@ -73,7 +73,7 @@ export function mountWrite(root) {
   });
   const btnRest = tb('Pausa', 'Transforma a nota em pausa (e a pausa em nota)', () => edit((g, i) => (song?.events[i]?.rest ? toNote(g, i) : toRest(g, i))));
   const editBar = h('div', { class: 'wr-edit' },
-    h('div', { class: 'wr-edit-h' }, h('strong', { text: 'Editar' }), h('span', { class: 'wr-edit-hint', text: 'Toque numa nota da pauta e ajuste. Teclas: ← → escolhem, ↑ ↓ mudam a altura (Shift = oitava), [ ] a duração, Delete vira pausa.' })),
+    h('div', { class: 'wr-edit-h' }, h('strong', { text: 'Editar' }), h('span', { class: 'wr-edit-hint' }, 'Toque numa nota da pauta e ajuste.', h('span', { class: 'wr-keys', text: ' Teclas: ← → escolhem, ↑ ↓ mudam a altura (Shift = oitava), [ ] a duração, Delete vira pausa.' }))),
     h('div', { class: 'wr-edit-b' },
       tb('◀', 'Nota anterior', () => select_(sel - 1)), tb('▶', 'Próxima nota', () => select_(sel + 1)),
       tb('½ tom ↑', 'Sobe meio tom', () => edit((g, i) => shiftPitch(g, i, 1), true)), tb('½ tom ↓', 'Desce meio tom', () => edit((g, i) => shiftPitch(g, i, -1), true)),

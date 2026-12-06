@@ -134,3 +134,9 @@
 .sp-tg .sp-shift-badge { flex: 1 1 auto; min-width: 0; }
 @media (max-width: 440px) { .sp-tone-pair { gap: 8px 12px; } .sp-tg .sp-step { min-width: 30px; padding: 0 6px; } .sp-tg .sp-tone-ctl { gap: 4px; } }
 .sp-tg .sp-reset { font-size: .85rem; font-weight: 800; }
+
+/* celular */
+@media (max-width: 560px) {
+  .sp-drop-title { white-space: normal; }
+  .sp-card { padding-bottom: 14px; }
+}

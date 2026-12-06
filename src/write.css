@@ -43,3 +43,19 @@
 .wr-incoming { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--brand) 40%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--brand) 10%, transparent); }
 .wr-incoming[hidden] { display: none; }
 .wr-in-t { flex: 1 1 200px; min-width: 0; }
+
+/* celular */
+.wr-card > * { min-width: 0; }
+.wr-staff { max-width: 100%; box-sizing: border-box; overflow-x: auto; }
+.wr-edit { box-sizing: border-box; max-width: 100%; }
+@media (hover: none) { .wr-keys { display: none; } }
+@media (max-width: 560px) {
+  .wr-card { padding: 14px; }
+  .wr-top { flex-wrap: nowrap; align-items: flex-start; gap: 10px; }
+  .wr-top > div:first-child { flex: 1 1 0; min-width: 0; }
+  .wr-heard-box { min-width: 0; flex: 0 0 auto; }
+  .wr-heard { font-size: 1.25rem; }
+  .wr-empty { padding: 16px 12px; font-size: .9rem; }
+  .wr-key { flex: 1 1 100%; justify-content: space-between; margin-left: 0; }
+  .wr-key select, .wr-key [data-select] { max-width: 72%; }
+}
