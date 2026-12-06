@@ -3,7 +3,8 @@ import { h, select } from '../dom.js';
 import { Mic } from '../music/mic.js';
 import { INSTRUMENT_PROFILES } from '../music/instrument.js';
 import { getCtx, scheduleClick, stopAll, outputLatencyMs } from '../music/audio.js';
-import { transcribe } from '../music/transcribe.js';
+import { transcribe, segmentFrames } from '../music/transcribe.js';
+import { WINDOW, hopFor, analyzeBlock } from '../music/captureCore.js';
 import { buildSong } from '../music/songs.js';
 import { pitchClassName } from '../music/theory.js';
 import { createSlider, tempoName } from '../ui/slider.js';
@@ -44,6 +45,9 @@ export function mountWrite(root) {
   slider.el.querySelector('.sl-val')?.remove();
   const meterSel = select(METERS, cfg.meter, (v) => { cfg.meter = v; persist(); });
   const vol = createVolumeControl({ inst: false, iconOnly: true });
+  const fileIn = h('input', { type: 'file', accept: 'audio/*,.mp3,.wav,.m4a,.ogg', hidden: true, onchange: (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) fromFile(f); } });
+  const btnFile = h('button', { class: 'btn wr-file', type: 'button', onclick: () => { if (!run && !busy) fileIn.click(); } }, '📂 Carregar áudio');
+  let busy = false;
   const staff = h('div', { class: 'staff paper wide wr-staff' });
   const empty = h('div', { class: 'wr-empty' }, 'Aperte “Gravar”, escute a contagem e toque. As notas aparecem na pauta conforme você toca, no tempo do metrônomo.');
   const out = h('textarea', { class: 'wr-out', readonly: true, rows: 3, 'aria-label': 'Notação escrita' });
@@ -59,7 +63,7 @@ export function mountWrite(root) {
     h('div', { class: 'wr-top' },
       h('div', {}, h('h2', { class: 'wr-title', text: 'Escrever partitura' }), h('p', { class: 'wr-sub', text: 'Toque o violino e a pauta se escreve sozinha.' })),
       h('div', { class: 'wr-heard-box' }, h('span', { class: 'wr-heard-l', text: 'Ouvindo' }), heard)),
-    h('div', { class: 'wr-ctl' }, h('div', { class: 'wr-tempo' }, slider.el, bpmLbl), meterSel, vol.el, btnGo),
+    h('div', { class: 'wr-ctl' }, h('div', { class: 'wr-tempo' }, slider.el, bpmLbl), meterSel, vol.el, btnFile, fileIn, btnGo),
     status, opts, staff, empty, resultBox));
 
   function setBpm(v) { cfg.bpm = Math.round(v); persist(); paintBpm(); }
@@ -135,6 +139,42 @@ export function mountWrite(root) {
     status.textContent = result.notes ? `Pronto: ${result.bars} ${result.bars === 1 ? 'compasso' : 'compassos'}, ${result.notes} notas.` : 'Não ouvi nenhuma nota. Confira o microfone e toque mais perto.';
     paintBtn();
     draw(true);
+  }
+
+  // ---- arquivo de áudio (mp3, wav…): analisa o arquivo inteiro e escreve a partitura ------------------------
+  async function fromFile(file) {
+    if (busy || run) return;
+    busy = true;
+    btnFile.disabled = true;
+    result = null;
+    try {
+      status.textContent = 'Lendo o arquivo…';
+      const buf = await getCtx().decodeAudioData(await file.arrayBuffer());
+      const maxSec = 90;
+      const sr = buf.sampleRate;
+      const n = Math.min(buf.length, Math.floor(maxSec * sr));
+      const ch = buf.numberOfChannels;
+      const mono = new Float32Array(n);
+      for (let c = 0; c < ch; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) mono[i] += d[i] / ch; }
+      const hop = hopFor(sr);
+      const frames = [];
+      for (let i = 0, k = 0; i + WINDOW <= n; i += hop, k++) {
+        const r = analyzeBlock(mono.subarray(i, i + WINDOW), sr, prof.mic);
+        frames.push({ t: ((i + WINDOW / 2) / sr) * 1000, midi: r.freq && r.clarity >= 0.85 ? 12 * Math.log2(r.freq / 440) + 69 : null, rms: r.rms });
+        if (k % 40 === 0) { status.textContent = `Analisando… ${Math.round((i / n) * 100)}%`; await new Promise((res) => setTimeout(res)); }
+      }
+      const first = segmentFrames(frames)[0];
+      if (!first) { status.textContent = 'Não encontrei notas nesse áudio. Funciona com uma nota por vez (violino ou outro instrumento solo), sem acompanhamento.'; draw(true); return; }
+      // a 1ª nota vale o 1º tempo; o andamento é o do controle acima (ajuste e carregue de novo se ficar torto)
+      result = transcribe(frames, { bpm: cfg.bpm, startMs: first.t0, meter: meter(), minBars: 1, trim: true });
+      status.textContent = `Pronto: ${result.bars} ${result.bars === 1 ? 'compasso' : 'compassos'}, ${result.notes} notas${buf.length > n ? ` (só os primeiros ${maxSec} s)` : ''}. Se o ritmo ficou torto, ajuste o andamento e carregue de novo.`;
+    } catch (err) {
+      status.textContent = 'Não consegui ler esse arquivo. Tente mp3, wav ou m4a.';
+    } finally {
+      busy = false;
+      btnFile.disabled = false;
+      draw(true);
+    }
   }
 
   // ---- pauta ---------------------------------------------------------------------------------------
