@@ -34,7 +34,7 @@ export async function pitchShift(x, semitones, { frame = 2048, hop = 512, speed 
     const a = f * hop - half; // quadro centrado
     for (let i = 0; i < N; i++) { const idx = a + i; re[i] = (idx >= 0 && idx < n ? x[idx] : 0) * win[i]; im[i] = 0; }
     fft(re, im);
-    for (let k = 0; k <= half; k++) { mag[k] = Math.hypot(re[k], im[k]); ph[k] = Math.atan2(im[k], re[k]); }
+    for (let k = 0; k <= half; k++) { mag[k] = Math.sqrt(re[k] * re[k] + im[k] * im[k]); ph[k] = Math.atan2(im[k], re[k]); }
     // picos do espectro e a região de cada um
     let np = 0;
     const peaks = [];
