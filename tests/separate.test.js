@@ -35,3 +35,11 @@ test('limite de duração conforme o aparelho', async () => {
   assert.equal(maxSeconds(4, false), 360);
   assert.equal(maxSeconds(2, false), 240);
 });
+
+test('guardar separação: conversão 16 bits ida e volta', async () => {
+  const { toInt16, fromInt16 } = await import('../src/music/sepStore.js');
+  const x = Float32Array.from([0, 0.5, -0.5, 1, -1, 0.123]);
+  const y = fromInt16(toInt16(x));
+  x.forEach((v, i) => assert.ok(Math.abs(v - y[i]) < 1e-4));
+  assert.equal(toInt16(Float32Array.from([2]))[0], 32767); // satura
+});

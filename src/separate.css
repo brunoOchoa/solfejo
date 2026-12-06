@@ -106,3 +106,10 @@
 .sp-fix { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sp-fix[hidden] { display: none; }
 .sp-fix-sel { min-width: 0; }
+
+.sp-saved-list { display: grid; gap: 8px; }
+.sp-saved-row { display: flex; align-items: center; gap: 8px; }
+.sp-saved-name { flex: 1; min-width: 0; display: grid; }
+.sp-saved-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-saved-name small { color: var(--muted); }
+.sp-saved-clear { justify-self: start; }

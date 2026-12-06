@@ -7,8 +7,9 @@ import { encodeWav } from '../music/wav.js';
 import { chromaOf, detectKey, keyName } from '../music/keyDetect.js';
 import { pitchShift } from '../music/pitchShift.js';
 import { load, save } from '../storage.js';
+import { saveSeparation, listSeparations, getSeparation, deleteSeparation, clearSeparations, sepKey } from '../music/sepStore.js';
 
-const DEFAULTS = { model: '6', secs: '45' };
+const DEFAULTS = { model: '6', secs: '45', keep: true };
 /** Limite de duração conforme a memória do aparelho: celular 3 min; 8 GB ou mais, 10 min; 4 GB, 6 min; senão 4 min. */
 export function maxSeconds(mem = navigator.deviceMemory, mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '')) {
   if (mobile) return 180;
@@ -33,6 +34,7 @@ export function mountSeparate(root) {
   const persist = () => save('cfg.separate', cfg);
 
   let file = null;
+  let srcName = ''; // nome da música (para os arquivos baixados)
   let busy = false;
   let mx = null; // mixer: { actx, stems, dur, playing, offset, startAt, raf }
   let alive = true;
@@ -57,6 +59,9 @@ export function mountSeparate(root) {
   const gpuNote = h('div', { class: 'sp-warn', text: 'Este navegador não tem WebGPU: a separação vai funcionar, mas bem mais devagar. Prefira Chrome ou Edge no computador.' });
   gpuNote.hidden = hasGpu;
 
+  const keepBox = h('input', { type: 'checkbox', onchange: (e) => { cfg.keep = e.target.checked; persist(); } });
+  keepBox.checked = cfg.keep !== false;
+  const keepOpt = h('label', { class: 'sp-opt' }, keepBox, ' Guardar a separação neste aparelho (abre depois sem separar de novo)');
   const head = h('section', { class: 'card sp-card' },
     h('div', { class: 'sp-title' }, h('h2', { text: 'Separar instrumentos' }), h('span', { class: 'sp-beta', text: 'Beta' })),
     h('p', { class: 'sp-sub', text: 'Escolha uma música e o app separa cada instrumento. Tudo acontece no seu aparelho: o áudio não é enviado a ninguém.' }),
@@ -65,6 +70,7 @@ export function mountSeparate(root) {
       h('div', { class: 'sp-field' }, h('span', { class: 'sp-lbl', text: 'Modelo' }), modelSel),
       h('div', { class: 'sp-field' }, h('span', { class: 'sp-lbl', text: 'Trecho' }), lenSel),
       btnGo),
+    keepOpt,
     modelNote, gpuNote, bar, status);
 
   // ---- mixer ---------------------------------------------------------------------------------------
@@ -157,7 +163,39 @@ export function mountSeparate(root) {
     toneBar, rows, hiddenNote, showAll);
   mixCard.hidden = true;
 
-  root.append(head, mixCard);
+  // ---- separações guardadas neste aparelho ---------------------------------------------------------------------
+  const savedList = h('div', { class: 'sp-saved-list' });
+  const savedCard = h('section', { class: 'card sp-card sp-saved' }, h('h2', { text: 'Separações guardadas' }), savedList);
+  savedCard.hidden = true;
+  const mb = (b) => `${(b / 1048576).toFixed(0)} MB`;
+  async function paintSaved() {
+    let items = [];
+    try { items = await listSeparations(); } catch { /* sem IndexedDB */ }
+    if (!alive) return;
+    savedCard.hidden = !items.length;
+    const clearAll = h('button', { class: 'btn sp-saved-clear', type: 'button', onclick: async () => { if (confirm('Apagar todas as separações guardadas?')) { await clearSeparations().catch(() => {}); paintSaved(); } } }, 'Apagar tudo');
+    savedList.replaceChildren(...items.map((it) => h('div', { class: 'sp-saved-row' },
+      h('div', { class: 'sp-saved-name' }, h('strong', { text: it.name }), h('small', { text: `${it.secs >= 600 ? '' : `até ${fmt(Number(it.secs))} · `}${mb(it.bytes / 2)} · ${new Date(it.savedAt).toLocaleDateString('pt-BR')}` })),
+      h('button', { class: 'btn', type: 'button', onclick: () => openSaved(it.key) }, 'Abrir'),
+      h('button', { class: 'btn', type: 'button', 'aria-label': `Apagar ${it.name}`, onclick: async () => { await deleteSeparation(it.key).catch(() => {}); paintSaved(); } }, '🗑'))), clearAll);
+  }
+  async function openSaved(key) {
+    if (busy) return;
+    busy = true;
+    try {
+      stopMix();
+      if (mx) { clearTimeout(mx.timer); mx.actx.close?.(); mx = null; rows.replaceChildren(); }
+      status.textContent = 'Abrindo a separação guardada…';
+      const r = await getSeparation(key);
+      if (!r || !alive) { status.textContent = 'Não encontrei essa separação.'; return; }
+      srcName = r.name;
+      dropTitle.textContent = r.name;
+      buildMixer(r.stems, new AudioContext({ sampleRate: r.sr }));
+      status.textContent = `Separação guardada aberta: ${r.name}.`;
+    } catch (err) { status.textContent = `Não consegui abrir: ${err?.message || err}`; } finally { busy = false; }
+  }
+  root.append(head, mixCard, savedCard);
+  paintSaved();
   paintModelNote();
 
   async function paintModelNote() {
@@ -196,7 +234,15 @@ export function mountSeparate(root) {
       if (!alive) { actx.close(); return; }
       const secs = (performance.now() - t0) / 1000;
       status.textContent = `Pronto: ${fmt(n / SAMPLE_RATE)} de música separados em ${secs.toFixed(0)} s.`;
+      srcName = file.name;
+      const fileNow = file;
       buildMixer(res, actx);
+      if (cfg.keep !== false) {
+        const vis = {};
+        mx.stems.forEach((st) => { if (!st.quiet) vis[st.name] = st.res; });
+        saveSeparation({ key: sepKey(fileNow, cfg.model, cfg.secs), name: fileNow.name, model: cfg.model, secs: cfg.secs, sr: SAMPLE_RATE, stems: vis })
+          .then(paintSaved).catch(() => { status.textContent += ' (não consegui guardar: sem espaço no aparelho?)'; });
+      }
     } catch (err) {
       status.textContent = `Não consegui separar: ${err?.message || err}`;
     } finally {
@@ -353,7 +399,7 @@ export function mountSeparate(root) {
   function download(st) {
     const url = URL.createObjectURL(encodeWav(st.cur.left, st.cur.right, SAMPLE_RATE));
     const tom = `${mx.shift ? ` (${keyName(mx.key.pc + mx.shift, mx.key.minor)})` : ''}${mx.speed !== 1 ? ` ${Math.round(mx.speed * 100)}%` : ''}`;
-    const a = h('a', { href: url, download: `${(file?.name || 'musica').replace(/\.[^.]+$/, '')} - ${LABEL[st.name][0]}${tom}.wav` });
+    const a = h('a', { href: url, download: `${(srcName || file?.name || 'musica').replace(/\.[^.]+$/, '')} - ${LABEL[st.name][0]}${tom}.wav` });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
