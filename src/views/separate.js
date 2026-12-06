@@ -4,6 +4,8 @@ import {
   MODELS, SAMPLE_RATE, loadSeparator, isModelCached, clearModels, stemLevels, visibleStems,
 } from '../music/separate.js';
 import { encodeWav } from '../music/wav.js';
+import { chromaOf, detectKey, keyName } from '../music/keyDetect.js';
+import { pitchShift } from '../music/pitchShift.js';
 import { load, save } from '../storage.js';
 
 const DEFAULTS = { model: '6', secs: '45' };
@@ -63,10 +65,25 @@ export function mountSeparate(root) {
   const rows = h('div', { class: 'sp-rows' });
   const showAll = h('label', { class: 'sp-opt' }, h('input', { type: 'checkbox', onchange: () => applyVisibility() }), ' Mostrar também as trilhas sem som');
   const hiddenNote = h('div', { class: 'sp-note' });
+  // ---- tom: detectado + mudança na hora ---------------------------------------------------------------------
+  const keyOptions = [];
+  for (let pc = 0; pc < 12; pc++) keyOptions.push([`${pc}:0`, keyName(pc, false)]);
+  for (let pc = 0; pc < 12; pc++) keyOptions.push([`${pc}:1`, keyName(pc, true)]);
+  const keySel = select(keyOptions, '0:0', (v) => { if (!mx) return; const [pc, mn] = v.split(':').map(Number); mx.key.pc = pc; mx.key.minor = !!mn; paintTone(); });
+  const keyInfo = h('span', { class: 'sp-tone-info', text: 'Analisando o tom…' });
+  const shiftName = h('strong', { class: 'sp-shift-name' });
+  const bMinus = h('button', { class: 'btn sp-step', type: 'button', 'aria-label': 'Um semitom abaixo', onclick: () => setShift(mx.shift - 1) }, '−');
+  const bPlus = h('button', { class: 'btn sp-step', type: 'button', 'aria-label': 'Um semitom acima', onclick: () => setShift(mx.shift + 1) }, '+');
+  const bOrig = h('button', { class: 'btn sp-preset', type: 'button', onclick: () => setShift(0) }, 'Tom original');
+  const toneBar = h('div', { class: 'sp-tone' },
+    h('div', { class: 'sp-tone-row' }, h('span', { class: 'sp-lbl', text: 'Tom da música' }), keySel, keyInfo),
+    h('div', { class: 'sp-tone-row' }, h('span', { class: 'sp-lbl', text: 'Tocar em' }), bMinus, shiftName, bPlus, bOrig),
+    h('div', { class: 'sp-tone-state', role: 'status' }));
+  const toneState = toneBar.querySelector('.sp-tone-state');
   const mixCard = h('section', { class: 'card sp-card' },
     h('h2', { text: 'Resultado' }),
     h('div', { class: 'sp-transport' }, btnPlay, seek, timeEl),
-    presets, rows, hiddenNote, showAll);
+    toneBar, presets, rows, hiddenNote, showAll);
   mixCard.hidden = true;
 
   root.append(head, mixCard);
@@ -123,9 +140,9 @@ export function mountSeparate(root) {
       const r = res[name];
       const b = actx.createBuffer(2, r.left.length, SAMPLE_RATE);
       b.copyToChannel(r.left, 0); b.copyToChannel(r.right, 1);
-      return { name, buf: b, vol: 1, mute: false, solo: false, quiet: !visible.has(name), res: r, url: null };
+      return { name, buf: b, orig: b, vol: 1, mute: false, solo: false, quiet: !visible.has(name), res: r, cur: r, url: null };
     });
-    mx = { actx, stems, dur: stems[0].buf.duration, playing: false, offset: 0, startAt: 0, raf: 0 };
+    mx = { actx, stems, dur: stems[0].buf.duration, playing: false, offset: 0, startAt: 0, raf: 0, key: { pc: 0, minor: false, confidence: 0, cents: 0 }, shift: 0, cache: new Map(), token: 0, timer: 0 };
     rows.replaceChildren();
     stems.forEach((st) => {
       const [nm, sub] = LABEL[st.name];
@@ -141,6 +158,8 @@ export function mountSeparate(root) {
     seek.value = 0; timeEl.textContent = `0:00 / ${fmt(mx.dur)}`;
     buildPresets();
     applyVisibility();
+    paintTone();
+    analyzeKey(mx);
   }
   function active(s) { return showAll.querySelector('input').checked || !s.quiet; }
   function applyVisibility() {
@@ -152,6 +171,7 @@ export function mountSeparate(root) {
     showAll.hidden = !mx.stems.some((s) => s.quiet);
     buildPresets();
     gains();
+    if (mx.shift) scheduleShift(); // trilhas mostradas depois também precisam do tom novo
   }
   function buildPresets() {
     if (!mx) return;
@@ -208,14 +228,89 @@ export function mountSeparate(root) {
     if (was) startMix();
   }
   function download(st) {
-    const url = URL.createObjectURL(encodeWav(st.res.left, st.res.right, SAMPLE_RATE));
-    const a = h('a', { href: url, download: `${(file?.name || 'musica').replace(/\.[^.]+$/, '')} - ${LABEL[st.name][0]}.wav` });
+    const url = URL.createObjectURL(encodeWav(st.cur.left, st.cur.right, SAMPLE_RATE));
+    const tom = mx.shift ? ` (${keyName(mx.key.pc + mx.shift, mx.key.minor)})` : '';
+    const a = h('a', { href: url, download: `${(file?.name || 'musica').replace(/\.[^.]+$/, '')} - ${LABEL[st.name][0]}${tom}.wav` });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
 
+  // ---- tom: detectar e mudar ----------------------------------------------------------------------------------
+  const tick = () => new Promise((r) => setTimeout(r));
+  function paintTone() {
+    if (!mx) return;
+    keySel.value = `${mx.key.pc}:${mx.key.minor ? 1 : 0}`;
+    const t = (mx.key.pc + mx.shift + 120) % 12;
+    shiftName.textContent = mx.shift ? `${keyName(t, mx.key.minor)} (${mx.shift > 0 ? '+' : ''}${mx.shift} semitom${Math.abs(mx.shift) > 1 ? 's' : ''})` : `${keyName(mx.key.pc, mx.key.minor)} (original)`;
+    bMinus.disabled = mx.shift <= -6; bPlus.disabled = mx.shift >= 6; bOrig.disabled = mx.shift === 0;
+  }
+  async function analyzeKey(m) {
+    try {
+      const use = m.stems.filter((st) => st.name !== 'drums' && !st.quiet);
+      const src = use.length ? use : m.stems;
+      const n = m.stems[0].res.left.length;
+      const mono = new Float32Array(n);
+      src.forEach((st) => { for (let i = 0; i < n; i++) mono[i] += (st.res.left[i] + st.res.right[i]) / 2; });
+      const { chroma, cents } = await chromaOf(mono, SAMPLE_RATE, { onYield: tick });
+      if (mx !== m) return;
+      const k = detectKey(chroma);
+      m.key = { pc: k.pc, minor: k.minor, confidence: k.confidence, cents };
+      const conf = k.confidence > 0.55 ? 'confiança alta' : k.confidence > 0.25 ? 'confiança média' : 'confiança baixa: confira';
+      keyInfo.textContent = `detectado · ${conf}${Math.abs(cents) >= 12 ? ` · afinação ${cents > 0 ? '+' : ''}${cents} cents` : ''}`;
+      paintTone();
+    } catch { keyInfo.textContent = 'Não consegui detectar o tom.'; }
+  }
+  function setShift(v) {
+    if (!mx) return;
+    mx.shift = Math.max(-6, Math.min(6, v));
+    paintTone();
+    scheduleShift();
+  }
+  /** espera o usuário parar de apertar e então renderiza (ou reaproveita) o tom pedido */
+  function scheduleShift() {
+    clearTimeout(mx.timer);
+    toneState.textContent = mx.shift ? 'Preparando o novo tom…' : '';
+    mx.timer = setTimeout(() => applyShift(), 450);
+  }
+  async function applyShift() {
+    const m = mx;
+    if (!m) return;
+    const shift = m.shift;
+    const my = ++m.token;
+    if (shift !== 0) {
+      let set = m.cache.get(shift);
+      if (!set) { set = new Map(); m.cache.set(shift, set); }
+      const need = m.stems.filter((st) => active(st) && !set.has(st.name));
+      let done = 0;
+      const total = need.length * 2;
+      for (const st of need) {
+        const ch = [];
+        for (const c of ['left', 'right']) {
+          ch.push(await pitchShift(st.res[c], shift, { yieldFn: tick, onProgress: (p) => { if (mx === m && m.token === my) toneState.textContent = `Mudando o tom… ${Math.round(((done + p) / total) * 100)}%`; } }));
+          done++;
+          if (mx !== m || m.token !== my) return; // pediu outro tom: abandona este
+        }
+        const b = m.actx.createBuffer(2, ch[0].length, SAMPLE_RATE);
+        b.copyToChannel(ch[0], 0); b.copyToChannel(ch[1], 1);
+        set.set(st.name, { left: ch[0], right: ch[1], buf: b });
+      }
+      // guarda só os últimos tons calculados (a memória é grande)
+      while (m.cache.size > 3) { const first = [...m.cache.keys()].find((k) => k !== shift); m.cache.delete(first); }
+    }
+    if (mx !== m || m.token !== my) return;
+    const was = m.playing;
+    if (was) stopMix();
+    m.stems.forEach((st) => {
+      const e = shift ? m.cache.get(shift)?.get(st.name) : null;
+      st.buf = e ? e.buf : (shift ? st.buf : st.orig);
+      st.cur = e ? { left: e.left, right: e.right } : (shift ? st.cur : st.res);
+    });
+    toneState.textContent = '';
+    if (was) startMix();
+  }
+
   return () => {
     alive = false;
-    if (mx) { stopMix(); mx.actx.close?.(); mx = null; }
+    if (mx) { clearTimeout(mx.timer); stopMix(); mx.actx.close?.(); mx = null; }
   };
 }

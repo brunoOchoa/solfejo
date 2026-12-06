@@ -42,3 +42,13 @@
 .sp-go { min-height: 48px; min-width: 150px; font-weight: 800; }
 @media (max-width: 700px) { .sp-grid { grid-template-columns: 1fr 1fr; } .sp-go { grid-column: 1 / -1; } }
 @media (max-width: 440px) { .sp-grid { grid-template-columns: 1fr; } }
+
+/* tom: detectado e mudança */
+.sp-tone { display: grid; gap: var(--s-2); padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--bg) 60%, transparent); }
+.sp-tone-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
+.sp-tone-row .sp-lbl { min-width: 104px; }
+.sp-tone-info { font-size: .82rem; color: var(--muted); }
+.sp-shift-name { min-width: 190px; text-align: center; font-size: 1.02rem; }
+.sp-step { min-width: 44px; min-height: 42px; font-size: 1.25rem; font-weight: 800; padding: 0 12px; }
+.sp-tone-state { min-height: 1.2em; font-size: .85rem; color: var(--muted); }
+@media (max-width: 560px) { .sp-shift-name { min-width: 0; flex: 1 1 100%; order: 3; text-align: left; } }

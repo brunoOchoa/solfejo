@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fft } from '../src/music/fft.js';
+import { chromaOf, detectKey, keyName } from '../src/music/keyDetect.js';
+import { pitchShift } from '../src/music/pitchShift.js';
+
+const SR = 22050;
+const tone = (freqs, secs, amp = 0.2) => Float32Array.from({ length: Math.floor(SR * secs) }, (_, i) => freqs.reduce((s, f) => s + amp * Math.sin((2 * Math.PI * f * i) / SR), 0));
+const hz = (m) => 440 * 2 ** ((m - 69) / 12);
+// frequência dominante pela FFT (com interpolação)
+const dominant = (x) => {
+  const N = 8192; const re = new Float64Array(N); const im = new Float64Array(N);
+  const start = Math.floor(x.length / 2) - N / 2;
+  for (let i = 0; i < N; i++) re[i] = x[start + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N));
+  fft(re, im);
+  let k0 = 1; for (let k = 1; k < N / 2; k++) if (Math.hypot(re[k], im[k]) > Math.hypot(re[k0], im[k0])) k0 = k;
+  return (k0 * SR) / N;
+};
+
+test('FFT: encontra a frequência de um seno e a inversa devolve o sinal', () => {
+  const x = tone([1000], 0.5); const N = 4096;
+  const re = Float64Array.from(x.slice(0, N)); const im = new Float64Array(N);
+  fft(re, im);
+  let k0 = 1; for (let k = 1; k < N / 2; k++) if (Math.hypot(re[k], im[k]) > Math.hypot(re[k0], im[k0])) k0 = k;
+  assert.ok(Math.abs((k0 * SR) / N - 1000) < 6);
+  fft(re, im, true);
+  assert.ok(Math.abs(re[100] - x[100]) < 1e-9);
+});
+
+test('tom: escala de Dó maior com tônica forte → Dó maior', async () => {
+  // C maior: Dó Mi Sol (acorde) + escala; várias oitavas
+  const notes = [60, 64, 67, 62, 65, 69, 60, 64, 67, 71, 72, 67];
+  const parts = notes.map((m, i) => tone([hz(m), hz(m) * 2, hz(m - 12)], 0.6, 0.15));
+  const x = Float32Array.from(parts.flatMap((p) => Array.from(p)));
+  const { chroma } = await chromaOf(x, SR);
+  const k = detectKey(chroma);
+  assert.equal(keyName(k.pc, k.minor), 'Dó maior');
+});
+
+test('tom: o mesmo trecho dois semitons acima → Ré maior', async () => {
+  const notes = [60, 64, 67, 62, 65, 69, 60, 64, 67, 71, 72, 67].map((m) => m + 2);
+  const x = Float32Array.from(notes.flatMap((m) => Array.from(tone([hz(m), hz(m) * 2, hz(m - 12)], 0.6, 0.15))));
+  const k = detectKey((await chromaOf(x, SR)).chroma);
+  assert.equal(keyName(k.pc, k.minor), 'Ré maior');
+});
+
+test('afinação: tom 30 centésimos acima é percebido', async () => {
+  const f = 440 * 2 ** (0.3 / 12);
+  const x = tone([f, f * 2, f * 1.5], 3);
+  const { cents } = await chromaOf(x, SR);
+  assert.ok(Math.abs(cents - 30) <= 6, `cents ${cents}`);
+});
+
+test('mudança de tom: +2 semitons sobe a frequência e mantém a duração', async () => {
+  const x = tone([440], 2);
+  const y = await pitchShift(x, 2);
+  assert.equal(y.length, x.length);
+  const f = dominant(y);
+  assert.ok(Math.abs(f - 493.88) / 493.88 < 0.015, `f ${f}`);
+  const z = await pitchShift(x, -3);
+  assert.ok(Math.abs(dominant(z) - 369.99) / 369.99 < 0.015, `f ${dominant(z)}`);
+  assert.deepEqual(Array.from(await pitchShift(x, 0)).slice(0, 5), Array.from(x).slice(0, 5));
+});
+
+test('mudança de tom: o volume se mantém', async () => {
+  const x = tone([330, 660], 2, 0.2);
+  const y = await pitchShift(x, 2);
+  const rms = (a) => Math.sqrt(a.slice(4000, 40000).reduce((s, v) => s + v * v, 0) / 36000);
+  assert.ok(Math.abs(rms(y) / rms(x) - 1) < 0.15, `razão ${rms(y) / rms(x)}`);
+});
