@@ -115,3 +115,14 @@
 .sp-saved-clear { justify-self: start; }
 
 .sp-acts { display: flex; gap: 6px; }
+
+/* tom e velocidade lado a lado, compactos */
+.sp-tone-pair { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: flex-end; }
+.sp-tg { display: grid; gap: 4px; }
+.sp-tg .sp-tone-ctl { flex: 0 0 auto; gap: 6px; }
+.sp-tg .sp-step { min-width: 34px; min-height: 34px; padding: 0 8px; font-size: 1.05rem; }
+.sp-tg .sp-reset { font-size: .95rem; }
+.sp-tg .sp-shift-badge { min-width: 92px; flex: 0 0 auto; padding: 3px 8px; border-radius: 10px; }
+.sp-tg .sp-shift-badge strong { font-size: .95rem; }
+.sp-tg .sp-shift-badge small { font-size: .66rem; }
+@media (max-width: 560px) { .sp-tone-pair { gap: 10px 12px; } .sp-tg .sp-shift-badge { min-width: 78px; flex: 0 0 auto; } .sp-tg .sp-tone-ctl { flex: 0 0 auto; } }

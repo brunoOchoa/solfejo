@@ -10,6 +10,8 @@ import { pitchClassName, keyLabel } from '../music/theory.js';
 import { createSlider, tempoName } from '../ui/slider.js';
 import { createVolumeControl } from '../ui/volume.js';
 import { load, save } from '../storage.js';
+import { createDrawer, section, row, toggle } from '../ui/drawer.js';
+import { useHeaderSettings } from '../ui/settingsHub.js';
 import { takeForWrite } from '../ui/handoff.js';
 import { transcribeAudio } from '../music/fromAudio.js';
 
@@ -85,9 +87,12 @@ export function mountWrite(root) {
 
   const banner = h('div', { class: 'wr-incoming' });
   banner.hidden = true;
-  const opts = h('div', { class: 'wr-opts' },
-    h('label', { class: 'wr-opt' }, h('input', { type: 'checkbox', checked: cfg.names, onchange: (e) => { cfg.names = e.target.checked; persist(); draw(true); } }), ' Nomes das notas'),
-    h('label', { class: 'wr-opt' }, h('input', { type: 'checkbox', checked: cfg.fingers, onchange: (e) => { cfg.fingers = e.target.checked; persist(); draw(true); } }), ' Dedos'));
+  const btnCfg = h('button', { type: 'button', hidden: true, onclick: () => dr.set(true) });
+  const dr = createDrawer('Ajustes de Escrever', btnCfg);
+  dr.body.append(section('🎼', 'Partitura',
+    row('Nomes das notas', 'Escreve o nome (Dó, Ré…) embaixo de cada nota.', toggle(cfg.names, (v) => { cfg.names = v; persist(); draw(true); })),
+    row('Dedos', 'Mostra o número do dedo acima das notas.', toggle(cfg.fingers, (v) => { cfg.fingers = v; persist(); draw(true); }))));
+  useHeaderSettings(btnCfg);
 
   root.append(h('section', { class: 'card wr-card' },
     h('div', { class: 'wr-top' },
@@ -95,7 +100,7 @@ export function mountWrite(root) {
       h('div', { class: 'wr-heard-box' }, h('span', { class: 'wr-heard-l', text: 'Ouvindo' }), heard)),
     h('div', { class: 'wr-ctl' }, h('div', { class: 'wr-tempo' }, h('div', { class: 'wr-tr' }, slider.el, vol.el), bpmLbl), meterSel, h('div', { class: 'wr-btns' }, btnGo, btnPlay))),
   // a tela entra em dois blocos, como as outras abas (barra de controles + área de trabalho): a animação de troca fica igual
-  h('section', { class: 'card wr-card' }, banner, status, opts, staff, empty, editBar, resultBox));
+  h('section', { class: 'card wr-card' }, banner, status, staff, empty, editBar, resultBox), dr.scrim, dr.drawer, btnCfg);
 
   // trilha vinda do Separar: vira partitura a partir do áudio (andamento estimado)
   const incoming = takeForWrite();

@@ -308,3 +308,5 @@ nav a.active .nbeta { background: rgba(255,255,255,.28); color: inherit; }
 @media (min-width: 761px) and (max-width: 1099px) { nav a { padding: 7px 10px; gap: 5px; font-size: .8rem; } }
 @media (max-width: 760px) { nav { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; } nav a .nbeta { display: none; } }
 .hud-chip.level.active { border-color: var(--brand); box-shadow: var(--glow); }
+
+.theme-btn[hidden] { display: none; }

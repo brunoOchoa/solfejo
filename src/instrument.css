@@ -52,7 +52,7 @@ main.wide { max-width: 1280px; padding: 10px 16px 24px; gap: 10px; }
 .result .calib-box { justify-items: start; padding: 8px; }
 
 /* gaveta de ajustes */
-.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); z-index: 30; overflow: auto;
+.drawer { position: fixed; top: var(--hud-h, 56px); right: 0; bottom: 0; width: min(440px, 100vw); z-index: 30; overflow: auto;
   border-radius: 16px 0 0 16px; transform: translateX(105%); transition: transform .28s cubic-bezier(.2,.8,.2,1); box-shadow: -12px 0 40px rgba(0,0,0,.25); }
 .drawer.open { transform: none; }
 .drawer-head { display: flex; justify-content: space-between; align-items: center; position: sticky; top: -16px; background: var(--card); padding: 4px 0 8px; z-index: 1; }

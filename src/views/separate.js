@@ -7,6 +7,8 @@ import { encodeWav } from '../music/wav.js';
 import { chromaOf, detectKey, keyName } from '../music/keyDetect.js';
 import { pitchShift } from '../music/pitchShift.js';
 import { load, save } from '../storage.js';
+import { createDrawer, section, row, toggle } from '../ui/drawer.js';
+import { useHeaderSettings } from '../ui/settingsHub.js';
 import { sendToWrite } from '../ui/handoff.js';
 import { saveSeparation, listSeparations, getSeparation, deleteSeparation, clearSeparations, sepKey } from '../music/sepStore.js';
 
@@ -60,9 +62,13 @@ export function mountSeparate(root) {
   const gpuNote = h('div', { class: 'sp-warn', text: 'Este navegador não tem WebGPU: a separação vai funcionar, mas bem mais devagar. Prefira Chrome ou Edge no computador.' });
   gpuNote.hidden = hasGpu;
 
-  const keepBox = h('input', { type: 'checkbox', onchange: (e) => { cfg.keep = e.target.checked; persist(); } });
-  keepBox.checked = cfg.keep !== false;
-  const keepOpt = h('label', { class: 'sp-opt' }, keepBox, ' Guardar a separação neste aparelho (abre depois sem separar de novo)');
+  const btnCfg = h('button', { type: 'button', hidden: true, onclick: () => dr.set(true) });
+  const dr = createDrawer('Ajustes de Separar', btnCfg);
+  const btnClearAll = h('button', { class: 'btn', type: 'button', onclick: async () => { if (confirm('Apagar todas as separações guardadas?')) { await clearSeparations().catch(() => {}); paintSaved(); } } }, 'Apagar');
+  dr.body.append(section('💾', 'Guardar no aparelho',
+    row('Guardar a separação', 'Abre depois sem separar de novo.', toggle(cfg.keep !== false, (v) => { cfg.keep = v; persist(); })),
+    row('Separações guardadas', 'Libera o espaço usado no aparelho.', btnClearAll)));
+  useHeaderSettings(btnCfg);
   const head = h('section', { class: 'card sp-card' },
     h('div', { class: 'sp-title' }, h('h2', { text: 'Separar instrumentos' }), h('span', { class: 'sp-beta', text: 'Beta' })),
     h('p', { class: 'sp-sub', text: 'Escolha uma música e o app separa cada instrumento. Tudo acontece no seu aparelho: o áudio não é enviado a ninguém.' }),
@@ -71,7 +77,6 @@ export function mountSeparate(root) {
       h('div', { class: 'sp-field' }, h('span', { class: 'sp-lbl', text: 'Modelo' }), modelSel),
       h('div', { class: 'sp-field' }, h('span', { class: 'sp-lbl', text: 'Trecho' }), lenSel),
       btnGo),
-    keepOpt,
     modelNote, gpuNote, bar, status);
 
   // ---- mixer ---------------------------------------------------------------------------------------
@@ -117,7 +122,7 @@ export function mountSeparate(root) {
   const shiftName = h('div', { class: 'sp-shift-badge', 'aria-live': 'polite' });
   const bMinus = h('button', { class: 'btn sp-step', type: 'button', 'aria-label': 'Um semitom abaixo', onclick: () => setShift(mx.shift - 1) }, '−');
   const bPlus = h('button', { class: 'btn sp-step', type: 'button', 'aria-label': 'Um semitom acima', onclick: () => setShift(mx.shift + 1) }, '+');
-  const bOrig = h('button', { class: 'btn sp-orig', type: 'button', onclick: () => setShift(0) }, 'Tom original');
+  const bOrig = h('button', { class: 'btn sp-step sp-reset', type: 'button', title: 'Voltar ao tom original', 'aria-label': 'Voltar ao tom original', onclick: () => setShift(0) }, '↺');
   const SPEEDS = [0.5, 0.6, 0.7, 0.8, 0.9, 1];
   const speedName = h('div', { class: 'sp-shift-badge sp-speed-badge', 'aria-live': 'polite' });
   const sMinus = h('button', { class: 'btn sp-step', type: 'button', 'aria-label': 'Mais devagar', onclick: () => setSpeed(SPEEDS[Math.max(0, SPEEDS.indexOf(mx.speed) - 1)]) }, '−');
@@ -148,12 +153,9 @@ export function mountSeparate(root) {
     fixSel.value = `${mx.key.pc}:${mx.key.minor ? 1 : 0}`;
   } }, 'Corrigir tom');
   const toneBar = h('div', { class: 'sp-tone' },
-    h('div', { class: 'sp-tone-row' },
-      h('span', { class: 'sp-lbl', text: 'Tom' }),
-      h('div', { class: 'sp-tone-ctl' }, bMinus, shiftName, bPlus), bOrig),
-    h('div', { class: 'sp-tone-row' },
-      h('span', { class: 'sp-lbl', text: 'Velocidade' }),
-      h('div', { class: 'sp-tone-ctl' }, sMinus, speedName, sPlus), h('span', { class: 'sp-tone-info', text: 'O tom não muda' })),
+    h('div', { class: 'sp-tone-pair' },
+      h('div', { class: 'sp-tg' }, h('span', { class: 'sp-lbl', text: 'Tom' }), h('div', { class: 'sp-tone-ctl' }, bMinus, shiftName, bPlus, bOrig)),
+      h('div', { class: 'sp-tg' }, h('span', { class: 'sp-lbl', text: 'Velocidade' }), h('div', { class: 'sp-tone-ctl' }, sMinus, speedName, sPlus))),
     h('div', { class: 'sp-tone-foot' }, keyInfo, bFix, h('span', { class: 'sp-tone-state', role: 'status' })),
     fixPanel);
   const toneState = toneBar.querySelector('.sp-tone-state');
@@ -195,7 +197,7 @@ export function mountSeparate(root) {
       status.textContent = `Separação guardada aberta: ${r.name}.`;
     } catch (err) { status.textContent = `Não consegui abrir: ${err?.message || err}`; } finally { busy = false; }
   }
-  root.append(head, mixCard, savedCard);
+  root.append(head, mixCard, savedCard, dr.scrim, dr.drawer, btnCfg);
   paintSaved();
   paintModelNote();
 
