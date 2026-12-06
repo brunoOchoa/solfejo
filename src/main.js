@@ -131,7 +131,8 @@ pill.className = 'nav-pill';
 pill.setAttribute('aria-hidden', 'true');
 function movePill() {
   const a = nav.querySelector('a.active');
-  if (!a || !a.offsetWidth) { pill.style.width = '0px'; return; } // sem aba ativa (ex.: Progresso): a pílula some
+  if (!a || !a.offsetWidth) { pill.style.opacity = '0'; return; } // sem aba ativa (ex.: Progresso): a pílula some no lugar, sem deslizar
+  pill.style.opacity = '';
   pill.style.width = `${a.offsetWidth}px`;
   pill.style.transform = `translateX(${a.offsetLeft}px)`;
 }

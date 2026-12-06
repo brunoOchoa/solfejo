@@ -33,7 +33,7 @@ nav a.active { color: var(--brand-ink); background: transparent; }
 .nav-pill {
   position: absolute; z-index: 0; top: 4px; left: 0; height: calc(100% - 8px); width: 0; border-radius: var(--r-pill);
   background: linear-gradient(135deg, var(--brand), color-mix(in srgb, var(--brand) 70%, var(--brand-2)));
-  box-shadow: var(--glow); transition: transform var(--dur-slow) var(--ease-spring), width var(--dur-slow) var(--ease-spring);
+  box-shadow: var(--glow); transition: transform var(--dur-slow) var(--ease-spring), width var(--dur-slow) var(--ease-spring), opacity var(--dur-base);
 }
 
 /* telas largas: abas exatamente no centro da página, alinhadas à pílula do Praticar */
