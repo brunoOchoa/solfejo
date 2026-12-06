@@ -101,3 +101,8 @@
 .sp-handle::after { content: ''; position: absolute; top: 4px; bottom: 4px; left: 50%; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--brand); }
 .sp-handle.a { left: -8px; }
 .sp-handle.b { right: -8px; }
+
+.sp-fix-btn { min-height: 0; padding: 2px 10px; font-size: .78rem; }
+.sp-fix { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sp-fix[hidden] { display: none; }
+.sp-fix-sel { min-width: 0; }

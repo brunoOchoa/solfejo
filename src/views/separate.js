@@ -105,6 +105,31 @@ export function mountSeparate(root) {
   const speedName = h('div', { class: 'sp-shift-badge sp-speed-badge', 'aria-live': 'polite' });
   const sMinus = h('button', { class: 'btn sp-step', type: 'button', 'aria-label': 'Mais devagar', onclick: () => setSpeed(SPEEDS[Math.max(0, SPEEDS.indexOf(mx.speed) - 1)]) }, '−');
   const sPlus = h('button', { class: 'btn sp-step', type: 'button', 'aria-label': 'Mais rápido', onclick: () => setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, SPEEDS.indexOf(mx.speed) + 1)]) }, '+');
+  // corrigir o tom detectado: escolhe o tom certo e os rótulos (e o "tom original") passam a usá-lo
+  const fixSel = h('select', { class: 'sp-fix-sel', 'aria-label': 'Tom correto da música', onchange: () => {
+    if (!mx) return;
+    const [pc, minor] = fixSel.value.split(':').map(Number);
+    mx.key = { ...mx.key, pc, minor: !!minor, manual: true };
+    keyInfo.textContent = 'Tom informado por você';
+    fixPanel.hidden = true;
+    paintTone();
+  } });
+  for (const minor of [0, 1]) for (let pc = 0; pc < 12; pc++) fixSel.append(h('option', { value: `${pc}:${minor}`, text: keyName(pc, !!minor) }));
+  const bRel = h('button', { class: 'btn sp-orig', type: 'button', title: 'Troca para o tom relativo (ex.: Dó maior ↔ Lá menor)', onclick: () => {
+    if (!mx) return;
+    mx.key = { ...mx.key, pc: (mx.key.pc + (mx.key.minor ? 3 : 9)) % 12, minor: !mx.key.minor, manual: true };
+    keyInfo.textContent = 'Tom informado por você';
+    paintTone();
+    fixSel.value = `${mx.key.pc}:${mx.key.minor ? 1 : 0}`;
+  } }, 'Relativo');
+  const fixPanel = h('div', { class: 'sp-fix' }, h('span', { class: 'sp-lbl', text: 'Tom certo' }), fixSel, bRel);
+  fixPanel.hidden = true;
+  const bFix = h('button', { class: 'btn sp-fix-btn', type: 'button', 'aria-expanded': 'false', onclick: () => {
+    if (!mx) return;
+    fixPanel.hidden = !fixPanel.hidden;
+    bFix.setAttribute('aria-expanded', String(!fixPanel.hidden));
+    fixSel.value = `${mx.key.pc}:${mx.key.minor ? 1 : 0}`;
+  } }, 'Corrigir tom');
   const toneBar = h('div', { class: 'sp-tone' },
     h('div', { class: 'sp-tone-row' },
       h('span', { class: 'sp-lbl', text: 'Tom' }),
@@ -112,7 +137,8 @@ export function mountSeparate(root) {
     h('div', { class: 'sp-tone-row' },
       h('span', { class: 'sp-lbl', text: 'Velocidade' }),
       h('div', { class: 'sp-tone-ctl' }, sMinus, speedName, sPlus), h('span', { class: 'sp-tone-info', text: 'O tom não muda' })),
-    h('div', { class: 'sp-tone-foot' }, keyInfo, h('span', { class: 'sp-tone-state', role: 'status' })));
+    h('div', { class: 'sp-tone-foot' }, keyInfo, bFix, h('span', { class: 'sp-tone-state', role: 'status' })),
+    fixPanel);
   const toneState = toneBar.querySelector('.sp-tone-state');
   const mixCard = h('section', { class: 'card sp-card' },
     h('h2', { text: 'Resultado' }),
@@ -335,7 +361,7 @@ export function mountSeparate(root) {
       const mono = new Float32Array(n);
       src.forEach((st) => { for (let i = 0; i < n; i++) mono[i] += (st.res.left[i] + st.res.right[i]) / 2; });
       const { chroma, cents } = await chromaOf(mono, SAMPLE_RATE, { onYield: tick });
-      if (mx !== m) return;
+      if (mx !== m || m.key.manual) return;
       const k = detectKey(chroma);
       m.key = { pc: k.pc, minor: k.minor, confidence: k.confidence, cents };
       const conf = k.confidence > 0.55 ? 'confiança alta' : k.confidence > 0.25 ? 'confiança média' : 'confiança baixa: confira';
