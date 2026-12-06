@@ -5,7 +5,7 @@ import {
 } from '../music/separate.js';
 import { encodeWav } from '../music/wav.js';
 import { chromaOf, detectKey, keyName } from '../music/keyDetect.js';
-import { pitchShift } from '../music/pitchShift.js';
+import { runPitchJobs } from '../music/pitchPool.js';
 import { load, save } from '../storage.js';
 import { createDrawer, section, row, toggle } from '../ui/drawer.js';
 import { useHeaderSettings } from '../ui/settingsHub.js';
@@ -187,7 +187,7 @@ export function mountSeparate(root) {
     busy = true;
     try {
       stopMix();
-      if (mx) { clearTimeout(mx.timer); mx.actx.close?.(); mx = null; rows.replaceChildren(); }
+      if (mx) { clearTimeout(mx.timer); mx.pool?.cancel(); mx.actx.close?.(); mx = null; rows.replaceChildren(); }
       status.textContent = 'Abrindo a separação guardada…';
       const r = await getSeparation(key);
       if (!r || !alive) { status.textContent = 'Não encontrei essa separação.'; return; }
@@ -214,7 +214,7 @@ export function mountSeparate(root) {
     if (!file) { status.textContent = 'Escolha uma música primeiro.'; return; }
     busy = true; btnGo.disabled = true; btnPick.disabled = true;
     stopMix();
-    if (mx) { clearTimeout(mx.timer); mx.actx.close?.(); mx = null; rows.replaceChildren(); } // libera a memória da separação anterior
+    if (mx) { clearTimeout(mx.timer); mx.pool?.cancel(); mx.actx.close?.(); mx = null; rows.replaceChildren(); } // libera a memória da separação anterior
     mixCard.hidden = true;
     bar.hidden = false; bar.value = 0;
     try {
@@ -460,6 +460,7 @@ export function mountSeparate(root) {
   /** espera o usuário parar de apertar e então renderiza (ou reaproveita) o tom pedido */
   function scheduleShift() {
     clearTimeout(mx.timer);
+    mx.pool?.cancel();
     toneState.textContent = mx.shift || mx.speed !== 1 ? 'Preparando…' : '';
     mx.timer = setTimeout(() => applyShift(), 450);
   }
@@ -475,18 +476,20 @@ export function mountSeparate(root) {
       let set = m.cache.get(ck);
       if (!set) { set = new Map(); m.cache.set(ck, set); }
       const need = m.stems.filter((st) => active(st) && !set.has(st.name));
-      let done = 0;
-      const total = need.length * 2;
-      for (const st of need) {
-        const ch = [];
-        for (const c of ['left', 'right']) {
-          ch.push(await pitchShift(st.res[c], shift, { speed, yieldFn: tick, onProgress: (p) => { if (mx === m && m.token === my) toneState.textContent = `Processando… ${Math.round(((done + p) / total) * 100)}%`; } }));
-          done++;
-          if (mx !== m || m.token !== my) return; // pediu outro tom: abandona este
-        }
-        const b = m.actx.createBuffer(2, ch[0].length, SAMPLE_RATE);
-        b.copyToChannel(ch[0], 0); b.copyToChannel(ch[1], 1);
-        set.set(st.name, { left: ch[0], right: ch[1], buf: b });
+      if (need.length) {
+        m.pool?.cancel();
+        const jobs = need.flatMap((st) => ['left', 'right'].map((c) => ({ data: st.res[c], shift, speed })));
+        const t0 = performance.now();
+        m.pool = runPitchJobs(jobs, { onProgress: (p) => { if (mx === m && m.token === my) toneState.textContent = `Processando… ${Math.round(p * 100)}%`; } });
+        const outs = await m.pool.promise;
+        if (!outs || mx !== m || m.token !== my) return; // pediu outro tom/velocidade: abandona este
+        need.forEach((st, i) => {
+          const L = outs[2 * i]; const R = outs[2 * i + 1];
+          const b = m.actx.createBuffer(2, L.length, SAMPLE_RATE);
+          b.copyToChannel(L, 0); b.copyToChannel(R, 1);
+          set.set(st.name, { left: L, right: R, buf: b });
+        });
+        m.lastMs = performance.now() - t0;
       }
       // guarda só os últimos tons calculados (a memória é grande)
       while (m.cache.size > 3) { const first = [...m.cache.keys()].find((k) => k !== ck); m.cache.delete(first); }
@@ -506,6 +509,6 @@ export function mountSeparate(root) {
 
   return () => {
     alive = false;
-    if (mx) { clearTimeout(mx.timer); stopMix(); mx.actx.close?.(); mx = null; }
+    if (mx) { clearTimeout(mx.timer); mx.pool?.cancel(); stopMix(); mx.actx.close?.(); mx = null; }
   };
 }
