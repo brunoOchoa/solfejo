@@ -135,11 +135,19 @@ export function mountWrite(root) {
     const bTr = h('button', { class: 'btn primary wr-go', type: 'button', onclick: async () => {
       bTr.disabled = true; status.textContent = 'Analisando a trilha…';
       try {
-        const r = await transcribeAudio(incoming.mono, incoming.sr, { meter: meter(), bpm: incoming.bpm ? Math.max(40, Math.min(160, incoming.bpm)) : null, keyN: incoming.keyN ?? null, detect: detectFor(incoming.label), yieldFn: () => new Promise((res) => setTimeout(res)) });
+        // detector: a rede Basic Pitch (melhor com vibrato e acompanhamento vazado); se não carregar, o detector simples
+        let noteFinder = null;
+        try {
+          const [bp, sep] = await Promise.all([import('../music/basicPitch.js'), import('../music/separate.js')]);
+          status.textContent = 'Carregando o detector de notas…';
+          const model = await bp.loadBasicPitch(sep.loadOrt);
+          noteFinder = (x, sr) => bp.basicPitchNotes(model, x, sr, { yieldFn: () => new Promise((res) => setTimeout(res)), onProgress: (p) => { status.textContent = `Ouvindo as notas… ${Math.round(p * 100)}%`; } });
+        } catch { status.textContent = 'Analisando a trilha (detector simples)…'; }
+        const r = await transcribeAudio(incoming.mono, incoming.sr, { noteFinder, meter: meter(), bpm: incoming.bpm ? Math.max(40, Math.min(160, incoming.bpm)) : null, keyN: incoming.keyN ?? null, detect: detectFor(incoming.label), yieldFn: () => new Promise((res) => setTimeout(res)) });
         if (!alive) return;
         cfg.bpm = Math.max(40, Math.min(160, r.bpm)); persist(); slider.set(cfg.bpm); paintBpm();
         result = r; sel = -1;
-        status.textContent = r.notes ? `Pronto: ${r.bars} ${r.bars === 1 ? 'compasso' : 'compassos'}, ${r.notes} notas, andamento ${r.estimated ? 'estimado em ' : ''}${cfg.bpm} bpm. Havia nota em ${Math.round((r.stats.voiced / Math.max(1, r.stats.frames)) * 100)}% do trecho. Confira e ajuste: o andamento e as notas podem precisar de correção.` : 'Não encontrei notas nessa trilha.';
+        status.textContent = r.notes ? `Pronto: ${r.bars} ${r.bars === 1 ? 'compasso' : 'compassos'}, ${r.notes} notas, andamento ${r.estimated ? 'estimado em ' : ''}${cfg.bpm} bpm. Havia nota em ${Math.round(Math.min(1, r.stats.voiced / Math.max(1, r.stats.frames)) * 100)}% do trecho. Confira e ajuste: o andamento e as notas podem precisar de correção.` : 'Não encontrei notas nessa trilha.';
         draw(true);
       } catch (err) { status.textContent = `Não consegui transcrever: ${err?.message || err}`; } finally { bTr.disabled = false; }
     } }, '✍ Transcrever');

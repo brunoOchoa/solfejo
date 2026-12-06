@@ -74,7 +74,7 @@ export async function isModelCached(kind) {
 export async function clearModels() { try { await caches.delete('solfejo-models'); } catch { /* nada */ } }
 
 let ortPromise = null;
-const loadOrt = () => {
+export const loadOrt = () => {
   ortPromise ??= import(/* @vite-ignore */ ORT_URL).then((ort) => {
     ort.env.wasm.numThreads = 1; // sem SharedArrayBuffer: não exige cabeçalhos especiais do servidor
     ort.env.webgpu = { powerPreference: 'high-performance' };

@@ -21,7 +21,7 @@ function beatClock(bpm, totalBeats, rubato) {
 }
 
 /** Sintetiza a melodia: série harmônica tipo violino, vibrato, arco (ataque/soltura) e uma folga curta entre notas. */
-export function render(song, { rubato = 0, leak = 0, seed = 1, lead = 0.4 } = {}) {
+export function render(song, { rubato = 0, leak = 0, seed = 1, lead = 0.4, vibrato = 8, noise = 0, reverb = 0, chords = 0 } = {}) {
   const clock = beatClock(song.tempo, song.totalBeats, rubato);
   const total = lead + clock(song.totalBeats) + 0.5;
   const x = new Float32Array(Math.ceil(total * SR));
@@ -36,11 +36,13 @@ export function render(song, { rubato = 0, leak = 0, seed = 1, lead = 0.4 } = {}
     const len = Math.max(1, Math.floor((t1 - t0) * SR));
     const ph = rand() * 6.28;
     const amp = 0.18 + rand() * 0.06;
+    let acc = ph; // fase acumulada (o vibrato muda a frequência instantânea, não a escala do tempo)
     for (let j = 0; j < len && a + j < x.length; j++) {
       const tt = j / SR;
-      const vib = 1 + 0.0045 * Math.sin(2 * Math.PI * 5.6 * tt + ph) * Math.min(1, tt / 0.25);
+      const vib = 2 ** ((vibrato / 1200) * Math.sin(2 * Math.PI * 5.6 * tt + ph) * Math.min(1, tt / 0.25)); // ± `vibrato` centésimos
+      acc += (2 * Math.PI * f * vib) / SR;
       let s = 0;
-      for (let h = 1; h <= 7; h++) s += Math.sin(2 * Math.PI * f * h * vib * tt + h * ph) * (h === 1 ? 1 : 0.9 / h);
+      for (let h = 1; h <= 7; h++) s += Math.sin(h * acc) * (h === 1 ? 1 : 0.9 / h);
       const env = Math.min(1, tt / 0.03, (len - j) / SR / 0.03);
       x[a + j] += amp * s * env;
     }
@@ -62,6 +64,30 @@ export function render(song, { rubato = 0, leak = 0, seed = 1, lead = 0.4 } = {}
       }
     }
   }
+  if (chords > 0) {
+    // acompanhamento na mesma região da melodia: tríade (nota grave do compasso, +4 e +7 semitons) repetida a cada tempo
+    for (let b = 0; b < song.bars; b++) {
+      const low = notes.filter((e) => e.bar === b).reduce((m, e) => Math.min(m, e.midi), 99);
+      if (low === 99) continue;
+      for (let beat = 0; beat < song.barBeats; beat++) {
+        const t0 = lead + clock(b * song.barBeats + beat);
+        const a = Math.floor(t0 * SR);
+        const len = Math.floor(0.45 * SR);
+        for (const iv of [-5, 0, 4]) {
+          const f = 440 * 2 ** ((low - 12 + iv - 69) / 12);
+          for (let j = 0; j < len && a + j < x.length; j++) { const tt = j / SR; x[a + j] += chords * (Math.sin(2 * Math.PI * f * tt) + 0.4 * Math.sin(4 * Math.PI * f * tt) + 0.2 * Math.sin(6 * Math.PI * f * tt)) * Math.exp(-tt / 0.3); }
+        }
+      }
+    }
+  }
+  if (reverb > 0) {
+    // sala: alguns ecos que se repetem e somem
+    const taps = [[0.029, 0.5], [0.037, 0.45], [0.041, 0.4], [0.053, 0.35]];
+    const y = Float32Array.from(x);
+    for (const [d, g] of taps) { const D = Math.round(d * SR); for (let i = D; i < y.length; i++) y[i] += reverb * g * y[i - D]; }
+    x.set(y);
+  }
+  if (noise > 0) for (let i = 0; i < x.length; i++) x[i] += noise * (rand() * 2 - 1);
   return x;
 }
 
@@ -118,6 +144,8 @@ export const SCENARIOS = {
   estavel: { rubato: 0, leak: 0 },
   rubato: { rubato: 0.08, leak: 0 },
   vazamento: { rubato: 0.04, leak: 0.12 },
+  // o mais perto de uma trilha separada de verdade: vibrato largo, sala, ruído e acordes vazando na mesma região
+  dificil: { rubato: 0.06, vibrato: 30, reverb: 0.35, noise: 0.01, chords: 0.05, leak: 0.06 },
 };
 
 /** Roda tudo: { [música]: { [cenário]: placar } } e a média por cenário. tempo: 'conhecido' (vem do Separar) ou 'estimado'. */
@@ -139,7 +167,7 @@ export async function evaluate({ songs = SONGS, scenarios = SCENARIOS, tempo = '
 }
 
 const pct = (v) => `${Math.round(v * 100)}%`.padStart(5);
-if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(/^\//, '')}` || process.argv[1]?.endsWith('transEval.mjs')) {
+if (typeof process !== 'undefined' && process.argv && (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(/^\//, '')}` || process.argv[1]?.endsWith('transEval.mjs'))) {
   for (const tempo of ['conhecido', 'estimado']) {
     const { rows, avg } = await evaluate({ tempo });
     console.log(`\n== andamento ${tempo} ==`);

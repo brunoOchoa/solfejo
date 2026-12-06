@@ -66,16 +66,28 @@ export function snapToKey(notes, keyN, maxMs) {
 }
 
 /** Transcreve o áudio: andamento estimado (ou o dado em `bpm`), compasso `meter`. Devolve o resultado de transcribe() + bpm e se o andamento foi estimado. */
-export async function transcribeAudio(mono, sr, { meter = [4, 4], bpm = null, keyN = null, detect = { minFreq: 80, maxFreq: 3000 }, yieldFn } = {}) {
-  const raw = await framesFromAudio(mono, sr, detect, { yieldFn });
-  const frames = fixOctaves(foldToFloor(raw, detect.floor));
-  const stats = { frames: raw.length, voiced: raw.filter((f) => f.midi != null).length };
-  let notes = splitAtOnsets(segmentFrames(frames, SEG), await detectOnsets(mono, sr, { yieldFn })); // notas repetidas: o ataque separa
+/**
+ * Transcreve o áudio. noteFinder (opcional): async (mono, sr) → notas [{ t0, t1, midi }] de outro detector (rede neural);
+ * sem ele, usa o detector clássico (altura por quadro + ataques).
+ */
+export async function transcribeAudio(mono, sr, { meter = [4, 4], bpm = null, keyN = null, detect = { minFreq: 80, maxFreq: 3000 }, yieldFn, noteFinder = null } = {}) {
+  let notes;
+  let stats;
+  if (noteFinder) {
+    notes = (await noteFinder(mono, sr)).map((n) => (detect.floor != null && n.midi < detect.floor ? { ...n, midi: n.midi + 12 * Math.ceil((detect.floor - n.midi) / 12) } : n));
+    const dur = (mono.length / sr) * 1000;
+    stats = { frames: Math.max(1, Math.round(dur)), voiced: Math.round(notes.reduce((a, n) => a + (n.t1 - n.t0), 0)) };
+  } else {
+    const raw = await framesFromAudio(mono, sr, detect, { yieldFn });
+    const frames = fixOctaves(foldToFloor(raw, detect.floor));
+    stats = { frames: raw.length, voiced: raw.filter((f) => f.midi != null).length };
+    notes = splitAtOnsets(segmentFrames(frames, SEG), await detectOnsets(mono, sr, { yieldFn })); // notas repetidas: o ataque separa
+  }
   if (keyN != null && bpm) notes = snapToKey(notes, keyN, (60000 / bpm) * 1.5); // só com o andamento conhecido: "curta" = menos que uma semínima e meia
   const est = bpm ? estimateTempo(notes, { lo: bpm, hi: bpm }) : estimateTempo(notes); // com o andamento dado, só acha onde a grade começa
   // andamentos muito lentos costumam ser a metade do real (as notas caem em colcheias): prefere o dobro
   const use = bpm || (est ? (est.bpm < 70 ? est.bpm * 2 : est.bpm) : 80);
   const startMs = est ? est.startMs : (notes[0]?.t0 ?? 0);
-  const r = transcribe(frames, { bpm: use, startMs, meter, minBars: 1, trim: true, keyN, notes, follow: true });
+  const r = transcribe([], { bpm: use, startMs, meter, minBars: 1, trim: true, keyN, notes, follow: true });
   return { ...r, bpm: use, estimated: !bpm && !!est, startMs, stats };
 }
