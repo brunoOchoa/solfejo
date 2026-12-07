@@ -43,6 +43,9 @@ export const SONG_DEFAULTS = {
 };
 const ACCOMP = [['both', 'Piano + metrônomo'], ['piano', 'Só piano'], ['click', 'Só metrônomo'], ['none', 'Sem acompanhamento']];
 const ACCOMP_EX = [['click', 'Com metrônomo'], ['none', 'Sem metrônomo']]; // exercícios não têm parte de piano
+// violino guia em "Tocar junto": a melodia tocando junto com você (pelo alto-falante o microfone a ouve: use fones)
+const GUIDE = [['off', 'Desligado'], ['soft', 'Baixo'], ['on', 'Normal']];
+const GUIDE_GAIN = { soft: 0.16, on: 0.4 };
 const MODES = [['listen', 'Ouvir'], ['follow', 'Guiado'], ['timed', 'Tocar junto']];
 const PROGRESS_KEY = 'songs.progress';
 const fill = (el, ...kids) => el.replaceChildren(...kids.flat().filter(Boolean));
@@ -128,7 +131,7 @@ export function mountSong(root, { defaults, remount }) {
     const r = run;
     if (!r) return null;
     if (r.mode === 'follow') return r.notes[r.i] ? [r.notes[r.i].midi] : null;
-    if (r.mode !== 'timed') return null;
+    if (r.mode !== 'timed' || r.guide) return null;
     const beat = (t - cfg.offset - r.startPerf) / beatMs();
     const notes = r.evs.filter((e) => !e.rest && !e.hidden);
     const i = notes.findIndex((e) => beat < e.startBeat + e.beats); // run.evs já contam os tempos desde o início do trecho
@@ -427,9 +430,9 @@ export function mountSong(root, { defaults, remount }) {
     withClick: accomp() === 'click' || accomp() === 'both',
     withPiano: accomp() === 'piano' || accomp() === 'both',
   });
-  function scheduleMelody(t0) {
+  function scheduleMelody(t0, gain = 0.4) {
     const b = beatMs() / 1000;
-    rangeEvents().filter((e) => !e.rest).forEach((e) => scheduleFreq(midiHz(e.midi), t0 + e.startBeat * b, e.beats * b * 0.95, { bank: vbank(), gain: 0.4, kind: 'melody' }));
+    rangeEvents().filter((e) => !e.rest).forEach((e) => scheduleFreq(midiHz(e.midi), t0 + e.startBeat * b, e.beats * b * 0.95, { bank: vbank(), gain, kind: 'melody' }));
   }
 
   // ---- iniciar e parar ------------------------------------------------------------------------------------
@@ -643,10 +646,13 @@ export function mountSong(root, { defaults, remount }) {
     for (let k = 0; k < cb; k++) scheduleClick(t0 + (k * b) / 1000, !exMode && k === 0);
     const musicSec = t0 + (cb * b) / 1000;
     const piano = scheduleAccomp(musicSec, accompFlags());
+    const guide = GUIDE_GAIN[cfg.songGuide] ?? 0;
+    if (guide) scheduleMelody(musicSec, guide);
     const startPerf = perf0 + cb * b;
     const evs = rangeEvents();
     run = {
-      mode: 'timed', frames: [], evs, onsets: [], piano, recording: mic.active && mic.startRecording(), countStart: perf0, startPerf, end: startPerf + (rangeBeats() + 0.9) * b, shown: -2, shownFinal: -2,
+      // com o violino guia, a gravação e a ajuda da partitura ficam de fora: elas dariam crédito ao guia que sai do alto-falante
+      mode: 'timed', frames: [], evs, onsets: [], piano, guide: !!guide, recording: !guide && mic.active && mic.startRecording(), countStart: perf0, startPerf, end: startPerf + (rangeBeats() + 0.9) * b, shown: -2, shownFinal: -2,
     };
     detector.reset();
     board.reset();
@@ -770,6 +776,7 @@ export function mountSong(root, { defaults, remount }) {
     status.textContent = `${song().title}: ${Math.round(ev.score * 100)}%`;
     const res = resultOf(r, ev);
     if (note) res.lines.unshift(note);
+    if (r.guide) res.lines.push('🎻 Com o violino guia tocando, use fones: pelo alto-falante o microfone ouve o guia como se fosse você.');
     showResult(res, 'timed', { save });
     resultBox.append(h('button', { class: 'btn', type: 'button', onclick: (e) => copyDiag(e.currentTarget, r, ev) }, '📋 Copiar diagnóstico'));
   }
@@ -860,6 +867,7 @@ export function mountSong(root, { defaults, remount }) {
         : select(catalog.map((s) => [s.id, `${s.title} · ${s.pt}`]), cfg[idKey], (v) => update({ [idKey]: v, songTempo: 0, songRange: 'all' }))),
       exMode && variantsOf(song()).length > 1 ? field('Figura do tempo', select(variantsOf(song()).map((s) => [s.id, s.variant]), cfg.exId, (v) => update({ exId: v, songTempo: 0, songRange: 'all' }))) : null,
       field('Acompanhamento', exMode ? select(ACCOMP_EX, accomp(), (v) => update({ songAccomp: v })) : select(ACCOMP, cfg.songAccomp, (v) => update({ songAccomp: v }))),
+      field('Violino guia', select(GUIDE, cfg.songGuide ?? 'off', (v) => update({ songGuide: v }))),
       tempoField,
       ],
       [field('Trecho', select(ranges(), cfg.songRange, (v) => update({ songRange: v }))),
