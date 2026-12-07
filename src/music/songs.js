@@ -3,8 +3,8 @@
 import { midiOf } from './theory.js';
 import { placeNote } from './fingering.js';
 
-// durações em tempos (semínima = 1): w semibreve, h mínima, q semínima, e colcheia, s semicolcheia; "." aumenta metade
-const DUR = { w: 4, h: 2, q: 1, e: 0.5, s: 0.25 };
+// durações em tempos (semínima = 1): w semibreve, h mínima, q semínima, e colcheia, t colcheia de tercina (3 por tempo), s semicolcheia; "." aumenta metade
+const DUR = { w: 4, h: 2, q: 1, e: 0.5, t: 1 / 3, s: 0.25 };
 const LETTER = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 };
 const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
@@ -21,7 +21,7 @@ export function parseNotation(text, meter = [4, 4]) {
       const slurStart = raw.startsWith('(');
       const slurEnd = raw.endsWith(')');
       const tok = raw.replace(/^\(/, '').replace(/\)$/, '');
-      const m = /^(?:([A-G])([#b]?)(\d)|[rz])([wheqs])(\.?)$/.exec(tok);
+      const m = /^(?:([A-G])([#b]?)(\d)|[rz])([wheqst])(\.?)$/.exec(tok);
       if (!m) throw new Error(`compasso ${b + 1}: “${raw}” não é uma nota nem uma pausa`);
       const beats = DUR[m[4]] * (m[5] ? 1.5 : 1);
       if (tok.startsWith('r') || tok.startsWith('z')) return { rest: true, hidden: tok.startsWith('z'), beats, slurStart, slurEnd };
@@ -46,7 +46,7 @@ export function parsePianoHand(text, meter, bars) {
   chunks.forEach((bar, b) => {
     let t = b * barBeats;
     bar.split(/\s+/).forEach((tok) => {
-      const m = /^((?:[A-G][#b]?\d)(?:\+[A-G][#b]?\d)*|r)([wheqs])(\.?)$/.exec(tok);
+      const m = /^((?:[A-G][#b]?\d)(?:\+[A-G][#b]?\d)*|r)([wheqst])(\.?)$/.exec(tok);
       if (!m) throw new Error(`acompanhamento, compasso ${b + 1}: “${tok}” não é nota, acorde nem pausa`);
       const beats = DUR[m[2]] * (m[3] ? 1.5 : 1);
       if (m[1] !== 'r') {
@@ -290,19 +290,19 @@ const DEFS = [
     id: 'marcha-nupcial',
     volume: 'outros', // fora dos volumes do livro
     title: 'Marcha Nupcial',
-    pt: 'Marcha Nupcial (Mendelssohn, trecho do violino)',
-    origin: 'Mendelssohn, Sonho de uma noite de verão (domínio público); trecho do violino transcrito de uma partitura, confira com ela',
+    pt: 'Marcha Nupcial (Mendelssohn, violino e piano)',
+    origin: 'Mendelssohn, Sonho de uma noite de verão (domínio público); transcrito de uma partitura para violino e piano, confira com ela',
     level: 3,
     keyN: 0, // Dó maior
     meter: [4, 4],
-    tempo: 120,
-    tags: ['posições altas', 'ponto de aumento', 'colcheias', 'Dó maior', 'dinâmica'],
-    notation: 'C6h B5q. F#5e | A5q G5q F5q D5q | C5h E5q G4e. D5s | E5q C4e E4e G4e C5e E5e G5e | C6h B5q. F#5e | A5q G5q F5q D5q | C5h E5q D5e. E5s | (D5h C5q) rq',
-    harmony: ['C', 'G', 'C', 'C', 'C', 'G', 'C', 'G'],
-    // acompanhamento de piano lido da partitura de piano: acordes que sustentam a fanfarra (mão direita) e baixo em oitavas/quintas (esquerda)
+    tempo: 112,
+    tags: ['posições altas', 'tercinas', 'ponto de aumento', 'colcheias', 'Dó maior', 'dinâmica'],
+    // 4 compassos de introdução só do piano (tercinas e acordes crescendo) e a entrada do violino com a fanfarra
+    notation: 'rw | rw | rw | rw | C6h B5q. F#5e | A5q G5q F5q D5q | C5h E5q G4e. D5s | E5q C4e E4e G4e C5e E5e G5e | C6h B5q. F#5e | A5q G5q F5q D5q | C5h E5q D5e. E5s | (D5h C5q) rq | rq C5t E5t G5t C6q rq | rq C5t E5t G5t C6q rq | rq C4t E4t G4t C5q G4t C5t E5t',
+    harmony: ['C', 'C', 'C', 'C', 'C', 'G', 'C', 'C', 'C', 'G', 'C', 'G', 'C', 'C', 'C'],
     piano: {
-      rh: 'E5+G5+C6h D5+G5+B5q. D5+F#5+A5e | D5+F#5+A5q B4+D5+G5q B4+D5+F5q G4+B4+D5q | C5h E5q G4e. D5+F4s | G4+E5q rq rh | E5+G5+C6h D5+G5+B5q. D5+F#5+A5e | D5+F#5+A5q B4+D5+G5q B4+D5+F5q G4+B4+D5q | C5h E5q D5+F4e. E5s | D5+F4h C5+E4q rq',
-      lh: 'C2+G2h G2+D3q. G2+D3e | D3+A3q G2+D3q G2+D3q G2+D3q | C2+G2h C4+G3q G3+B3q | C3+C4q rq rh | C2+G2h G2+D3q. G2+D3e | D3+A3q G2+D3q G2+D3q G2+D3q | C2+G2h C4+G3q G3+B3q | G2+D3h C3+G3q rq',
+      rh: 'C4h rq C4t C4t C4t | C4h rq C4t C4t C4t | C4+E4q C4+E4t C4+E4t C4+E4t C4+E4q C4+E4t C4+E4t C4+E4t | C4+E4+G4q C4+E4+G4t C4+E4+G4t C4+E4+G4t C4+E4+G4q C4+E4+G4t C4+E4+G4t C4+E4+G4t | E5+G5+C6h D5+G5+B5q. D5+F#5+A5e | D5+F#5+A5q B4+D5+G5q B4+D5+F5q G4+B4+D5q | C5h E5q G4e. F4+D5s | G4+E5q rq rh | E5+G5+C6h D5+G5+B5q. D5+F#5+A5e | D5+F#5+A5q B4+D5+G5q B4+D5+F5q G4+B4+D5q | C5h E5q F4+D5e. E5s | D5+F4h C5+E4q rq | rw | rw | rw',
+      lh: 'rw | rw | rw | rw | C2+G2h G2+D3q. G2+D3e | D3+A3q G2+D3q G2+D3q G2+D3q | C2+G2h C4+G3q G3+B3q | C3+C4q rq rh | C2+G2h G2+D3q. G2+D3e | D3+A3q G2+D3q G2+D3q G2+D3q | C2+G2h C4+G3q G3+B3q | G2+D3h C3+G3q C4t C4t C4t | C4q rh C4t C4t C4t | C4h rq C4t C4t C4t | G3+C4+E4q G3+C4+E4t G3+C4+E4t G3+C4+E4t G3+C4+E4q G3+C4+E4t G3+C4+E4t G3+C4+E4t',
     },
   },
 ];

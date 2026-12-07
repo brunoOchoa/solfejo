@@ -34,7 +34,7 @@ test('todas as músicas do catálogo fecham os compassos e têm acordes para cad
     assert.ok(s.bars > 0 && s.notes.length > 0, s.id);
     assert.equal(s.harmony.length, s.bars, `${s.id}: um acorde por compasso`);
     const last = s.events[s.events.length - 1];
-    assert.equal(last.startBeat + last.beats, s.totalBeats, `${s.id}: duração total`);
+    assert.ok(Math.abs(last.startBeat + last.beats - s.totalBeats) < 1e-9, `${s.id}: duração total`);
     for (const e of s.notes) assert.ok(e.string != null && e.finger != null, `${s.id}: dedilhado da nota ${e.idx}`);
   }
 });

@@ -1,6 +1,6 @@
 // Pauta de uma música inteira: vários compassos por linha, durações variadas, pausas, ligação de colcheias, dedilhado e nomes das notas.
 import {
-  Renderer, Stave, StaveNote, Voice, Formatter, Accidental, Beam, Fraction, Dot, Barline, GhostNote,
+  Renderer, Stave, StaveNote, Voice, Formatter, Accidental, Beam, Fraction, Dot, Barline, GhostNote, Tuplet,
 } from 'vexflow';
 import { drawNameRow } from './nameRow.js';
 import { placeByTime } from './timeLayout.js';
@@ -11,7 +11,7 @@ export const GRADE_COLOR = {
   perfect: '#22c55e', good: '#65a30d', ok: '#f59e0b', wrong: '#f43f5e', none: '#f43f5e', done: '#22c55e', warn: '#f59e0b',
 };
 // duração em tempos → código do VexFlow
-const CODE = [[4, 'w'], [3, 'hd'], [2, 'h'], [1.5, 'qd'], [1, 'q'], [0.75, '8d'], [0.5, '8'], [0.25, '16']];
+const CODE = [[4, 'w'], [3, 'hd'], [2, 'h'], [1.5, 'qd'], [1, 'q'], [0.75, '8d'], [0.5, '8'], [1 / 3, '8'], [0.25, '16']]; // 1/3 = colcheia de tercina (agrupada de 3 em 3, com o número 3)
 const codeOf = (beats) => (CODE.find(([b]) => Math.abs(b - beats) < 1e-9) ?? [0, 'q'])[1];
 
 /**
@@ -33,7 +33,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
   const perRow = Math.ceil(song.bars / rows); // equilibra: evita uma última linha com um compasso só
   const top = 12 + (fingers ? 0 : 8); // margem acima da pauta; os dedos ficam a ~24 px da 1ª linha, então o espaço branco acima é pequeno
   // altura de cada linha: tudo o que pertence a ela (dedos, pauta, nomes, detalhes) cabe dentro, para a janela de duas linhas cortar exatamente entre elas
-  const rowH = top + 84 + (names ? 46 : 14) + (details ? 22 : 0); // details: espaço para cents/ms sob cada nota
+  const rowH = top + 84 + (names ? 46 : song.events.some((e) => Math.abs(e.beats - 1 / 3) < 1e-9) ? 26 : 14) + (details ? 22 : 0); // details: espaço para cents/ms sob cada nota
   const height = rows * rowH + 20;
 
   const renderer = new Renderer(el, Renderer.Backends.SVG);
@@ -77,6 +77,12 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
       if (codeOf(e.beats).endsWith('d')) Dot.buildAndAttach([n], { all: true });
       return n;
     });
+    // tercinas: grupos de 3 colcheias de 1/3 de tempo seguidas ganham o colchete com o número 3
+    const isTrip = (e) => Math.abs(e.beats - 1 / 3) < 1e-9;
+    const tuplets = [];
+    for (let i = 0; i + 2 < evs.length; i += 1) {
+      if (isTrip(evs[i]) && isTrip(evs[i + 1]) && isTrip(evs[i + 2])) { tuplets.push(new Tuplet(notes.slice(i, i + 3), { ratioed: false, bracketed: false, location: Tuplet.LOCATION_BOTTOM })); i += 2; }
+    }
     const voice = new Voice({ numBeats: num, beatValue: den }).setStrict(false).addTickables(notes);
     Accidental.applyAccidentals([voice], keySig);
     new Formatter().joinVoices([voice]).format([voice], w - (stave.getNoteStartX() - x) - 16);
@@ -89,6 +95,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
     const beams = Beam.generateBeams(notes, { groups: [new Fraction(1, 4)] });
     voice.draw(ctx, stave);
     beams.forEach((bm) => bm.setContext(ctx).draw());
+    tuplets.forEach((t) => t.setContext(ctx).draw());
     notes.forEach((n, i) => {
       noteEls.set(evs[i].idx, n.getSVGElement?.() ?? null);
       rowOfIdx.set(evs[i].idx, row);
