@@ -103,12 +103,18 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
       let cx;
       try { cx = evs[i].rest ? n.getAbsoluteX() + 8 : (n.getNoteHeadBeginX() + n.getNoteHeadEndX()) / 2; } catch { cx = null; }
       if (cx != null && Number.isFinite(cx)) xOf.set(evs[i].idx, cx);
-      // dedo: sempre na mesma altura, acima da pauta (não acompanha a nota, para não bater na ligadura)
+      // dedo: numa altura fixa acima da pauta (não acompanha a nota, para não bater na ligadura); só sobe quando a nota é aguda, para ficar acima
+      // das linhas suplementares dela em vez de ficar riscado por elas. Letra maior, em negrito, com um contorno da cor do fundo.
       if (fingers && !evs[i].rest && !evs[i].hidden && cx != null && evs[i].finger != null) {
+        const line0 = stave.getYForLine(0);
+        let headY = line0;
+        try { headY = n.getYs()[0]; } catch { /* sem posição: usa a altura fixa */ }
+        const fy = Math.max(line0 - 40, Math.min(line0 - 26, headY - 20));
+        const light = effectiveTheme() === 'light';
         const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-        t.setAttribute('x', cx); t.setAttribute('y', stave.getYForLine(0) - 24);
+        t.setAttribute('x', cx); t.setAttribute('y', fy);
         t.setAttribute('text-anchor', 'middle'); t.setAttribute('class', 'finger-num');
-        t.setAttribute('style', "font:700 11px 'JetBrains Mono', monospace");
+        t.setAttribute('style', `font:800 14px var(--font-num);fill:${light ? '#2b2622' : '#e8ecf4'};stroke:${light ? '#ffffff' : '#171b26'};stroke-width:3.5px;paint-order:stroke;stroke-linejoin:round`);
         t.textContent = String(evs[i].finger);
         el.querySelector('svg').appendChild(t);
       }
