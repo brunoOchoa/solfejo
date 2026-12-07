@@ -43,9 +43,9 @@ export const SONG_DEFAULTS = {
 };
 const ACCOMP = [['both', 'Piano + metrônomo'], ['piano', 'Só piano'], ['click', 'Só metrônomo'], ['none', 'Sem acompanhamento']];
 const ACCOMP_EX = [['click', 'Com metrônomo'], ['none', 'Sem metrônomo']]; // exercícios não têm parte de piano
-// violino guia em "Tocar junto": a melodia tocando junto com você (pelo alto-falante o microfone a ouve: use fones)
-const GUIDE = [['off', 'Desligado'], ['soft', 'Baixo'], ['on', 'Normal']];
-const GUIDE_GAIN = { soft: 0.16, on: 0.4 };
+// violino guia em "Tocar junto": a melodia tocando junto com você (o volume dele fica no controle de volume, como o do acompanhamento)
+const GUIDE = [['off', 'Desligado'], ['on', 'Ligado']];
+const guideOn = (cfg) => !!cfg.songGuide && cfg.songGuide !== 'off'; // aceita o valor antigo 'soft'
 const MODES = [['listen', 'Ouvir'], ['follow', 'Guiado'], ['timed', 'Tocar junto']];
 const PROGRESS_KEY = 'songs.progress';
 const fill = (el, ...kids) => el.replaceChildren(...kids.flat().filter(Boolean));
@@ -646,13 +646,13 @@ export function mountSong(root, { defaults, remount }) {
     for (let k = 0; k < cb; k++) scheduleClick(t0 + (k * b) / 1000, !exMode && k === 0);
     const musicSec = t0 + (cb * b) / 1000;
     const piano = scheduleAccomp(musicSec, accompFlags());
-    const guide = GUIDE_GAIN[cfg.songGuide] ?? 0;
-    if (guide) scheduleMelody(musicSec, guide);
+    const guide = guideOn(cfg);
+    if (guide) scheduleMelody(musicSec);
     const startPerf = perf0 + cb * b;
     const evs = rangeEvents();
     run = {
       // com o violino guia, a gravação e a ajuda da partitura ficam de fora: elas dariam crédito ao guia que sai do alto-falante
-      mode: 'timed', frames: [], evs, onsets: [], piano, guide: !!guide, recording: !guide && mic.active && mic.startRecording(), countStart: perf0, startPerf, end: startPerf + (rangeBeats() + 0.9) * b, shown: -2, shownFinal: -2,
+      mode: 'timed', frames: [], evs, onsets: [], piano, guide, recording: !guide && mic.active && mic.startRecording(), countStart: perf0, startPerf, end: startPerf + (rangeBeats() + 0.9) * b, shown: -2, shownFinal: -2,
     };
     detector.reset();
     board.reset();
@@ -870,7 +870,7 @@ export function mountSong(root, { defaults, remount }) {
       tempoField,
       ],
       [field('Trecho', select(ranges(), cfg.songRange, (v) => update({ songRange: v }))),
-        field('Violino guia', select(GUIDE, cfg.songGuide ?? 'off', (v) => update({ songGuide: v }))),
+        field('Violino guia', select(GUIDE, guideOn(cfg) ? 'on' : 'off', (v) => update({ songGuide: v }))),
         field('Som do violino', select([['violin', 'Solo VSCO'], ['violinSso', 'SSO · vibrato gravado'], ['violinSsoN', 'SSO · vibrato próprio']], vbank(), (v) => { save('pref.violinBank', v); setInstrument(v); loadBank(v); }))],
     );
   }
