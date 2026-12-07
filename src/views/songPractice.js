@@ -867,10 +867,10 @@ export function mountSong(root, { defaults, remount }) {
         : select(catalog.map((s) => [s.id, `${s.title} · ${s.pt}`]), cfg[idKey], (v) => update({ [idKey]: v, songTempo: 0, songRange: 'all' }))),
       exMode && variantsOf(song()).length > 1 ? field('Figura do tempo', select(variantsOf(song()).map((s) => [s.id, s.variant]), cfg.exId, (v) => update({ exId: v, songTempo: 0, songRange: 'all' }))) : null,
       field('Acompanhamento', exMode ? select(ACCOMP_EX, accomp(), (v) => update({ songAccomp: v })) : select(ACCOMP, cfg.songAccomp, (v) => update({ songAccomp: v }))),
-      field('Violino guia', select(GUIDE, cfg.songGuide ?? 'off', (v) => update({ songGuide: v }))),
       tempoField,
       ],
       [field('Trecho', select(ranges(), cfg.songRange, (v) => update({ songRange: v }))),
+        field('Violino guia', select(GUIDE, cfg.songGuide ?? 'off', (v) => update({ songGuide: v }))),
         field('Som do violino', select([['violin', 'Solo VSCO'], ['violinSso', 'SSO · vibrato gravado'], ['violinSsoN', 'SSO · vibrato próprio']], vbank(), (v) => { save('pref.violinBank', v); setInstrument(v); loadBank(v); }))],
     );
   }

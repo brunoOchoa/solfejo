@@ -35,6 +35,7 @@ import { toggleThemePicker } from './ui/themePicker.js';
 import { initPerf, isLite, sampleFrames } from './perf.js';
 import { initCtrlGrab } from './ui/ctrlGrab.js';
 import { initSegPill } from './ui/segPill.js';
+import { initHoverSub } from './ui/hoverSub.js';
 
 // cada tela é carregada sob demanda (o VexFlow e o resto só vêm quando a aba é aberta)
 const ROUTES = {
@@ -182,6 +183,7 @@ for (const [name, r] of Object.entries(ROUTES)) {
   nav.append(a);
 }
 nav.prepend(pill);
+initHoverSub(nav, view); // submenus de Praticar e de Leitura e solfejo só com o mouse sobre a aba (no computador)
 
 // botões do HUD: efeitos (som + vibração) e tema
 const THEME_ICON_NAME = { auto: 'auto', light: 'sol', dark: 'lua' };

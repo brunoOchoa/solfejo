@@ -1,0 +1,30 @@
+// Submenus de Praticar (instrumento + área) e de Leitura e solfejo (Leitura | Solfejo): no computador só aparecem quando o mouse está
+// sobre a aba do menu (ou sobre o próprio submenu), por cima da tela, sem ocupar espaço. No celular/toque ficam sempre à vista.
+// O CSS (psub.css) mostra o submenu quando `body.sub-open`; aqui só se decide quando ligar e desligar essa classe.
+const SUB = '.psub-pill, .rd-tool, .psub-list'; // o submenu e a lista de instrumentos (que fica solta no body)
+const HOVER = '(hover: hover) and (pointer: fine) and (min-width: 761px)';
+
+export function initHoverSub(nav, view, routes = ['instrumento', 'leitura']) {
+  const mq = window.matchMedia(HOVER);
+  let timer = 0;
+  const set = (on) => document.body.classList.toggle('sub-open', on);
+  // fica aberto enquanto a lista de instrumentos está aberta ou o foco do teclado está no submenu
+  const busy = () => !!document.querySelector('.psub-list:not(.out)') || !!view.querySelector('.psub-pill:has(:focus-visible), .rd-tool:has(:focus-visible)');
+  const open = () => { clearTimeout(timer); if (mq.matches) set(true); };
+  const later = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => (busy() ? later() : set(false)), 300);
+  };
+  nav.querySelectorAll('a').forEach((a) => {
+    if (!routes.includes(a.dataset.route)) return;
+    a.addEventListener('mouseenter', open);
+    a.addEventListener('mouseleave', later);
+    a.addEventListener('focus', () => { if (a.matches(':focus-visible')) open(); });
+    a.addEventListener('blur', later);
+  });
+  document.addEventListener('mouseover', (e) => { if (e.target.closest?.(SUB)) open(); });
+  document.addEventListener('mouseout', (e) => { if (e.target.closest?.(SUB) && !e.relatedTarget?.closest?.(SUB)) later(); });
+  document.addEventListener('focusin', (e) => { if (e.target.closest?.(SUB) && e.target.matches(':focus-visible')) open(); });
+  document.addEventListener('focusout', (e) => { if (e.target.closest?.(SUB)) later(); });
+  mq.addEventListener?.('change', () => set(false));
+}

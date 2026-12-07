@@ -37,7 +37,7 @@ nav a.active { color: var(--brand-ink); background: transparent; }
 }
 
 /* telas largas: abas exatamente no centro da página, alinhadas à pílula do Praticar */
-@media (min-width: 1100px) { nav { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; } .hud { margin-left: auto; } }
+@media (min-width: 1250px) { nav { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; } .hud { margin-left: auto; } }
 
 /* HUD à direita */
 .hud { display: flex; align-items: center; gap: 8px; flex: none; }
@@ -290,7 +290,10 @@ html.lite .inst-grid .staff-card .graph-host { background: var(--card); box-shad
 
 /* aba "Leitura e solfejo": no celular a barra inferior usa o nome curto */
 nav a .nl-short { display: none; }
+nav a { white-space: nowrap; }
 @media (max-width: 760px) { nav a .nl-full { display: none; } nav a .nl-short { display: inline; } }
+/* telas médias: "Leitura e solfejo" vira "Leitura" (o nome inteiro quebrava em três linhas e o menu crescia sobre a tela) */
+@media (min-width: 761px) and (max-width: 1499px) { nav a .nl-full { display: none; } nav a .nl-short { display: inline; } }
 
 /* "Só pauta": sem o instrumento, a pauta ocupa a altura que sobra na tela e fica grande e legível */
 .staff-card.no-board .graph-host { display: none; }

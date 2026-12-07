@@ -88,6 +88,7 @@ try {
   // 4) músicas (violino): a pauta inteira aparece, o braço mostra as notas do trecho e "Ouvir" percorre os compassos
   await page.keyboard.press('Escape'); // fecha o painel de áudio
   await page.waitForSelector('.modal-scrim', { state: 'detached', timeout: 5000 });
+  await page.hover('#nav a[data-route="instrumento"]'); // o submenu (instrumento e área) só aparece com o mouse sobre a aba Praticar
   await page.click('[aria-label="Área"] >> text=Músicas');
   await page.waitForSelector('.song-staff .vf-stavenote', { timeout: 10000 });
   const nNotas = await page.locator('.song-staff .vf-stavenote').count();
