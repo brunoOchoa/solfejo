@@ -299,6 +299,11 @@ const DEFS = [
     tags: ['posições altas', 'ponto de aumento', 'colcheias', 'Dó maior', 'dinâmica'],
     notation: 'C6h B5q. F#5e | A5q G5q F5q D5q | C5h E5q G4e. D5s | E5q C4e E4e G4e C5e E5e G5e | C6h B5q. F#5e | A5q G5q F5q D5q | C5h E5q D5e. E5s | (D5h C5q) rq',
     harmony: ['C', 'G', 'C', 'C', 'C', 'G', 'C', 'G'],
+    // acompanhamento de piano lido da partitura de piano: acordes que sustentam a fanfarra (mão direita) e baixo em oitavas/quintas (esquerda)
+    piano: {
+      rh: 'E5+G5+C6h D5+G5+B5q. D5+F#5+A5e | D5+F#5+A5q B4+D5+G5q B4+D5+F5q G4+B4+D5q | C5h E5q G4e. D5+F4s | G4+E5q rq rh | E5+G5+C6h D5+G5+B5q. D5+F#5+A5e | D5+F#5+A5q B4+D5+G5q B4+D5+F5q G4+B4+D5q | C5h E5q D5+F4e. E5s | D5+F4h C5+E4q rq',
+      lh: 'C2+G2h G2+D3q. G2+D3e | D3+A3q G2+D3q G2+D3q G2+D3q | C2+G2h C4+G3q G3+B3q | C3+C4q rq rh | C2+G2h G2+D3q. G2+D3e | D3+A3q G2+D3q G2+D3q G2+D3q | C2+G2h C4+G3q G3+B3q | G2+D3h C3+G3q rq',
+    },
   },
 ];
 
