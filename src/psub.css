@@ -53,8 +53,8 @@ html.lite .psub-pill { -webkit-backdrop-filter: none; backdrop-filter: none; bac
    Sem ocupar espaço na tela; celular e toque continuam com ele sempre à vista. */
 @media (hover: hover) and (pointer: fine) and (min-width: 761px) {
   /* centralizado sob a aba que o chamou (--sub-x vem de ui/hoverSub.js) */
-  .psub { position: fixed; left: var(--sub-x, 50%); right: auto; width: max-content; max-width: calc(100vw - 16px); top: calc(var(--hud-h) + 6px); margin: 0; z-index: 60; align-items: flex-start; translate: -50% 0; }
-  .rd-tool { position: fixed; left: var(--sub-x, 50%); top: calc(var(--hud-h) + 6px); margin: 0; z-index: 60; translate: -50% 0; }
+  .psub { position: fixed; left: var(--sub-x, 50%); right: auto; width: max-content; max-width: calc(100vw - 16px); top: calc(var(--hud-h) - 2px); margin: 0; z-index: 60; align-items: flex-start; translate: -50% 0; }
+  .rd-tool { position: fixed; left: var(--sub-x, 50%); top: calc(var(--hud-h) - 2px); margin: 0; z-index: 60; translate: -50% 0; }
   .psub-pill, .rd-tool {
     opacity: 0; transform: translateY(-8px) scale(.98); visibility: hidden; pointer-events: none;
     transition: opacity .16s var(--ease-out), transform .2s var(--ease-out), visibility 0s .2s;
@@ -65,3 +65,14 @@ html.lite .psub-pill { -webkit-backdrop-filter: none; backdrop-filter: none; bac
   }
   html.lite .psub-pill, html.lite .rd-tool { transition: none; }
 }
+
+/* Leitura | Solfejo: mesma pílula do submenu do Praticar (arredondada, vidro, botões em pílula) */
+.rd-tool {
+  gap: 2px; padding: 4px; border-radius: var(--r-pill); background: var(--glass); border: 1px solid var(--line); box-shadow: var(--lift);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3);
+}
+.rd-tool .seg-btn { min-height: 38px; padding: 0 16px; border-radius: var(--r-pill); font-size: .9rem; }
+.rd-tool .seg-pill { border-radius: var(--r-pill); }
+.rd-tool .seg-btn:not(.active) { color: var(--muted); }
+.rd-tool .seg-btn:not(.active):hover { color: var(--ink); background: var(--brand-soft); }
+html.lite .rd-tool { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--card); box-shadow: none; }
