@@ -4,6 +4,9 @@
 const SUB = '.psub-pill, .rd-tool, .psub-list'; // o submenu e a lista de instrumentos (que fica solta no body)
 const HOVER = '(hover: hover) and (pointer: fine) and (min-width: 761px)';
 
+// o submenu de cada aba: só vale quando ele já está na tela (na troca de aba, a tela antiga ainda fica ali por um instante)
+const OWN = { instrumento: '.psub-pill', leitura: '.rd-tool' };
+
 export function initHoverSub(nav, view, routes = ['instrumento', 'leitura']) {
   const mq = window.matchMedia(HOVER);
   let timer = 0;
@@ -25,16 +28,17 @@ export function initHoverSub(nav, view, routes = ['instrumento', 'leitura']) {
   };
   // o submenu pertence à tela aberta: só a aba ATIVA o chama (passar o mouse em outra aba não mostra o submenu da tela atual)
   const links = [...nav.querySelectorAll('a')].filter((a) => routes.includes(a.dataset.route));
-  const onActive = (a) => a.classList.contains('active');
+  const mine = (a) => a.classList.contains('active') && !!view.querySelector(OWN[a.dataset.route]);
   links.forEach((a) => {
-    a.addEventListener('mouseenter', () => { if (onActive(a)) { anchor(a); open(); } });
+    a.addEventListener('mouseenter', () => { if (mine(a)) { anchor(a); open(); } });
     a.addEventListener('mouseleave', later);
-    a.addEventListener('focus', () => { if (onActive(a) && a.matches(':focus-visible')) { anchor(a); open(); } });
+    a.addEventListener('focus', () => { if (mine(a) && a.matches(':focus-visible')) { anchor(a); open(); } });
     a.addEventListener('blur', later);
   });
-  // clicou numa aba e o mouse continua sobre ela: ela acabou de ficar ativa, então o submenu da nova tela aparece
-  const refresh = () => { const a = links.find((x) => onActive(x) && x.matches(':hover')); if (a) { anchor(a); open(); } };
-  new MutationObserver(refresh).observe(nav, { attributes: true, attributeFilter: ['class'], subtree: true });
+  // clicou noutra aba com o mouse sobre ela: o submenu antigo some na hora (ele pertence à tela que está saindo) e o da tela nova
+  // só aparece quando ela monta (senão apareceria o submenu errado, sob a aba nova, antes do certo)
+  const refresh = () => { const a = links.find((x) => mine(x) && x.matches(':hover')); if (a) { anchor(a); open(); } };
+  new MutationObserver(() => { clearTimeout(timer); set(false); refresh(); }).observe(nav, { attributes: true, attributeFilter: ['class'], subtree: true });
   new MutationObserver(refresh).observe(view, { childList: true });
   document.addEventListener('mouseover', (e) => { if (e.target.closest?.(SUB)) open(); });
   document.addEventListener('mouseout', (e) => { if (e.target.closest?.(SUB) && !e.relatedTarget?.closest?.(SUB)) later(); });
