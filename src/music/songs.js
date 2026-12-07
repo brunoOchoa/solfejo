@@ -267,6 +267,25 @@ const DEFS = [
     harmony: ['D', 'D', 'D', 'A', 'D', 'D', 'D', 'A', 'D', 'G', 'A', 'A', 'D', 'D', 'D', 'A'],
     piano: ANDANTINO_PIANO,
   },
+  {
+    id: 'andante-sol',
+    volume: 1,
+    title: 'Andante',
+    pt: 'Andante (melodia, Sol maior)',
+    origin: 'Transcrição para estudo da melodia (confira os direitos antes de divulgar)',
+    level: 2,
+    keyN: 1, // Sol maior: 1 sustenido
+    meter: [3, 4],
+    tempo: 72,
+    tags: ['1ª posição', 'legato', 'Sol maior', 'dinâmica'],
+    notation: [
+      '(B4h C5q) | (B4q E5q C5q) | (B4q G4q A4q) | (B4h G4q) | (E4h C5q) | (B4q A4q G4q) | (G4q F#4q G4q) | F#4h.',
+      '(B4h C5q) | (B4q E5q D5q) | (B4q G4q A4q) | (B4h G4q) | (E4h C5q) | (B4q A4q G4q) | (G4h F#4q) | E4h.',
+      '(B4h F#4q) | (G4h E4q) | (C5q E5q C5q) | (B4h G4q) | (D5h A4q) | (B4h D5q) | (E5q G5q F#5q) | B4h.',
+      '(B4h C5q) | (B4q E5q C5q) | (B4q G4q A4q) | (B4h G4q) | (E4h C5q) | (B4q A4q G4q) | (G4h F#4q) | E4h.',
+    ].join(' | '),
+    harmony: ['G', 'C', 'G', 'D', 'C', 'G', 'D', 'D', 'G', 'C', 'G', 'D', 'C', 'G', 'Em', 'G', 'G', 'C', 'C', 'G', 'D', 'G', 'Em', 'G', 'G', 'C', 'G', 'D', 'C', 'G', 'Em', 'G'],
+  },
 ];
 
 export const SONGS = DEFS.map(buildSong);
