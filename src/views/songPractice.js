@@ -75,7 +75,7 @@ export function mountSong(root, { defaults, remount }) {
   const exMode = cfg.area === 'exercises';
   const volumes = exMode ? [] : volumesOf(SONGS); // com 2 ou mais volumes aparece o filtro "Volume"
   const volumeOf = (x) => x.volume ?? 1;
-  const catalog = exMode ? EXERCISES : SONGS.filter((x) => cfg.songVolume === 'all' || String(volumeOf(x)) === String(cfg.songVolume));
+  const catalog = () => (exMode ? EXERCISES : SONGS.filter((x) => cfg.songVolume === 'all' || String(volumeOf(x)) === String(cfg.songVolume))); // função: o filtro de volume muda com a tela aberta
   const idKey = exMode ? 'exId' : 'songId';
   const accomp = () => (exMode ? (cfg.songAccomp === 'none' ? 'none' : 'click') : cfg.songAccomp);
   const song = () => (exMode ? getExercise(cfg.exId) : getSong(cfg.songId));
@@ -885,7 +885,7 @@ export function mountSong(root, { defaults, remount }) {
         : null,
       field(exMode ? 'Exercício' : 'Música', exMode
         ? select(exerciseFamilies().map((s) => [s.id, `${s.title} · ${s.pt}`]), variantsOf(song())[0].id, (v) => update({ exId: v, songTempo: 0, songRange: 'all' }))
-        : select(catalog.map((s) => [s.id, `${s.title} · ${s.pt}`]), cfg[idKey], (v) => update({ [idKey]: v, songTempo: 0, songRange: 'all' }))),
+        : select(catalog().map((s) => [s.id, `${s.title} · ${s.pt}`]), cfg[idKey], (v) => update({ [idKey]: v, songTempo: 0, songRange: 'all' }))),
       exMode && variantsOf(song()).length > 1 ? field('Figura do tempo', select(variantsOf(song()).map((s) => [s.id, s.variant]), cfg.exId, (v) => update({ exId: v, songTempo: 0, songRange: 'all' }))) : null,
       field('Acompanhamento', exMode ? select(ACCOMP_EX, accomp(), (v) => update({ songAccomp: v })) : select(ACCOMP, cfg.songAccomp, (v) => update({ songAccomp: v }))),
       tempoField,
@@ -953,7 +953,7 @@ export function mountSong(root, { defaults, remount }) {
     Object.assign(cfg, patch);
     persist();
     if (patch.offset !== undefined && profile) saveProfile(profile.key, { offset: patch.offset });
-    if (idKey in patch || 'songRange' in patch) buildQuick();
+    if (idKey in patch || 'songRange' in patch || 'songVolume' in patch) buildQuick();
     paintTabs();
     buildSettings();
     if ('songTempo' in patch && patch.songTempo === 0) tempoSlider.set?.(tempo());
