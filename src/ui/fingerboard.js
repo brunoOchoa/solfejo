@@ -109,7 +109,9 @@ export function createFingerboard({ position = '1' } = {}) {
     // o nome aparece uma vez só: não na corda solta (o nome da corda está à esquerda) e não repetido no alvo/próxima, que ficam sobre a escala
     const dup = !cls.includes('fb-ghost') && scaleNow.has(key);
     if (label && sp.finger !== 0 && !dup) {
-      g.append(sv('text', { x: sp.x, y: sp.y - r - 5, class: `fb-note${hotNow.has(key) && cls.includes('fb-ghost') ? ' hot' : ''}`, 'text-anchor': 'middle' }, nameOf(midi)));
+      // o círculo do alvo pulsa (cresce ~16%) e tem contorno grosso: o nome sobe mais, para ficar acima dele e não coberto
+      const gap = cls.includes('fb-target') ? Math.ceil(r * 0.2) + 9 : cls.includes('fb-next') ? 8 : 5;
+      g.append(sv('text', { x: sp.x, y: sp.y - r - gap, class: `fb-note${hotNow.has(key) && cls.includes('fb-ghost') ? ' hot' : ''}`, 'text-anchor': 'middle' }, nameOf(midi)));
     }
     layer.append(g);
     return g;
