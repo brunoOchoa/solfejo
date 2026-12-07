@@ -23,13 +23,19 @@ export function initHoverSub(nav, view, routes = ['instrumento', 'leitura']) {
     clearTimeout(timer);
     timer = setTimeout(() => (busy() ? later() : set(false)), 300);
   };
-  nav.querySelectorAll('a').forEach((a) => {
-    if (!routes.includes(a.dataset.route)) return;
-    a.addEventListener('mouseenter', () => { anchor(a); open(); });
+  // o submenu pertence à tela aberta: só a aba ATIVA o chama (passar o mouse em outra aba não mostra o submenu da tela atual)
+  const links = [...nav.querySelectorAll('a')].filter((a) => routes.includes(a.dataset.route));
+  const onActive = (a) => a.classList.contains('active');
+  links.forEach((a) => {
+    a.addEventListener('mouseenter', () => { if (onActive(a)) { anchor(a); open(); } });
     a.addEventListener('mouseleave', later);
-    a.addEventListener('focus', () => { if (a.matches(':focus-visible')) { anchor(a); open(); } });
+    a.addEventListener('focus', () => { if (onActive(a) && a.matches(':focus-visible')) { anchor(a); open(); } });
     a.addEventListener('blur', later);
   });
+  // clicou numa aba e o mouse continua sobre ela: ela acabou de ficar ativa, então o submenu da nova tela aparece
+  const refresh = () => { const a = links.find((x) => onActive(x) && x.matches(':hover')); if (a) { anchor(a); open(); } };
+  new MutationObserver(refresh).observe(nav, { attributes: true, attributeFilter: ['class'], subtree: true });
+  new MutationObserver(refresh).observe(view, { childList: true });
   document.addEventListener('mouseover', (e) => { if (e.target.closest?.(SUB)) open(); });
   document.addEventListener('mouseout', (e) => { if (e.target.closest?.(SUB) && !e.relatedTarget?.closest?.(SUB)) later(); });
   document.addEventListener('focusin', (e) => { if (e.target.closest?.(SUB) && e.target.matches(':focus-visible')) open(); });
