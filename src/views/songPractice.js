@@ -44,7 +44,6 @@ export const SONG_DEFAULTS = {
 const ACCOMP = [['both', 'Piano + metrônomo'], ['piano', 'Só piano'], ['click', 'Só metrônomo'], ['none', 'Sem acompanhamento']];
 const ACCOMP_EX = [['click', 'Com metrônomo'], ['none', 'Sem metrônomo']]; // exercícios não têm parte de piano
 // violino guia em "Tocar junto": a melodia tocando junto com você (o volume dele fica no controle de volume, como o do acompanhamento)
-const GUIDE = [['off', 'Desligado'], ['on', 'Ligado']];
 const guideOn = (cfg) => !!cfg.songGuide && cfg.songGuide !== 'off'; // aceita o valor antigo 'soft'
 const MODES = [['listen', 'Ouvir'], ['follow', 'Guiado'], ['timed', 'Tocar junto']];
 const PROGRESS_KEY = 'songs.progress';
@@ -87,12 +86,14 @@ export function mountSong(root, { defaults, remount }) {
   loadBank('piano');
 
   // ---- trecho (compassos) --------------------------------------------------------------------
-  const ranges = () => {
-    const s = song();
-    const out = [['all', `Música toda (${s.bars} compassos)`]];
-    for (let a = 1; a <= s.bars; a += 4) { const b = Math.min(s.bars, a + 3); out.push([`${a}-${b}`, `Compassos ${a} a ${b}`]); }
-    return out;
+  /** Trecho escolhido: [primeiro, último] compasso (1 a N). 'all' = música toda. */
+  const rangeNums = () => {
+    const n = song().bars;
+    if (cfg.songRange === 'all') return [1, n];
+    const [a, b] = String(cfg.songRange).split('-').map(Number);
+    return [Math.min(n, Math.max(1, a || 1)), Math.min(n, Math.max(1, b || n))];
   };
+  const rangeLabel = () => { const [a, b] = rangeNums(); return a === b ? `Compasso ${a}` : `Compassos ${a} a ${b}`; };
   const rangeBars = () => {
     const s = song();
     if (cfg.songRange === 'all') return [0, s.bars - 1];
@@ -366,7 +367,7 @@ export function mountSong(root, { defaults, remount }) {
     fill(chips,
       h('span', { class: 'info-chip', text: s.title }),
       h('span', { class: 'info-chip', text: `${s.meter[0]}/${s.meter[1]} · ${tempo()} bpm` }),
-      cfg.songRange !== 'all' ? h('span', { class: 'info-chip', text: ranges().find((r) => r[0] === cfg.songRange)?.[1] ?? '' }) : null,
+      cfg.songRange !== 'all' ? h('span', { class: 'info-chip', text: rangeLabel() }) : null,
       pr ? h('span', { class: 'info-chip', title: `Melhor resultado: ${Math.round(pr.best * 100)}%`, text: `${'★'.repeat(pr.stars)}${'☆'.repeat(3 - pr.stars)}` }) : null,
     );
   }
@@ -853,6 +854,26 @@ export function mountSong(root, { defaults, remount }) {
     format: (v) => `${v} bpm`, onChange: (v) => update({ songTempo: v }),
   });
   const tempoField = field('Andamento', tempoSlider.el);
+  /** Trecho livre: "Compassos [de] a [até]". Valores fora da música ou invertidos são ajustados. */
+  function rangeField() {
+    const n = song().bars;
+    const [a, b] = rangeNums();
+    const mk = (v, label) => h('input', { type: 'number', class: 'rng-in', min: 1, max: n, value: v, inputmode: 'numeric', 'aria-label': label });
+    const from = mk(a, 'Primeiro compasso');
+    const to = mk(b, 'Último compasso');
+    const apply = (changed) => {
+      let x = Math.round(Number(from.value)) || 1;
+      let y = Math.round(Number(to.value)) || n;
+      x = Math.min(n, Math.max(1, x)); y = Math.min(n, Math.max(1, y));
+      if (x > y) { if (changed === from) y = x; else x = y; }
+      from.value = x; to.value = y;
+      const v = x === 1 && y === n ? 'all' : `${x}-${y}`;
+      if (v !== cfg.songRange) update({ songRange: v });
+    };
+    from.onchange = () => apply(from);
+    to.onchange = () => apply(to);
+    return h('div', { class: 'field rng', role: 'group', 'aria-label': 'Trecho (compassos)' }, h('span', { text: `Compassos (1 a ${n})` }), h('div', { class: 'rng-row' }, from, h('i', { text: 'a' }), to));
+  }
   function buildQuick() {
     rows.set(
       [
@@ -869,8 +890,8 @@ export function mountSong(root, { defaults, remount }) {
       field('Acompanhamento', exMode ? select(ACCOMP_EX, accomp(), (v) => update({ songAccomp: v })) : select(ACCOMP, cfg.songAccomp, (v) => update({ songAccomp: v }))),
       tempoField,
       ],
-      [field('Trecho', select(ranges(), cfg.songRange, (v) => update({ songRange: v }))),
-        field('Violino guia', select(GUIDE, guideOn(cfg) ? 'on' : 'off', (v) => update({ songGuide: v }))),
+      [rangeField(),
+        field('Violino guia', toggle(guideOn(cfg), (v) => update({ songGuide: v ? 'on' : 'off' }))),
         field('Som do violino', select([['violin', 'Solo VSCO'], ['violinSso', 'SSO · vibrato gravado'], ['violinSsoN', 'SSO · vibrato próprio']], vbank(), (v) => { save('pref.violinBank', v); setInstrument(v); loadBank(v); }))],
     );
   }
