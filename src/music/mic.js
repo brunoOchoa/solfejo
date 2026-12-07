@@ -187,7 +187,33 @@ export class Mic {
     this.engine = 'worklet';
   }
 
+  /**
+   * Grava a tomada (só no motor novo): o worker junta as amostras que já recebe para analisar. Devolve false se não der.
+   * stopRecording() → Promise<{ audio (Float32Array), sr, startPerf (hora performance.now() da 1ª amostra) } | null>.
+   */
+  startRecording({ maxSec = 600 } = {}) {
+    if (this.engine !== 'worklet' || !this.worker || !this.cc) return false;
+    this.worker.postMessage({ type: 'record', on: true, hop: this.cc.hop, maxSec });
+    this.recording = true;
+    return true;
+  }
+
+  stopRecording() {
+    if (!this.recording || !this.worker) return Promise.resolve(null);
+    this.recording = false;
+    return new Promise((res) => {
+      const to = setTimeout(() => { this.onTake = null; res(null); }, 3000);
+      this.onTake = (d) => {
+        clearTimeout(to);
+        this.onTake = null;
+        res(d.audio && this.clock ? { audio: d.audio, sr: d.sr, startPerf: this.clock.perfOf(d.startSec) } : null);
+      };
+      this.worker.postMessage({ type: 'record', on: false });
+    });
+  }
+
   onWorkerMsg(d) {
+    if (d.type === 'take') { this.onTake?.(d); return; }
     if (d.type !== 'frame' || !this.clock) return;
     const now = performance.now();
     const end = this.clock.perfOf(d.endSec);
@@ -210,6 +236,8 @@ export class Mic {
   }
 
   stopWorklet() {
+    this.onTake?.({ audio: null });
+    this.recording = false;
     clearInterval(this.clockTimer);
     this.clockTimer = 0;
     if (this.worker) { this.worker.onmessage = null; this.worker.onerror = null; this.worker.terminate(); }

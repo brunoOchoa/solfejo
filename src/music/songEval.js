@@ -65,3 +65,44 @@ export function evaluateSong({
 
 /** Estrelas da música: 3 a partir de 90% (e poucas notas erradas), 2 a partir de 70%, 1 a partir de 40%. */
 export const starsFor = (score) => (score >= 0.9 ? 3 : score >= 0.7 ? 2 : score >= 0.4 ? 1 : 0);
+
+const RANK = { perfect: 4, good: 3, ok: 2, wrong: 1, none: 0 };
+
+/**
+ * Junta a avaliação ao vivo com a reavaliação da gravação, nota a nota: fica a melhor das duas (a reavaliação só recupera notas
+ * que o microfone ao vivo perdeu ou confundiu; nunca piora uma nota). protect(idx) = true mantém a nota ao vivo (ex.: o piano do
+ * app tocava a mesma nota naquela hora — na gravação ela soaria mesmo sem o aluno). Retorna o formato de evaluateSong + recovered.
+ */
+export function mergeEvaluations(live, re, protect = () => false) {
+  let recovered = 0;
+  const results = live.results.map((r, i) => {
+    const b = re.results[i];
+    if (!r || !b || protect(i) || RANK[b.grade] <= RANK[r.grade]) return r;
+    if (RANK[r.grade] < RANK.ok) recovered++; // era erro/sem som e virou nota certa
+    return b;
+  });
+  const done = results.filter(Boolean);
+  const score = done.length ? done.reduce((s, r) => s + GRADE_POINTS[r.grade], 0) / done.length : 0;
+  const matched = done.filter((r) => r.deltaMs !== null && r.grade !== 'wrong');
+  return {
+    results, score, extra: live.extra, medianDelta: matched.length ? median(matched.map((r) => r.deltaMs)) : 0, matched: matched.length, recovered,
+  };
+}
+
+/**
+ * Quanto deslocar `other` (ataques de outro detector, { t, midi }) para bater com `ref` (os ao vivo): a mediana das diferenças
+ * entre pares com a mesma altura a até maxMs. Com menos de `min` pares, devolve null (quem chama usa um valor padrão).
+ */
+export function medianShift(ref, other, { maxMs = 150, min = 5 } = {}) {
+  const d = [];
+  for (const o of other) {
+    let best = null;
+    for (const r of ref) {
+      if (Math.round(r.midi) !== Math.round(o.midi)) continue;
+      const x = r.t - o.t;
+      if (Math.abs(x) <= maxMs && (best == null || Math.abs(x) < Math.abs(best))) best = x;
+    }
+    if (best != null) d.push(best);
+  }
+  return d.length >= min ? median(d) : null;
+}

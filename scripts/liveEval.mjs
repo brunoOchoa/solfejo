@@ -25,7 +25,7 @@ const FAST = buildSong({
 export const LIVE_SONGS = [...SONGS, FAST];
 
 /** Clique de metrônomo (agudo e curto) em cada tempo: vaza no microfone quando não se usa fone. */
-function addClicks(x, song, sr, amp) {
+export function addClicks(x, song, sr, amp) {
   const clock = beatClock(song.tempo, song.totalBeats, 0);
   for (let b = 0; b <= song.totalBeats; b++) {
     const a = Math.floor((LEAD + clock(b)) * sr);
@@ -63,7 +63,7 @@ export const LIVE_SCENARIOS = {
 };
 
 /** O que o aluno toca no cenário "notas erradas": uma nota em cada seis sai meio tom acima ou um tom abaixo. */
-function played(song) {
+export function played(song) {
   let k = 0;
   return {
     ...song,
@@ -76,7 +76,7 @@ function played(song) {
 }
 
 /** Notas que a partitura espera por volta da hora t (ms): a da vez e a próxima, como a tela de prática sabe. */
-function expectFor(song, sc = {}) {
+export function expectFor(song, sc = {}) {
   const clock = beatClock(song.tempo, song.totalBeats, sc.rubato || 0);
   const ns = song.events.filter((e) => !e.rest && !e.hidden).map((e) => ({ midi: e.midi, t0: (LEAD + clock(e.startBeat)) * 1000, t1: (LEAD + clock(e.startBeat + e.beats)) * 1000 }));
   return (t) => {

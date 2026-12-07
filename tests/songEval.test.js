@@ -59,3 +59,25 @@ test('estrelas', () => {
   assert.equal(starsFor(0.5), 1);
   assert.equal(starsFor(0.2), 0);
 });
+
+import { mergeEvaluations } from '../src/music/songEval.js';
+
+test('mergeEvaluations: fica a melhor nota de cada uma, nunca piora; protect mantém a ao vivo', () => {
+  const g = (grade) => ({ grade, cents: 0, deltaMs: grade === 'none' ? null : 0, played: 60 });
+  const live = { results: [g('perfect'), g('none'), g('wrong'), null, g('good'), g('none')], extra: 2 };
+  const re = { results: [g('ok'), g('perfect'), g('good'), null, g('none'), g('perfect')] };
+  const m = mergeEvaluations(live, re, (i) => i === 5);
+  assert.deepEqual(m.results.map((r) => r?.grade ?? null), ['perfect', 'perfect', 'good', null, 'good', 'none']);
+  assert.equal(m.recovered, 2);
+  assert.equal(m.extra, 2);
+  assert.ok(m.score > 0.6 && m.score < 0.8);
+});
+
+import { medianShift } from '../src/music/songEval.js';
+
+test('medianShift: alinha os ataques de outro detector pelos pares de mesma altura; poucos pares → null', () => {
+  const live = [60, 62, 64, 65, 67, 69].map((m, i) => ({ t: 1000 + i * 500, midi: m }));
+  const other = live.map((o) => ({ t: o.t + 47, midi: o.midi })).concat([{ t: 1010, midi: 48 }]); // + uma nota do piano
+  assert.equal(medianShift(live, other), -47);
+  assert.equal(medianShift(live.slice(0, 3), other.slice(0, 3)), null);
+});

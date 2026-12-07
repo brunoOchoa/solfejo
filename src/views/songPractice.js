@@ -7,7 +7,7 @@ import {
   SONGS, getSong, volumesOf, EXERCISES, getExercise, exerciseFamilies, variantsOf,
 } from '../music/songs.js';
 import { renderSong } from '../render/songStaff.js';
-import { evaluateSong, starsFor } from '../music/songEval.js';
+import { evaluateSong, starsFor, mergeEvaluations } from '../music/songEval.js';
 import { Mic } from '../music/mic.js';
 import {
   NoteDetector, INSTRUMENT_PROFILES, TIMING_RIGOR, centsOff,
@@ -107,6 +107,7 @@ export function mountSong(root, { defaults, remount }) {
 
   let run = null;
   let finished = null; // { ev, mode }
+  let rescoreToken = null; // reavaliação da gravação em andamento (uma nova tomada cancela a anterior)
   let raf = 0;
   let timers = [];
   let settingsOpen = false;
@@ -445,6 +446,7 @@ export function mountSong(root, { defaults, remount }) {
     clearTimers();
     stopAll();
     if (run?.timer) clearInterval(run.timer);
+    if (run?.recording) mic.stopRecording(); // tomada interrompida: a gravação é descartada
     run = null;
     holdFill.style.width = '0%';
     setRunning(false);
@@ -454,6 +456,7 @@ export function mountSong(root, { defaults, remount }) {
   }
   async function start() {
     if (run) return;
+    rescoreToken = null; // uma reavaliação ainda em curso só guarda o resultado ao vivo, sem mexer na tela
     finished = null;
     grades = {};
     details = {};
@@ -643,7 +646,7 @@ export function mountSong(root, { defaults, remount }) {
     const startPerf = perf0 + cb * b;
     const evs = rangeEvents();
     run = {
-      mode: 'timed', frames: [], evs, onsets: [], piano, countStart: perf0, startPerf, end: startPerf + (rangeBeats() + 0.9) * b, shown: -2, shownFinal: -2,
+      mode: 'timed', frames: [], evs, onsets: [], piano, recording: mic.active && mic.startRecording(), countStart: perf0, startPerf, end: startPerf + (rangeBeats() + 0.9) * b, shown: -2, shownFinal: -2,
     };
     detector.reset();
     board.reset();
@@ -653,10 +656,16 @@ export function mountSong(root, { defaults, remount }) {
     status.textContent = '';
     loop();
   }
-  const evalNow = (upTo) => evaluateSong({
-    events: run.evs, onsets: run.onsets, startMs: run.startPerf, beatMs: beatMs(), tolCents: cfg.tol ?? 40, rigor: cfg.rigor, offsetMs: cfg.offset,
-    extraMs: extraTolerance(profile?.saved?.std ?? 0), upTo,
+  const evalOpts = (r) => ({
+    events: r.evs, startMs: r.startPerf, beatMs: beatMs(), tolCents: cfg.tol ?? 40, rigor: cfg.rigor, offsetMs: cfg.offset,
+    extraMs: extraTolerance(profile?.saved?.std ?? 0),
   });
+  const evalNow = (upTo) => evaluateSong({ ...evalOpts(run), onsets: run.onsets, upTo });
+  /** O piano do app tocava a mesma nota durante esta nota? Então a gravação a teria mesmo sem o aluno: vale a avaliação ao vivo. */
+  const pianoBusy = (r, idx) => {
+    const e = r.evs.find((x) => x.idx === idx);
+    return !!e && (r.piano || []).some((p) => p.midi === e.midi && p.from < e.startBeat + e.beats && p.to > e.startBeat);
+  };
   function loop() {
     if (run?.mode !== 'timed') return;
     const now = performance.now();
@@ -709,11 +718,34 @@ export function mountSong(root, { defaults, remount }) {
     setRunning(false);
     badge.set();
     setFeedback(['', '']);
-    finished = { mode: 'timed', ev };
-    grades = {};
-    ev.results.forEach((x, i) => { if (x) { grades[i] = x.grade; details[i] = { cents: x.cents, ms: x.deltaMs }; } });
     setActive(-1);
-    drawStaff();
+    if (!r.recording) { presentTimed(r, ev, { save: true }); return; }
+    // Fase 3: mostra já o resultado ao vivo e, em seguida, confere a gravação com a rede Basic Pitch (só melhora notas perdidas)
+    const token = {};
+    rescoreToken = token;
+    const takeP = mic.stopRecording();
+    presentTimed(r, ev, { save: false, note: '⏳ Conferindo a gravação com mais precisão…' });
+    (async () => {
+      let final = ev;
+      let note = null;
+      try {
+        const take = await takeP;
+        if (take && token === rescoreToken) {
+          const { rescoreTake } = await import('../music/rescore.js');
+          const re = await Promise.race([rescoreTake(take, evalOpts(r), r.onsets), new Promise((_, no) => setTimeout(() => no(new Error('demorou')), 25000))]);
+          final = mergeEvaluations(ev, re, (i) => pianoBusy(r, i));
+          note = final.recovered
+            ? `✓ Conferido na gravação: ${final.recovered} nota${final.recovered === 1 ? '' : 's'} que o microfone perdeu ao vivo ${final.recovered === 1 ? 'foi recuperada' : 'foram recuperadas'}.`
+            : '✓ Conferido na gravação.';
+        }
+      } catch { /* sem rede/modelo: vale o resultado ao vivo */ }
+      if (token !== rescoreToken) { saveProgress(resultOf(r, ev), 'timed'); return; } // outra tomada começou: guarda a ao vivo, sem mexer na tela
+      rescoreToken = null;
+      presentTimed(r, final, { save: true, note });
+    })();
+  }
+  /** Resumo de uma avaliação "no tempo" para a tela de resultado. */
+  function resultOf(r, ev) {
     const done = ev.results.filter(Boolean);
     const cnt = (fn) => done.filter(fn).length;
     const onTime = cnt((x) => x.grade === 'perfect' || x.grade === 'good');
@@ -724,12 +756,21 @@ export function mountSong(root, { defaults, remount }) {
     const bad = new Map();
     r.evs.forEach((e) => { const x = ev.results[e.idx]; if (x && (x.grade === 'wrong' || x.grade === 'none')) bad.set(e.bar + 1, (bad.get(e.bar + 1) ?? 0) + 1); });
     const worst = [...bad.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([bar]) => bar).sort((a, b) => a - b);
-    status.textContent = `${song().title}: ${Math.round(ev.score * 100)}%`;
-    showResult({
+    return {
       score: ev.score, total: done.length, hits: onTime + late, cats: [[onTime, 'perfect', '✓', 'no tempo'], [late, 'ok', '~', 'fora do tempo'], [wrong, 'miss', '✗', 'outra nota'], [none, 'none', '—', 'sem som']],
       lines: [worst.length ? `Compassos para revisar: ${worst.join(', ')}` : 'Nenhum compasso com erro grave', ev.extra ? `+${ev.extra} toque${ev.extra === 1 ? '' : 's'} extra${ev.extra === 1 ? '' : 's'}` : null],
       med: ev.medianDelta,
-    }, 'timed');
+    };
+  }
+  function presentTimed(r, ev, { save, note = null }) {
+    finished = { mode: 'timed', ev };
+    grades = {};
+    ev.results.forEach((x, i) => { if (x) { grades[i] = x.grade; details[i] = { cents: x.cents, ms: x.deltaMs }; } });
+    drawStaff();
+    status.textContent = `${song().title}: ${Math.round(ev.score * 100)}%`;
+    const res = resultOf(r, ev);
+    if (note) res.lines.unshift(note);
+    showResult(res, 'timed', { save });
     resultBox.append(h('button', { class: 'btn', type: 'button', onclick: (e) => copyDiag(e.currentTarget, r, ev) }, '📋 Copiar diagnóstico'));
   }
   // relatório para entender o que o microfone ouviu em relação ao que era esperado (nota a nota)
@@ -752,7 +793,7 @@ export function mountSong(root, { defaults, remount }) {
   }
 
   // ---- resultado e progresso --------------------------------------------------------------------------------------
-  function showResult(res, kind) {
+  function showResult(res, kind, { save = true } = {}) {
     const pct = Math.round(res.score * 100);
     const stars = starsFor(res.score);
     const scoreEl = h('div', { class: 'big-score', text: '0%' });
@@ -765,6 +806,11 @@ export function mountSong(root, { defaults, remount }) {
       h('p', { class: 'hint', text: 'Cores na pauta: verde certa · âmbar fora do tempo · vermelho errada ou sem som. Sob cada nota: ¢ = cents (− baixo, + alto) e ms = tempo (− adiantado, + atrasado).' }),
     );
     celebrate(scoreEl, pct);
+    if (save) saveProgress(res, kind);
+  }
+  /** Guarda o resultado (melhor nota e estrelas da música, sessão para o Progresso). */
+  function saveProgress(res, kind) {
+    const stars = starsFor(res.score);
     const pr = load(PROGRESS_KEY, {});
     const old = pr[song().id] ?? { best: 0, stars: 0, plays: 0 };
     pr[song().id] = { best: Math.max(old.best, res.score), stars: Math.max(old.stars, stars), plays: old.plays + 1, last: Date.now() };
