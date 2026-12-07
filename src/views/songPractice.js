@@ -76,7 +76,7 @@ export function mountSong(root, { defaults, remount }) {
   const exMode = cfg.area === 'exercises';
   const volumes = exMode ? [] : volumesOf(SONGS); // com 2 ou mais volumes aparece o filtro "Volume"
   const volumeOf = (x) => x.volume ?? 1;
-  const catalog = exMode ? EXERCISES : SONGS.filter((x) => cfg.songVolume === 'all' || volumeOf(x) === Number(cfg.songVolume));
+  const catalog = exMode ? EXERCISES : SONGS.filter((x) => cfg.songVolume === 'all' || String(volumeOf(x)) === String(cfg.songVolume));
   const idKey = exMode ? 'exId' : 'songId';
   const accomp = () => (exMode ? (cfg.songAccomp === 'none' ? 'none' : 'click') : cfg.songAccomp);
   const song = () => (exMode ? getExercise(cfg.exId) : getSong(cfg.songId));
@@ -857,9 +857,9 @@ export function mountSong(root, { defaults, remount }) {
     rows.set(
       [
       !exMode
-        ? field('Volume', select([['all', 'Todos os volumes'], ...volumes.map((v) => [String(v), `Volume ${v}`])], String(cfg.songVolume ?? 'all'), (v) => {
-          const first = SONGS.find((x) => v === 'all' || volumeOf(x) === Number(v));
-          update({ songVolume: v, ...(first && !(v === 'all' || volumeOf(getSong(cfg.songId)) === Number(v)) ? { songId: first.id } : {}), songTempo: 0, songRange: 'all' });
+        ? field('Volume', select([['all', 'Todos os volumes'], ...volumes.map((v) => [String(v), typeof v === 'number' ? `Volume ${v}` : 'Outras músicas'])], String(cfg.songVolume ?? 'all'), (v) => {
+          const first = SONGS.find((x) => v === 'all' || String(volumeOf(x)) === String(v));
+          update({ songVolume: v, ...(first && !(v === 'all' || String(volumeOf(getSong(cfg.songId))) === String(v)) ? { songId: first.id } : {}), songTempo: 0, songRange: 'all' });
         }))
         : null,
       field(exMode ? 'Exercício' : 'Música', exMode

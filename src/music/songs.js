@@ -269,7 +269,7 @@ const DEFS = [
   },
   {
     id: 'andante-sol',
-    volume: 1,
+    volume: 'outros', // fora dos volumes do livro
     title: 'Andante',
     pt: 'Andante (melodia, Sol maior)',
     origin: 'Transcrição para estudo da melodia (confira os direitos antes de divulgar)',
@@ -290,7 +290,7 @@ const DEFS = [
 
 export const SONGS = DEFS.map(buildSong);
 /** Volumes presentes numa lista de músicas (números, em ordem). */
-export const volumesOf = (list) => [...new Set(list.map((x) => x.volume ?? 1))].sort((a, b) => a - b);
+export const volumesOf = (list) => [...new Set(list.map((x) => x.volume ?? 1))].sort((a, b) => (typeof a === 'number' ? a : Infinity) - (typeof b === 'number' ? b : Infinity)); // números primeiro; 'outros' por último
 export const getSong = (id) => SONGS.find((s) => s.id === id) ?? SONGS[0];
 
 // ---- exercícios técnicos (ligaduras, arcadas…) -------------------------------------------------------------------
