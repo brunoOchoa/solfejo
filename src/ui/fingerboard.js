@@ -25,9 +25,9 @@ const xOf = (cents) => X0 + K * stringFraction(cents);
 const yAt = (si, x) => NUT_Y[si] + (BR_Y[si] - NUT_Y[si]) * ((x - X0) / (X1 - X0));
 const FINGER_DOTS = [2, 4, 5, 7]; // semitons onde costumam ficar os dedos na 1ª posição
 
-/** midi (pode ser fracionário) → { x, y, string } na posição pedida, ou null se estiver abaixo do Sol grave. */
-function spot(midi, position) {
-  const pl = placeNote(midi, position);
+/** midi (pode ser fracionário) → { x, y, string, finger } na posição pedida, ou null se estiver abaixo do Sol grave. flat: escrita com bemol. */
+function spot(midi, position, flat = false) {
+  const pl = placeNote(midi, position, { flat });
   if (!pl) return null;
   const cents = (midi - VIOLIN_STRINGS.midis[pl.string]) * 100;
   const x = xOf(Math.max(0, cents));
@@ -45,6 +45,7 @@ export function createFingerboard({ position = '1' } = {}) {
   let nextMidi = null;
   let names = new Map(); // nome de cada nota como está na pauta (MIDI → nome); sem isso valeria sempre o nome com sustenido
   const nameOf = (m) => names.get(Math.round(m)) ?? pitchClassName(m);
+  const spotOf = (m) => spot(m, cfg.position, nameOf(m).includes('♭')); // o dedo segue a grafia da pauta (Mi♭ = 4º dedo, Ré♯ = 3º)
   let scale = []; // notas da escala mostradas no braço o tempo todo (guiado e metrônomo)
   let liveAct = [];
   let scaleNow = new Set(); // notas que já têm nome desenhado (escala ou fantasmas)
@@ -97,7 +98,7 @@ export function createFingerboard({ position = '1' } = {}) {
 
   // ---- camada dinâmica: escala fantasma, alvo, próxima, notas tocadas ----
   const ghost = (midi, { cls, label = true, r = 9 }) => {
-    const sp = spot(midi, cfg.position);
+    const sp = spotOf(midi);
     if (!sp) return;
     const g = sv('g', { class: cls });
     const key = Math.round(midi);
@@ -124,7 +125,7 @@ export function createFingerboard({ position = '1' } = {}) {
   let vbW = 520;
   function fit(midis) {
     let maxX = 0;
-    midis.forEach((m) => { const sp = spot(m, cfg.position); if (sp) maxX = Math.max(maxX, sp.x); });
+    midis.forEach((m) => { const sp = spotOf(m); if (sp) maxX = Math.max(maxX, sp.x); });
     const want = Math.max(520, Math.min(680, maxX + 90));
     if (want > vbW) {
       vbW = want;
@@ -145,7 +146,7 @@ export function createFingerboard({ position = '1' } = {}) {
       fit([...all, ...scaleSet, ...act.map((t) => t.midi), nxt?.midi, ...markers.map((m) => m.midi)].filter((m) => m != null));
       layer.replaceChildren();
       markers.forEach((mk) => {
-        const sp = spot(mk.midi, cfg.position);
+        const sp = spotOf(mk.midi);
         if (!sp) return;
         const c = sv('circle', {
           cx: sp.x, cy: sp.y, r: mk.extra ? 3.5 : 5, class: 'fb-mark', opacity: mk.extra ? 0.6 : 0.9,
@@ -166,7 +167,7 @@ export function createFingerboard({ position = '1' } = {}) {
 
     // cursor ao vivo
     const fresh = last && last.midi != null && now - last.t < 350;
-    const sp = fresh ? spot(last.midi, cfg.position) : null;
+    const sp = fresh ? spotOf(last.midi) : null;
     if (sp) {
       cursor.style.opacity = '1';
       cursor.style.transform = `translate(${sp.x}px, ${sp.y}px)`;

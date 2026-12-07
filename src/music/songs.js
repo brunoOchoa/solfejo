@@ -82,7 +82,7 @@ export function buildSong(def) {
     let t = bar * barBeats;
     m.items.forEach((it) => {
       const midi = it.rest ? null : midiOf(it.pitch);
-      const place = it.rest ? null : placeNote(midi, '1'); // dedilhado automático (1ª posição): corda e dedo
+      const place = it.rest ? null : placeNote(midi, '1', { flat: it.pitch.acc < 0 }); // dedilhado automático (1ª posição): corda e dedo, conforme a grafia
       events.push({
         idx: events.length, bar, startBeat: t, beats: it.beats, rest: it.rest, hidden: !!it.hidden, pitch: it.pitch ?? null, midi, string: place?.string ?? null, finger: place?.finger ?? null,
       });
