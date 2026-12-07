@@ -52,8 +52,9 @@ html.lite .psub-pill { -webkit-backdrop-filter: none; backdrop-filter: none; bac
 /* Computador: o submenu fica escondido e aparece, por cima da tela, com o mouse sobre a aba Praticar / Leitura e solfejo (ui/hoverSub.js).
    Sem ocupar espaço na tela; celular e toque continuam com ele sempre à vista. */
 @media (hover: hover) and (pointer: fine) and (min-width: 761px) {
-  .psub { position: fixed; left: 0; right: 0; top: calc(var(--hud-h) + 6px); margin: 0; z-index: 60; align-items: flex-start; }
-  .rd-tool { position: fixed; left: 50%; top: calc(var(--hud-h) + 6px); margin: 0; z-index: 60; translate: -50% 0; }
+  /* centralizado sob a aba que o chamou (--sub-x vem de ui/hoverSub.js) */
+  .psub { position: fixed; left: var(--sub-x, 50%); right: auto; width: max-content; max-width: calc(100vw - 16px); top: calc(var(--hud-h) + 6px); margin: 0; z-index: 60; align-items: flex-start; translate: -50% 0; }
+  .rd-tool { position: fixed; left: var(--sub-x, 50%); top: calc(var(--hud-h) + 6px); margin: 0; z-index: 60; translate: -50% 0; }
   .psub-pill, .rd-tool {
     opacity: 0; transform: translateY(-8px) scale(.98); visibility: hidden; pointer-events: none;
     transition: opacity .16s var(--ease-out), transform .2s var(--ease-out), visibility 0s .2s;

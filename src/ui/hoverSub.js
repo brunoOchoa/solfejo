@@ -11,15 +11,23 @@ export function initHoverSub(nav, view, routes = ['instrumento', 'leitura']) {
   // fica aberto enquanto a lista de instrumentos está aberta ou o foco do teclado está no submenu
   const busy = () => !!document.querySelector('.psub-list:not(.out)') || !!view.querySelector('.psub-pill:has(:focus-visible), .rd-tool:has(:focus-visible)');
   const open = () => { clearTimeout(timer); if (mq.matches) set(true); };
+  // o submenu abre centralizado sob a aba que o chamou (e nunca sai da tela)
+  const anchor = (a) => {
+    const r = a.getBoundingClientRect();
+    const sub = view.querySelector('.psub-pill, .rd-tool');
+    const half = (sub?.offsetWidth ?? 0) / 2 + 8;
+    const x = Math.max(half, Math.min(window.innerWidth - half, r.left + r.width / 2));
+    document.body.style.setProperty('--sub-x', `${Math.round(x)}px`);
+  };
   const later = () => {
     clearTimeout(timer);
     timer = setTimeout(() => (busy() ? later() : set(false)), 300);
   };
   nav.querySelectorAll('a').forEach((a) => {
     if (!routes.includes(a.dataset.route)) return;
-    a.addEventListener('mouseenter', open);
+    a.addEventListener('mouseenter', () => { anchor(a); open(); });
     a.addEventListener('mouseleave', later);
-    a.addEventListener('focus', () => { if (a.matches(':focus-visible')) open(); });
+    a.addEventListener('focus', () => { if (a.matches(':focus-visible')) { anchor(a); open(); } });
     a.addEventListener('blur', later);
   });
   document.addEventListener('mouseover', (e) => { if (e.target.closest?.(SUB)) open(); });
