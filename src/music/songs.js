@@ -286,6 +286,20 @@ const DEFS = [
     ].join(' | '),
     harmony: ['G', 'C', 'G', 'D', 'C', 'G', 'D', 'D', 'G', 'C', 'G', 'D', 'C', 'G', 'Em', 'G', 'G', 'C', 'C', 'G', 'D', 'G', 'Em', 'G', 'G', 'C', 'G', 'D', 'C', 'G', 'Em', 'G'],
   },
+  {
+    id: 'marcha-nupcial',
+    volume: 'outros', // fora dos volumes do livro
+    title: 'Marcha Nupcial',
+    pt: 'Marcha Nupcial (Mendelssohn, trecho do violino)',
+    origin: 'Mendelssohn, Sonho de uma noite de verão (domínio público); trecho do violino transcrito de uma partitura, confira com ela',
+    level: 3,
+    keyN: 0, // Dó maior
+    meter: [4, 4],
+    tempo: 120,
+    tags: ['posições altas', 'ponto de aumento', 'colcheias', 'Dó maior', 'dinâmica'],
+    notation: 'C6h B5q. F#5e | A5q G5q F5q D5q | C5h E5q G4e. D5s | E5q C4e E4e G4e C5e E5e G5e | C6h B5q. F#5e | A5q G5q F5q D5q | C5h E5q D5e. E5s | (D5h C5q) rq',
+    harmony: ['C', 'G', 'C', 'C', 'C', 'G', 'C', 'G'],
+  },
 ];
 
 export const SONGS = DEFS.map(buildSong);
