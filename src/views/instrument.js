@@ -38,7 +38,7 @@ import { openAudioPanel } from '../ui/audioPanel.js';
 import { openEchoCalibration } from '../ui/echoCalibration.js';
 import {
   createPracticeBar, createExerciseRows, iconButton, micGroup, staffOnlyButton, kbd } from '../ui/practiceBar.js';
-import { activeProfile, saveProfile, calStats, extraTolerance, clickLeak, leakText } from '../music/audioProfile.js';
+import { activeProfile, practiceNotice, saveProfile, calStats, extraTolerance, clickLeak, leakText } from '../music/audioProfile.js';
 import { mountChords, wantsChords, CHORD_DEFAULTS } from './chordPractice.js';
 import { mountSong, SONG_DEFAULTS } from './songPractice.js';
 import { createPracticeNav } from '../ui/practiceNav.js';
@@ -190,7 +190,7 @@ function mountNotes(root, { remount }) {
     if (run?.mode === 'calib' && out.shown != null) run.lastVoiced = performance.now();
     graph.push({ t: out.t - (timedView ? cfg.offset : 0), midi: rawView ? out.shown : out.midi });
     onFrame(out);
-  }, prof().mic);
+  }, prof().mic, { fast: true });
 
   async function ensureMic() {
     if (!mic.active) {
@@ -219,7 +219,7 @@ function mountNotes(root, { remount }) {
     profile = await activeProfile(mic);
     const saved = profile.saved;
     if (saved && saved.offset !== cfg.offset) { cfg.offset = saved.offset; persist(); buildSettings(); paintTabs(); } // cada aparelho com a sua latência
-    meter.setNotice(saved ? '' : 'Sem calibração para este aparelho');
+    meter.setNotice(practiceNotice(profile));
     if (mic.fellBack) graph.setMessage('A entrada escolhida não está disponível: usando a padrão do sistema.');
   }
   mic.onEnded = () => { drawMicButton(); meter.setNotice(''); graph.setMessage('O microfone foi desconectado. Ligue de novo.'); };

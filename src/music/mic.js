@@ -4,14 +4,20 @@
 import { getCtx } from './audio.js';
 import { getPrefInput, setPrefInput, getPrefEngine } from './audioProfile.js';
 import {
-  WINDOW, hopFor, workletSource, analyzeBlock, ClockMap, FrameStats,
+  captureConfig, workletSource, analyzeBlock, ClockMap, FrameStats, ATK_MS,
 } from './captureCore.js';
 
 export class Mic {
-  /** detect: opções do detector (minFreq/maxFreq…); pode ser trocado a qualquer momento em `mic.detect`. */
-  constructor(onFrame, detect = {}) {
+  /**
+   * detect: opções do detector (minFreq/maxFreq…); pode ser trocado a qualquer momento em `mic.detect`.
+   * fast: captura rápida para a prática de instrumento (janela pela faixa do instrumento e uma leitura a cada 10 ms);
+   * sem ela, janela de 4096 e ~30 ms (afinador e canto: leitura mais calma e precisa).
+   */
+  constructor(onFrame, detect = {}, { fast = false } = {}) {
     this.onFrame = onFrame;
     this._detect = detect;
+    this.fast = fast;
+    this.cc = null; // { win, hop } em uso
     this._noPitch = false;
     this.stream = null;
     this.timer = 0;
@@ -32,7 +38,29 @@ export class Mic {
 
   get detect() { return this._detect; }
 
-  set detect(v) { this._detect = v; this.worker?.postMessage({ type: 'config', detect: v }); }
+  set detect(v) {
+    this._detect = v;
+    this.worker?.postMessage({ type: 'config', detect: v });
+    if (this.stream) this.applyConfig(getCtx());
+  }
+
+  /** Janela e passo para o instrumento atual; com o mic ligado, troca sem reiniciar. */
+  applyConfig(ctx) {
+    const cc = captureConfig(ctx.sampleRate, this._detect, { fast: this.fast });
+    const changed = !this.cc || cc.win !== this.cc.win || cc.hop !== this.cc.hop;
+    this.cc = cc;
+    // o bloco analisado termina agora: o centro dele é meia janela no passado
+    this.lagMs = (cc.win / 2 / ctx.sampleRate) * 1000;
+    this.hopMs = (cc.hop / ctx.sampleRate) * 1000;
+    if (!changed) return;
+    this.node?.port.postMessage({ cfg: cc });
+    if (this.analyser) {
+      this.analyser.fftSize = cc.win;
+      this.buf = new Float32Array(cc.win);
+      clearInterval(this.timer);
+      this.timer = setInterval(() => this.tick(), Math.max(16, this.hopMs));
+    }
+  }
 
   get active() {
     return !!this.stream;
@@ -83,8 +111,8 @@ export class Mic {
     }
     const ctx = getCtx();
     this.source = ctx.createMediaStreamSource(this.stream);
-    // o bloco analisado termina agora e tem ~85 ms: o centro dele é ~metade disso no passado
-    this.lagMs = (WINDOW / 2 / ctx.sampleRate) * 1000;
+    this.cc = null;
+    this.applyConfig(ctx);
     this.frameStats = new FrameStats();
     this.engine = null;
     this.engineNote = '';
@@ -111,7 +139,7 @@ export class Mic {
     }
     if (!this.stream) throw new Error('parado');
     const node = new AudioWorkletNode(ctx, 'solfejo-capture', {
-      numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 2, channelCountMode: 'explicit', processorOptions: { win: WINDOW, hop: hopFor(ctx.sampleRate) },
+      numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 2, channelCountMode: 'explicit', processorOptions: { win: this.cc.win, hop: this.cc.hop },
     });
     const chan = new MessageChannel();
     node.port.postMessage({ port: chan.port1 }, [chan.port1]);
@@ -155,7 +183,7 @@ export class Mic {
     if (this.gotFirst) { this.gotFirst(); this.gotFirst = null; }
     if (!this._noPitch) {
       this.onFrame({
-        rms: d.rmsLow, t: end - this.lagMs, freq: d.freq, clarity: d.clarity,
+        rms: d.rmsLow, t: end - this.lagMs, freq: d.freq, clarity: d.clarity, rmsAtk: d.rmsAtk, tAtk: end - ATK_MS / 2,
       });
     }
   }
@@ -186,12 +214,12 @@ export class Mic {
   // ---- motor clássico: AnalyserNode + setInterval ---------------------------------------------
   startLegacy(ctx) {
     this.analyser = ctx.createAnalyser();
-    this.analyser.fftSize = WINDOW;
+    this.analyser.fftSize = this.cc.win;
     this.source.connect(this.analyser); // não conecta ao destino: evita microfonia
-    this.buf = new Float32Array(WINDOW);
+    this.buf = new Float32Array(this.cc.win);
     this.frameStats.reset();
     this.engine = 'analyser';
-    this.timer = setInterval(() => this.tick(), 30);
+    this.timer = setInterval(() => this.tick(), Math.max(16, this.hopMs));
   }
 
   tick() {
@@ -202,7 +230,7 @@ export class Mic {
     this.frameStats.add(now, 0);
     if (this._noPitch) return;
     this.onFrame({
-      rms: a.rmsLow, t: now - this.lagMs, freq: a.freq, clarity: a.clarity,
+      rms: a.rmsLow, t: now - this.lagMs, freq: a.freq, clarity: a.clarity, rmsAtk: a.rmsAtk, tAtk: now - ATK_MS / 2,
     });
   }
 

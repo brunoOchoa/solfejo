@@ -31,10 +31,10 @@ const spread = (a) => Math.max(...a) - Math.min(...a);
  */
 export class NoteDetector {
   constructor({
-    minClarity = 0.85, confirm = 3, maxSpread = 0.8, releaseMs = 140, changeSemis = 0.55, attackRatio = 2.2, attackMin = 0.01,
+    minClarity = 0.85, confirm = 3, confirmMs = 30, maxSpread = 0.8, releaseMs = 140, changeSemis = 0.55, attackRatio = 2.2, attackMin = 0.01,
   } = {}) {
     Object.assign(this, {
-      minClarity, confirm, maxSpread, releaseMs, changeSemis, attackRatio, attackMin,
+      minClarity, confirm, confirmMs, maxSpread, releaseMs, changeSemis, attackRatio, attackMin,
     });
     this.reset();
   }
@@ -47,25 +47,43 @@ export class NoteDetector {
     this.attack = null;
     this.lastOnsetT = -Infinity;
     this.cur = null;
+    this.lastT = -Infinity;
+    this.dt = 0;
+  }
+
+  /**
+   * Leituras exigidas para firmar uma nota: pelo menos `confirm`, e o bastante para cobrir `confirmMs` no passo que a captura
+   * estiver usando (medido pelos próprios quadros): 3 no passo de 30 ms, 4 no de 10 ms.
+   */
+  get need() {
+    return this.confirmMs && this.dt ? Math.max(this.confirm, Math.round(this.confirmMs / this.dt) + 1) : this.confirm;
   }
 
   trackEnergy(frame) {
-    if (frame.rms == null) return;
+    // com o volume curto (últimos ~20 ms, se a captura mandar), o vale entre duas arcadas aparece: compara com 25–150 ms antes;
+    // com o volume da janela inteira (longa), compara com 90–200 ms antes. Um platô (nota sustentada) não conta como ataque.
+    const short = frame.rmsAtk != null;
+    const rms = short ? frame.rmsAtk : frame.rms;
+    if (rms == null) return;
+    const t = short && frame.tAtk != null ? frame.tAtk : frame.t;
+    const [a0, a1] = short ? [25, 150] : [90, 200];
     const h = this.rmsHist;
-    // compara com ~90–200 ms atrás: um platô (nota sustentada) não conta como ataque; um novo ataque sim
-    const older = h.filter((x) => frame.t - x.t >= 90 && frame.t - x.t <= 200).map((x) => x.r);
+    const older = h.filter((x) => t - x.t >= a0 && t - x.t <= a1).map((x) => x.r);
     if (older.length) {
       const base = Math.min(...older);
-      if (frame.rms >= Math.max(this.attackMin, base * this.attackRatio) && frame.t - this.lastOnsetT > 180
-        && (!this.attack || frame.t - this.attack.t > 200)) {
-        this.attack = { t: frame.t };
+      if (rms >= Math.max(this.attackMin, base * this.attackRatio) && t - this.lastOnsetT > 180
+        && (!this.attack || t - this.attack.t > 200)) {
+        this.attack = { t };
       }
     }
-    h.push({ t: frame.t, r: frame.rms });
-    if (h.length > 12) h.shift();
+    h.push({ t, r: rms });
+    while (h.length && t - h[0].t > 260) h.shift(); // guarda ~250 ms, seja qual for o passo
   }
 
   update(frame) {
+    const dt = frame.t - this.lastT;
+    if (dt > 0 && dt < 100) this.dt = this.dt ? this.dt * 0.9 + dt * 0.1 : dt;
+    this.lastT = frame.t;
     this.trackEnergy(frame);
     const voiced = frame.freq && frame.clarity >= this.minClarity;
     if (!voiced) {
@@ -76,13 +94,13 @@ export class NoteDetector {
     this.lastVoicedT = frame.t;
     const m = midiFromFreq(frame.freq);
     this.buf.push({ t: frame.t, m });
-    if (this.buf.length > 12) this.buf.shift();
+    if (this.buf.length > 48) this.buf.shift();
     const shown = median(this.buf.slice(-3).map((x) => x.m)); // altura "crua", para o gráfico (sem esperar confirmação)
 
-    let need = this.confirm;
+    let { need } = this;
     if (this.active) {
       const d = Math.abs(m - this.active.midi);
-      if ([12, 19, 24].some((x) => Math.abs(d - x) <= 0.8)) need = this.confirm * 2;
+      if ([12, 19, 24].some((x) => Math.abs(d - x) <= 0.8)) need *= 2;
     }
     const recent = this.buf.slice(-need);
     if (recent.length < need || spread(recent.map((x) => x.m)) > this.maxSpread) {
@@ -91,7 +109,8 @@ export class NoteDetector {
     const est = median(recent.map((x) => x.m));
     let onset = null;
     const changed = !this.active || Math.abs(est - this.active.midi) > this.changeSemis;
-    const attacked = this.attack && recent[recent.length - 1].t - this.attack.t <= 400;
+    // o ataque só vale para leituras de altura feitas depois dele (numa janela longa, as primeiras ainda são da nota anterior)
+    const attacked = this.attack && recent[0].t >= this.attack.t - 30 && recent[recent.length - 1].t - this.attack.t <= 400;
     if (changed || attacked) {
       const t0 = recent[0].t;
       const t = this.attack && Math.abs(t0 - this.attack.t) <= 300 ? Math.min(t0, this.attack.t) : t0;

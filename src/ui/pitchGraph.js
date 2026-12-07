@@ -36,7 +36,7 @@ export function createPitchGraph({ height = 220 } = {}) {
   let samples = [];
   let targets = [];
   let cfg = {
-    fold: true, back: 4000, ahead: 0, tolCents: 25, nearest: false, maxSamples: 400,
+    fold: true, back: 4000, ahead: 0, tolCents: 25, nearest: false, maxSamples: 1200,
   };
   let frozenAt = null; // ao terminar a prática livre o gráfico para, para você rever as notas
   let markers = [];

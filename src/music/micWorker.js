@@ -10,7 +10,7 @@ function onBlock(e) {
   const { buf, endSec, seq } = e.data;
   const r = analyzeBlock(buf, sr, detect, noPitch);
   self.postMessage({
-    type: 'frame', endSec, seq, rms: r.rms, peak: r.peak, rmsLow: r.rmsLow, freq: r.freq, clarity: r.clarity,
+    type: 'frame', endSec, seq, rms: r.rms, peak: r.peak, rmsLow: r.rmsLow, rmsAtk: r.rmsAtk, freq: r.freq, clarity: r.clarity,
   });
 }
 

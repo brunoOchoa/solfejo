@@ -8,7 +8,7 @@ import { transcribeAudio } from '../src/music/fromAudio.js';
 const SR = 22050;
 
 /** Hora (s) de cada batida, com o andamento oscilando `rubato` (0 = fixo; 0.08 = ±8%). */
-function beatClock(bpm, totalBeats, rubato) {
+export function beatClock(bpm, totalBeats, rubato) {
   const t = [0];
   const step = 1 / 16;
   let acc = 0;
@@ -21,10 +21,10 @@ function beatClock(bpm, totalBeats, rubato) {
 }
 
 /** Sintetiza a melodia: série harmônica tipo violino, vibrato, arco (ataque/soltura) e uma folga curta entre notas. */
-export function render(song, { rubato = 0, leak = 0, seed = 1, lead = 0.4, vibrato = 8, noise = 0, reverb = 0, chords = 0 } = {}) {
+export function render(song, { rubato = 0, leak = 0, seed = 1, lead = 0.4, vibrato = 8, noise = 0, reverb = 0, chords = 0, sr = SR, attack = 0.03 } = {}) {
   const clock = beatClock(song.tempo, song.totalBeats, rubato);
   const total = lead + clock(song.totalBeats) + 0.5;
-  const x = new Float32Array(Math.ceil(total * SR));
+  const x = new Float32Array(Math.ceil(total * sr));
   let rnd = seed;
   const rand = () => { rnd = (rnd * 16807) % 2147483647; return rnd / 2147483647; };
   const notes = song.events.filter((e) => !e.rest && !e.hidden);
@@ -32,18 +32,18 @@ export function render(song, { rubato = 0, leak = 0, seed = 1, lead = 0.4, vibra
     const t0 = lead + clock(e.startBeat);
     const t1 = lead + clock(e.startBeat + e.beats) - 0.025;
     const f = 440 * 2 ** ((e.midi - 69) / 12);
-    const a = Math.floor(t0 * SR);
-    const len = Math.max(1, Math.floor((t1 - t0) * SR));
+    const a = Math.floor(t0 * sr);
+    const len = Math.max(1, Math.floor((t1 - t0) * sr));
     const ph = rand() * 6.28;
     const amp = 0.18 + rand() * 0.06;
     let acc = ph; // fase acumulada (o vibrato muda a frequência instantânea, não a escala do tempo)
     for (let j = 0; j < len && a + j < x.length; j++) {
-      const tt = j / SR;
+      const tt = j / sr;
       const vib = 2 ** ((vibrato / 1200) * Math.sin(2 * Math.PI * 5.6 * tt + ph) * Math.min(1, tt / 0.25)); // ± `vibrato` centésimos
-      acc += (2 * Math.PI * f * vib) / SR;
+      acc += (2 * Math.PI * f * vib) / sr;
       let s = 0;
       for (let h = 1; h <= 7; h++) s += Math.sin(h * acc) * (h === 1 ? 1 : 0.9 / h);
-      const env = Math.min(1, tt / 0.03, (len - j) / SR / 0.03);
+      const env = Math.min(1, tt / attack, (len - j) / sr / 0.03);
       x[a + j] += amp * s * env;
     }
   }
@@ -56,10 +56,10 @@ export function render(song, { rubato = 0, leak = 0, seed = 1, lead = 0.4, vibra
       const midi = low - 12 - ((low - 12) % 12 === 0 ? 0 : 0);
       const f = 440 * 2 ** ((midi - 69) / 12);
       const t0 = lead + clock(b * per);
-      const a = Math.floor(t0 * SR);
-      const len = Math.floor((clock((b + 1) * per) - clock(b * per)) * SR);
+      const a = Math.floor(t0 * sr);
+      const len = Math.floor((clock((b + 1) * per) - clock(b * per)) * sr);
       for (let j = 0; j < len && a + j < x.length; j++) {
-        const tt = j / SR;
+        const tt = j / sr;
         x[a + j] += leak * (Math.sin(2 * Math.PI * f * tt) + 0.5 * Math.sin(4 * Math.PI * f * tt)) * Math.exp(-tt / 1.2);
       }
     }
@@ -71,11 +71,11 @@ export function render(song, { rubato = 0, leak = 0, seed = 1, lead = 0.4, vibra
       if (low === 99) continue;
       for (let beat = 0; beat < song.barBeats; beat++) {
         const t0 = lead + clock(b * song.barBeats + beat);
-        const a = Math.floor(t0 * SR);
-        const len = Math.floor(0.45 * SR);
+        const a = Math.floor(t0 * sr);
+        const len = Math.floor(0.45 * sr);
         for (const iv of [-5, 0, 4]) {
           const f = 440 * 2 ** ((low - 12 + iv - 69) / 12);
-          for (let j = 0; j < len && a + j < x.length; j++) { const tt = j / SR; x[a + j] += chords * (Math.sin(2 * Math.PI * f * tt) + 0.4 * Math.sin(4 * Math.PI * f * tt) + 0.2 * Math.sin(6 * Math.PI * f * tt)) * Math.exp(-tt / 0.3); }
+          for (let j = 0; j < len && a + j < x.length; j++) { const tt = j / sr; x[a + j] += chords * (Math.sin(2 * Math.PI * f * tt) + 0.4 * Math.sin(4 * Math.PI * f * tt) + 0.2 * Math.sin(6 * Math.PI * f * tt)) * Math.exp(-tt / 0.3); }
         }
       }
     }
@@ -84,7 +84,7 @@ export function render(song, { rubato = 0, leak = 0, seed = 1, lead = 0.4, vibra
     // sala: alguns ecos que se repetem e somem
     const taps = [[0.029, 0.5], [0.037, 0.45], [0.041, 0.4], [0.053, 0.35]];
     const y = Float32Array.from(x);
-    for (const [d, g] of taps) { const D = Math.round(d * SR); for (let i = D; i < y.length; i++) y[i] += reverb * g * y[i - D]; }
+    for (const [d, g] of taps) { const D = Math.round(d * sr); for (let i = D; i < y.length; i++) y[i] += reverb * g * y[i - D]; }
     x.set(y);
   }
   if (noise > 0) for (let i = 0; i < x.length; i++) x[i] += noise * (rand() * 2 - 1);

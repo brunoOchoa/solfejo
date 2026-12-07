@@ -46,6 +46,13 @@ export function saveProfile(key, data) {
   save(KEY, { ...s, profiles: { ...s.profiles, [key]: { ...s.profiles[key], ...data, at: Date.now() } } });
 }
 
+/** Aviso curto ao lado do medidor nas telas de prática: fone Bluetooth (atraso grande e instável) ou aparelho sem calibração. */
+export function practiceNotice(profile) {
+  if (!profile) return '';
+  if (profile.kind === 'bluetooth') return 'Fone Bluetooth: atraso alto e instável. Prefira fone com fio';
+  return profile.saved ? '' : 'Sem calibração para este aparelho';
+}
+
 /** Dispositivo ativo (rótulos do navegador) e o perfil salvo para ele. */
 export async function activeProfile(mic) {
   const inputLabel = mic?.info?.label || '';

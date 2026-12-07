@@ -27,7 +27,7 @@ import { openCalibration } from '../ui/calibration.js';
 import { openEchoCalibration } from '../ui/echoCalibration.js';
 import { awakeSupported, awakeEnabled, setAwakeEnabled } from '../ui/wake.js';
 import {
-  activeProfile, saveProfile, extraTolerance,
+  activeProfile, practiceNotice, saveProfile, extraTolerance,
 } from '../music/audioProfile.js';
 import { spellMap } from '../music/fingering.js';
 import { pitchClassName } from '../music/theory.js';
@@ -127,7 +127,7 @@ export function mountSong(root, { defaults, remount }) {
     }
     board.push({ t: out.t - (timed ? cfg.offset : 0), midi: run && run.mode !== 'follow' ? out.shown : out.midi });
     onFrame(out);
-  }, prof.mic);
+  }, prof.mic, { fast: true });
   let profile = null;
   let audioPanel = null;
   let calib = null;
@@ -137,7 +137,7 @@ export function mountSong(root, { defaults, remount }) {
     profile = await activeProfile(mic);
     const saved = profile.saved;
     if (saved && saved.offset !== cfg.offset) { cfg.offset = saved.offset; persist(); buildSettings(); }
-    meter.setNotice(saved ? '' : 'Sem calibração para este aparelho');
+    meter.setNotice(practiceNotice(profile));
   }
   mic.onEnded = () => { drawMic(); meter.setNotice(''); };
   async function ensureMic() {
