@@ -21,7 +21,7 @@ export function beatClock(bpm, totalBeats, rubato) {
 }
 
 /** Sintetiza a melodia: série harmônica tipo violino, vibrato, arco (ataque/soltura) e uma folga curta entre notas. */
-export function render(song, { rubato = 0, leak = 0, seed = 1, lead = 0.4, vibrato = 8, noise = 0, reverb = 0, chords = 0, sr = SR, attack = 0.03 } = {}) {
+export function render(song, { rubato = 0, leak = 0, seed = 1, lead = 0.4, vibrato = 8, noise = 0, reverb = 0, chords = 0, sr = SR, attack = 0.03, fund = 1, detune = 0, melody = 1, double = 0 } = {}) {
   const clock = beatClock(song.tempo, song.totalBeats, rubato);
   const total = lead + clock(song.totalBeats) + 0.5;
   const x = new Float32Array(Math.ceil(total * sr));
@@ -31,20 +31,33 @@ export function render(song, { rubato = 0, leak = 0, seed = 1, lead = 0.4, vibra
   for (const e of notes) {
     const t0 = lead + clock(e.startBeat);
     const t1 = lead + clock(e.startBeat + e.beats) - 0.025;
-    const f = 440 * 2 ** ((e.midi - 69) / 12);
+    const ph = rand() * 6.28;
+    const det = detune ? (rand() * 2 - 1) * detune : 0; // afinação do aluno: ± `detune` centésimos por nota
+    const f = 440 * 2 ** ((e.midi + det / 100 - 69) / 12);
     const a = Math.floor(t0 * sr);
     const len = Math.max(1, Math.floor((t1 - t0) * sr));
-    const ph = rand() * 6.28;
-    const amp = 0.18 + rand() * 0.06;
+    const amp = (0.18 + rand() * 0.06) * melody; // melody = 0: o aluno em silêncio
     let acc = ph; // fase acumulada (o vibrato muda a frequência instantânea, não a escala do tempo)
     for (let j = 0; j < len && a + j < x.length; j++) {
       const tt = j / sr;
       const vib = 2 ** ((vibrato / 1200) * Math.sin(2 * Math.PI * 5.6 * tt + ph) * Math.min(1, tt / 0.25)); // ± `vibrato` centésimos
       acc += (2 * Math.PI * f * vib) / sr;
       let s = 0;
-      for (let h = 1; h <= 7; h++) s += Math.sin(h * acc) * (h === 1 ? 1 : 0.9 / h);
+      for (let h = 1; h <= 7; h++) s += Math.sin(h * acc) * (h === 1 ? fund : 0.9 / h); // fund < 1: fundamental fraca (corda grave)
       const env = Math.min(1, tt / attack, (len - j) / sr / 0.03);
       x[a + j] += amp * s * env;
+    }
+  }
+  if (double > 0) {
+    // piano dobrando a melodia (o acompanhamento do app às vezes toca a mesma nota): ataque seco e decaimento
+    for (const e of notes) {
+      const f = 440 * 2 ** ((e.midi - 69) / 12);
+      const a = Math.floor((lead + clock(e.startBeat)) * sr);
+      const len = Math.floor(Math.min(1.2, clock(e.startBeat + e.beats) - clock(e.startBeat)) * sr);
+      for (let j = 0; j < len && a + j < x.length; j++) {
+        const tt = j / sr;
+        x[a + j] += double * (Math.sin(2 * Math.PI * f * tt) + 0.5 * Math.sin(4 * Math.PI * f * tt) + 0.25 * Math.sin(6 * Math.PI * f * tt)) * Math.exp(-tt / 0.5);
+      }
     }
   }
   if (leak > 0) {

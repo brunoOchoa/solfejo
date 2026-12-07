@@ -119,7 +119,26 @@ export function mountSong(root, { defaults, remount }) {
   // ---- microfone --------------------------------------------------------------------------------
   const board = createFingerboard({ position: '1' });
   const detector = new NoteDetector();
+  /**
+   * Notas que a partitura espera na hora t (ajuda da partitura no detector): no guiado, a da vez; tocando junto, a do momento
+   * e a próxima — menos as que o piano estiver tocando (a mesma nota, ou 1–2 oitavas/uma 12ª acima, que soam "periódicas" nela).
+   */
+  function expectNow(t) {
+    const r = run;
+    if (!r) return null;
+    if (r.mode === 'follow') return r.notes[r.i] ? [r.notes[r.i].midi] : null;
+    if (r.mode !== 'timed') return null;
+    const beat = (t - cfg.offset - r.startPerf) / beatMs();
+    const notes = r.evs.filter((e) => !e.rest && !e.hidden);
+    const i = notes.findIndex((e) => beat < e.startBeat + e.beats); // run.evs já contam os tempos desde o início do trecho
+    if (i < 0) return null;
+    const want = notes.slice(i, i + 2).map((e) => e.midi);
+    const busy = (r.piano || []).filter((p) => beat >= p.from - 0.1 && beat < p.to + 0.6).map((p) => p.midi);
+    const free = want.filter((m) => !busy.some((p) => [0, 12, 19, 24].includes(p - m)));
+    return free.length ? free : null;
+  }
   const mic = new Mic((frame) => {
+    mic.setExpect(expectNow(frame.t));
     const out = detector.update(frame);
     const timed = run?.mode === 'timed';
     if (timed && run.frames && (run.fc = (run.fc ?? 0) + 1) % 4 === 0 && run.frames.length < 1800) { // amostra para o diagnóstico
@@ -368,19 +387,24 @@ export function mountSong(root, { defaults, remount }) {
   }
 
   // ---- som: acompanhamento e melodia ------------------------------------------------------------------
-  /** Agenda cliques e piano do trecho a partir de t0 (segundos do relógio de áudio). */
+  /**
+   * Agenda cliques e piano do trecho a partir de t0 (segundos do relógio de áudio). Devolve as notas do piano
+   * ([{ from, to (tempos desde o início do trecho), midi }]): a ajuda da partitura não vale para a nota que o próprio piano toca.
+   */
   function scheduleAccomp(t0, { withClick = true, withPiano = true } = {}) {
     const s = song();
     const [b0, b1] = rangeBars();
     const b = beatMs() / 1000;
+    const heard = [];
     for (let bar = b0; bar <= b1; bar++) {
       const chord = s.harmony[bar];
       for (let k = 0; k < s.barBeats; k++) {
         const at = t0 + ((bar - b0) * s.barBeats + k) * b;
         if (withClick) scheduleClick(at, k === 0);
         if (withPiano && !s.piano && chord) { // sem partitura de piano: baixo e acorde simples por compasso
-          if (k === 0) scheduleFreq(midiHz(48 + chord.root), at, b * 0.95, { bank: 'piano', gain: 0.35, kind: 'accomp' }); // baixo
-          else chord.pcs.forEach((pc) => scheduleFreq(midiHz(60 + pc), at, b * 0.9, { bank: 'piano', gain: 0.22, kind: 'accomp' })); // acorde
+          const from = (bar - b0) * s.barBeats + k;
+          if (k === 0) { scheduleFreq(midiHz(48 + chord.root), at, b * 0.95, { bank: 'piano', gain: 0.35, kind: 'accomp' }); heard.push({ from, to: from + 1, midi: 48 + chord.root }); } // baixo
+          else chord.pcs.forEach((pc) => { scheduleFreq(midiHz(60 + pc), at, b * 0.9, { bank: 'piano', gain: 0.22, kind: 'accomp' }); heard.push({ from, to: from + 1, midi: 60 + pc }); }); // acorde
         }
       }
     }
@@ -392,8 +416,11 @@ export function mountSong(root, { defaults, remount }) {
         const at = t0 + (e.startBeat - b0 * s.barBeats) * b;
         const gain = (e.hand === 'lh' ? 0.34 : 0.24) / Math.sqrt(e.midis.length);
         e.midis.forEach((m) => scheduleFreq(midiHz(m), at, e.beats * b * (e.hand === 'lh' ? 1 : 0.95), { bank: 'piano', gain, kind: 'accomp' }));
+        const from = e.startBeat - b0 * s.barBeats;
+        e.midis.forEach((m) => heard.push({ from, to: from + e.beats, midi: m }));
       }
     }
+    return heard;
   }
   const accompFlags = () => ({
     withClick: accomp() === 'click' || accomp() === 'both',
@@ -612,11 +639,11 @@ export function mountSong(root, { defaults, remount }) {
     const cb = countBeats();
     for (let k = 0; k < cb; k++) scheduleClick(t0 + (k * b) / 1000, !exMode && k === 0);
     const musicSec = t0 + (cb * b) / 1000;
-    scheduleAccomp(musicSec, accompFlags());
+    const piano = scheduleAccomp(musicSec, accompFlags());
     const startPerf = perf0 + cb * b;
     const evs = rangeEvents();
     run = {
-      mode: 'timed', frames: [], evs, onsets: [], countStart: perf0, startPerf, end: startPerf + (rangeBeats() + 0.9) * b, shown: -2, shownFinal: -2,
+      mode: 'timed', frames: [], evs, onsets: [], piano, countStart: perf0, startPerf, end: startPerf + (rangeBeats() + 0.9) * b, shown: -2, shownFinal: -2,
     };
     detector.reset();
     board.reset();

@@ -34,3 +34,18 @@ test('aviso da prática: Bluetooth tem prioridade; sem calibração; tudo certo'
   assert.equal(practiceNotice({ kind: 'wired', saved: { offset: 40 } }), '');
   assert.equal(practiceNotice(null), '');
 });
+
+test('ajuda da partitura: com o piano vazando no microfone, acerta as notas sem aceitar nota errada nem nota que ninguém tocou', () => {
+  const songs = LIVE_SONGS.filter((s) => ['may-song', 'allegretto'].includes(s.id));
+  const scenarios = {
+    piano: { chords: 0.07, leak: 0.084 },
+    erradas: { wrong: true, chords: 0.07, leak: 0.084 },
+    silencio: { melody: 0, chords: 0.07, leak: 0.084 },
+  };
+  const sem = evaluateLive({ songs, scenarios }).avg;
+  const com = evaluateLive({ songs, scenarios, hint: true }).avg;
+  assert.ok(com.piano.right >= 0.85, `com ajuda: certas ${com.piano.right}`);
+  assert.ok(com.piano.right >= sem.piano.right + 0.3, `ganho ${sem.piano.right} → ${com.piano.right}`);
+  assert.equal(com.erradas.falseAccept, 0, 'nota errada aceita como certa');
+  assert.equal(com.silencio.right, 0, 'crédito para nota que só o piano tocou');
+});

@@ -31,10 +31,10 @@ const spread = (a) => Math.max(...a) - Math.min(...a);
  */
 export class NoteDetector {
   constructor({
-    minClarity = 0.85, confirm = 3, confirmMs = 30, maxSpread = 0.8, releaseMs = 140, changeSemis = 0.55, attackRatio = 2.2, attackMin = 0.01,
+    minClarity = 0.85, hintClarity = 0.5, confirm = 3, confirmMs = 30, maxSpread = 0.8, releaseMs = 140, changeSemis = 0.55, attackRatio = 2.2, attackMin = 0.01,
   } = {}) {
     Object.assign(this, {
-      minClarity, confirm, confirmMs, maxSpread, releaseMs, changeSemis, attackRatio, attackMin,
+      minClarity, hintClarity, confirm, confirmMs, maxSpread, releaseMs, changeSemis, attackRatio, attackMin,
     });
     this.reset();
   }
@@ -80,11 +80,32 @@ export class NoteDetector {
     while (h.length && t - h[0].t > 260) h.shift(); // guarda ~250 ms, seja qual for o passo
   }
 
+  /**
+   * Ajuda da partitura: frame.hints traz a periodicidade medida exatamente nas notas esperadas. Ela só entra quando o YIN não
+   * achou altura ou achou uma nota 1–2 oitavas (ou uma 12ª) ABAIXO da esperada — o engano típico quando um acompanhamento
+   * mais grave vaza no microfone. Uma nota sem relação com a esperada nunca é trocada: nota errada continua errada.
+   */
+  withHint(frame) {
+    const hs = frame.hints;
+    if (!hs || !hs.length) return frame;
+    let best = null;
+    // vale só se o pico de periodicidade cair na própria nota esperada (±45 centésimos), não ao lado dela
+    for (const h of hs) {
+      if (h.clarity >= this.hintClarity && !h.edge && Math.abs(h.midi - h.want) <= 0.45 && (!best || h.clarity > best.clarity)) best = h;
+    }
+    if (!best) return frame;
+    const raw = frame.freq && frame.clarity >= this.minClarity ? midiFromFreq(frame.freq) : null;
+    const below = raw != null && [12, 19, 24].some((x) => Math.abs(best.midi - raw - x) <= 0.7);
+    if (raw != null && !below) return frame;
+    return { ...frame, freq: best.freq, clarity: Math.max(best.clarity, this.minClarity), hinted: true };
+  }
+
   update(frame) {
     const dt = frame.t - this.lastT;
     if (dt > 0 && dt < 100) this.dt = this.dt ? this.dt * 0.9 + dt * 0.1 : dt;
     this.lastT = frame.t;
     this.trackEnergy(frame);
+    frame = this.withHint(frame);
     const voiced = frame.freq && frame.clarity >= this.minClarity;
     if (!voiced) {
       this.buf = [];

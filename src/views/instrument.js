@@ -182,7 +182,22 @@ function mountNotes(root, { remount }) {
   }
   applyGraphView();
   const detector = new NoteDetector();
+  /**
+   * Notas que a partitura espera na hora t (ajuda da partitura no detector): no guiado, a da vez (menos enquanto o app toca a
+   * nota de referência); no tempo, a da fatia atual e a próxima. Nos outros modos, nenhuma.
+   */
+  function expectNow(t) {
+    const r = run;
+    if (!r || !ex) return null;
+    if (r.mode === 'free') return performance.now() < (r.hearUntil ?? 0) ? null : [ex.targets[r.i]];
+    if (r.mode === 'timed') {
+      const i = Math.max(0, Math.floor((t - cfg.offset - r.startPerf) / r.slot));
+      return ex.targets.slice(i, i + 2);
+    }
+    return null;
+  }
   const mic = new Mic((frame) => {
+    mic.setExpect(expectNow(frame.t));
     const out = detector.update(frame);
     // com metrônomo o gráfico usa a altura crua e já compensa a latência: o que você vê é o que é avaliado
     const rawView = run && run.mode !== 'free';
@@ -481,6 +496,7 @@ function mountNotes(root, { remount }) {
     if (run?.mode === 'free') {
       stopAll();
       scheduleNote(sounding(ex.notes[run.i]), getCtx().currentTime + 0.03, 1.2);
+      run.hearUntil = performance.now() + 1500; // a nota do alto-falante não pode ganhar a ajuda da partitura
       return;
     }
     if (!run) {

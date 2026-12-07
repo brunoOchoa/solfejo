@@ -19,6 +19,7 @@ export class Mic {
     this.fast = fast;
     this.cc = null; // { win, hop } em uso
     this._noPitch = false;
+    this._expect = null;
     this.stream = null;
     this.timer = 0;
     this.level = { rms: 0, peak: 0, t: 0 }; // volume cru do último bloco (para o medidor); t = hora (performance.now) do fim do bloco
@@ -35,6 +36,17 @@ export class Mic {
   get noPitch() { return this._noPitch; }
 
   set noPitch(v) { this._noPitch = !!v; this.worker?.postMessage({ type: 'config', noPitch: this._noPitch }); }
+
+  /**
+   * Ajuda da partitura: as notas (MIDI) que a tela espera agora. O analisador mede a periodicidade exatamente nelas, e o
+   * NoteDetector usa isso só para corrigir o YIN quando um som mais grave o engana (ver NoteDetector.withHint). [] ou null desliga.
+   */
+  setExpect(list) {
+    const v = list && list.length ? list.map((m) => Math.round(m)) : null;
+    if (String(v) === String(this._expect)) return;
+    this._expect = v;
+    this.worker?.postMessage({ type: 'config', expect: v });
+  }
 
   get detect() { return this._detect; }
 
@@ -154,6 +166,7 @@ export class Mic {
     worker.postMessage({
       type: 'init', port: chan.port2, sr: ctx.sampleRate, detect: this._detect, noPitch: this._noPitch,
     }, [chan.port2]);
+    worker.postMessage({ type: 'config', expect: this._expect });
     await ready;
     // relógio de áudio → performance.now()
     this.clock = new ClockMap();
@@ -183,7 +196,7 @@ export class Mic {
     if (this.gotFirst) { this.gotFirst(); this.gotFirst = null; }
     if (!this._noPitch) {
       this.onFrame({
-        rms: d.rmsLow, t: end - this.lagMs, freq: d.freq, clarity: d.clarity, rmsAtk: d.rmsAtk, tAtk: end - ATK_MS / 2,
+        rms: d.rmsLow, t: end - this.lagMs, freq: d.freq, clarity: d.clarity, rmsAtk: d.rmsAtk, tAtk: end - ATK_MS / 2, hints: d.hints,
       });
     }
   }
@@ -225,12 +238,12 @@ export class Mic {
   tick() {
     this.analyser.getFloatTimeDomainData(this.buf);
     const now = performance.now();
-    const a = analyzeBlock(this.buf, getCtx().sampleRate, this._detect, this._noPitch);
+    const a = analyzeBlock(this.buf, getCtx().sampleRate, this._detect, this._noPitch, this._expect);
     this.level = { rms: a.rms, peak: a.peak, t: now };
     this.frameStats.add(now, 0);
     if (this._noPitch) return;
     this.onFrame({
-      rms: a.rmsLow, t: now - this.lagMs, freq: a.freq, clarity: a.clarity, rmsAtk: a.rmsAtk, tAtk: now - ATK_MS / 2,
+      rms: a.rmsLow, t: now - this.lagMs, freq: a.freq, clarity: a.clarity, rmsAtk: a.rmsAtk, tAtk: now - ATK_MS / 2, hints: a.hints,
     });
   }
 

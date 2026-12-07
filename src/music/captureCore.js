@@ -3,7 +3,7 @@
 // Caminho novo:   microfone → AudioWorklet (recorta blocos com a hora exata do relógio de áudio)
 //                          → Worker (mede volume e afinação, fora da thread principal) → Mic (converte a hora e avisa as telas)
 // Caminho clássico (reserva): AnalyserNode lido por setInterval na thread principal.
-import { detectPitch } from './pitch.js';
+import { detectPitch, periodicityAt } from './pitch.js';
 
 export const WINDOW = 4096; // amostras analisadas por bloco (~85 ms a 48 kHz)
 /** Passo entre blocos: ~30 ms (a cadência que o detector de notas já usava), nunca menor que um quantum de 128 amostras. */
@@ -129,7 +129,7 @@ export function findOnsets(levels, {
 export const ATK_MS = 20;
 
 /** Medidas de um bloco: volume (rms e pico), volume só da parte grave/média (sem estalos agudos) e altura (YIN). */
-export function analyzeBlock(buf, sampleRate, detect = {}, noPitch = false) {
+export function analyzeBlock(buf, sampleRate, detect = {}, noPitch = false, expect = null) {
   const n = buf.length;
   let s = 0;
   let pk = 0;
@@ -158,6 +158,10 @@ export function analyzeBlock(buf, sampleRate, detect = {}, noPitch = false) {
   out.rmsAtk = Math.sqrt(tail / (n - k0)); // só os últimos ~20 ms: o ataque de uma arcada aparece sem esperar a janela inteira
   const r = detectPitch(buf, sampleRate, detect);
   if (r) { out.freq = r.freq; out.clarity = r.clarity; }
+  // ajuda da partitura: periodicidade exatamente nas notas esperadas (só com som o bastante para haver nota)
+  if (expect && expect.length && out.rms >= (detect.minRms ?? 0.008)) {
+    out.hints = expect.map((m) => { const h = periodicityAt(buf, sampleRate, m); return h && { ...h, want: m }; }).filter(Boolean);
+  }
   return out;
 }
 

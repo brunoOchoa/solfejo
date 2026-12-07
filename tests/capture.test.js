@@ -110,3 +110,33 @@ test('ataques de som: acha o início de cada toque e ignora ruído e repetição
   assert.ok(on[1].t >= 1500 && on[1].t <= 1620);
   assert.equal(findOnsets(lv.map((x) => ({ t: x.t, r: 0.004 })), { floor: 0.004 }).length, 0);
 });
+
+import { periodicityAt } from '../src/music/pitch.js';
+import { NoteDetector } from '../src/music/instrument.js';
+
+const tone = (midi, sr = 48000, n = 1024) => Float32Array.from({ length: n }, (_, i) => {
+  const f = 440 * 2 ** ((midi - 69) / 12);
+  return Math.sin(2 * Math.PI * f * i / sr) + 0.5 * Math.sin(4 * Math.PI * f * i / sr);
+});
+
+test('periodicityAt: acha o pico na nota que soa; meio tom ao lado o pico não cai na esperada', () => {
+  const h = periodicityAt(tone(69), 48000, 69);
+  assert.ok(h.clarity > 0.9 && !h.edge && Math.abs(h.midi - 69) < 0.1);
+  const w = periodicityAt(tone(70), 48000, 69); // tocou Lá♯, a partitura pede Lá
+  assert.ok(w.edge || Math.abs(w.midi - 69) > 0.45, `pico em ${w.midi}`);
+});
+
+test('NoteDetector.withHint: corrige só o YIN que caiu abaixo da nota esperada (ou que não achou nada)', () => {
+  const d = new NoteDetector();
+  const hint = { midi: 69, want: 69, freq: 440, clarity: 0.7, edge: false };
+  const below = d.withHint({ t: 0, freq: 220, clarity: 0.95, hints: [hint] }); // YIN pegou o Lá3 do piano
+  assert.equal(below.freq, 440);
+  const none = d.withHint({ t: 0, freq: null, clarity: 0, hints: [hint] });
+  assert.equal(none.freq, 440);
+  const other = d.withHint({ t: 0, freq: 392, clarity: 0.95, hints: [hint] }); // tocou Sol: continua Sol
+  assert.equal(other.freq, 392);
+  const above = d.withHint({ t: 0, freq: 880, clarity: 0.95, hints: [hint] }); // oitava acima: erro do aluno, não do detector
+  assert.equal(above.freq, 880);
+  const off = d.withHint({ t: 0, freq: null, clarity: 0, hints: [{ ...hint, midi: 69.6 }] }); // pico fora da nota
+  assert.equal(off.freq, null);
+});
