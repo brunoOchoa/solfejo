@@ -891,7 +891,15 @@ export function mountSong(root, { defaults, remount }) {
       tempoField,
       ],
       [rangeField(),
-        field('Violino guia', toggle(guideOn(cfg), (v) => update({ songGuide: v ? 'on' : 'off' }))),
+        field('Violino guia', h('button', {
+          type: 'button', class: `btn onoff${guideOn(cfg) ? ' active' : ''}`, 'aria-pressed': String(guideOn(cfg)), text: guideOn(cfg) ? 'Ligado' : 'Desligado',
+          onclick: (e) => {
+            const on = !guideOn(cfg);
+            const b = e.currentTarget;
+            b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Ligado' : 'Desligado';
+            update({ songGuide: on ? 'on' : 'off' });
+          },
+        })),
         field('Som do violino', select([['violin', 'Solo VSCO'], ['violinSso', 'SSO · vibrato gravado'], ['violinSsoN', 'SSO · vibrato próprio']], vbank(), (v) => { save('pref.violinBank', v); setInstrument(v); loadBank(v); }))],
     );
   }

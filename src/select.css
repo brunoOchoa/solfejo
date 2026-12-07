@@ -58,3 +58,6 @@
   font: 600 .88rem var(--font); box-shadow: 0 2px 0 var(--btn-edge);
 }
 .rng-in:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+
+/* Botão liga/desliga no mesmo porte do select, para ficar na mesma linha dos outros campos */
+.btn.onoff { width: 100%; min-height: 40px; padding: 8px 12px; font-size: .88rem; }
