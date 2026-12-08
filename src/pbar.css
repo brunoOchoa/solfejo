@@ -20,6 +20,7 @@
 .pbar-rows { display: grid; gap: 0; }
 .pbar-ex { display: flex; align-items: flex-end; gap: var(--s-3); flex-wrap: wrap; }
 .pbar-rows .field { font-size: .75rem; gap: 2px; flex: 0 1 200px; min-width: 150px; }
+.pbar-rows .field.wide { flex: 3 1 200px; min-width: 170px; }
 .pbar-rows .sel-btn { min-height: 38px; padding: 6px 8px 6px 10px; font-size: .84rem; }
 .pbar-rows .slider.compact { min-width: 210px; }
 .pbar-rows [hidden] { display: none !important; }
@@ -44,7 +45,7 @@
   /* no celular o painel inteiro abre pelo botão "Exercício"; o botão "Mais opções" some e tudo aparece */
   .pbar-rows.collapsible:not(.open) { display: none; }
   .pbar-ex { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
-  .pbar-rows .field { flex: none; min-width: 0; }
+  .pbar-rows .field, .pbar-rows .field.wide { flex: none; min-width: 0; }
   .pbar-rows .slider.compact { min-width: 0; grid-column: 1 / -1; }
   .pbar-morebtn { display: none; }
   .pbar-more, .pbar-more:not(.open) { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition: none; }

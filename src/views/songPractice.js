@@ -874,6 +874,7 @@ export function mountSong(root, { defaults, remount }) {
     to.onchange = () => apply(to);
     return h('div', { class: 'field rng', role: 'group', 'aria-label': 'Trecho (compassos)' }, h('span', { text: `Compassos (1 a ${n})` }), h('div', { class: 'rng-row' }, from, h('i', { text: 'a' }), to));
   }
+  const wide = (f) => { f.classList.add('wide'); return f; }; // o seletor de música/exercício ocupa o espaço que sobra na linha
   function buildQuick() {
     rows.set(
       [
@@ -883,9 +884,9 @@ export function mountSong(root, { defaults, remount }) {
           update({ songVolume: v, ...(first && !(v === 'all' || String(volumeOf(getSong(cfg.songId))) === String(v)) ? { songId: first.id } : {}), songTempo: 0, songRange: 'all' });
         }))
         : null,
-      field(exMode ? 'Exercício' : 'Música', exMode
+      wide(field(exMode ? 'Exercício' : 'Música', exMode
         ? select(exerciseFamilies().map((s) => [s.id, `${s.title} · ${s.pt}`]), variantsOf(song())[0].id, (v) => update({ exId: v, songTempo: 0, songRange: 'all' }))
-        : select(catalog().map((s) => [s.id, `${s.title} · ${s.pt}`]), cfg[idKey], (v) => update({ [idKey]: v, songTempo: 0, songRange: 'all' }))),
+        : select(catalog().map((s) => [s.id, `${s.title} · ${s.pt}`]), cfg[idKey], (v) => update({ [idKey]: v, songTempo: 0, songRange: 'all' })))),
       exMode && variantsOf(song()).length > 1 ? field('Figura do tempo', select(variantsOf(song()).map((s) => [s.id, s.variant]), cfg.exId, (v) => update({ exId: v, songTempo: 0, songRange: 'all' }))) : null,
       field('Acompanhamento', exMode ? select(ACCOMP_EX, accomp(), (v) => update({ songAccomp: v })) : select(ACCOMP, cfg.songAccomp, (v) => update({ songAccomp: v }))),
       tempoField,
