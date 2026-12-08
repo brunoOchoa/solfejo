@@ -36,7 +36,7 @@ import { hit } from '../ui/fx.js';
 import { instrumentField } from './singShared.js';
 import { createPracticeNav } from '../ui/practiceNav.js';
 import {
-  createPracticeBar, createExerciseRows, iconButton, micGroup, staffOnlyButton, kbd } from '../ui/practiceBar.js';
+  createPracticeBar, createExerciseRows, iconButton, micGroup, staffOnlyButton, kbd, narrow } from '../ui/practiceBar.js';
 
 export const SONG_DEFAULTS = {
   area: 'scales', songId: SONGS[0].id, exId: EXERCISES[0].id, songMode: 'timed', songTempo: 0, songAccomp: 'both', songRange: 'all', songVolume: 'all', songNames: true, songFingers: true, showBoard: true,
@@ -435,6 +435,7 @@ export function mountSong(root, { defaults, remount }) {
 
   // ---- iniciar e parar ------------------------------------------------------------------------------------
   function setRunning(on) {
+    if (on && narrow() && quick.classList.contains('open')) { quick.classList.remove('open'); btnQuick.setAttribute('aria-expanded', 'false'); } // celular: as opções fecham ao tocar, para a pauta subir
     btnStart.disabled = on;
     liveCard.classList.toggle('running', on);
     staffCard.classList.toggle('running', on);

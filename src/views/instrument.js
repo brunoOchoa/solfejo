@@ -37,7 +37,7 @@ import { createMicMeter } from '../ui/micMeter.js';
 import { openAudioPanel } from '../ui/audioPanel.js';
 import { openEchoCalibration } from '../ui/echoCalibration.js';
 import {
-  createPracticeBar, createExerciseRows, iconButton, micGroup, staffOnlyButton, kbd } from '../ui/practiceBar.js';
+  createPracticeBar, createExerciseRows, iconButton, micGroup, staffOnlyButton, kbd, narrow } from '../ui/practiceBar.js';
 import { activeProfile, practiceNotice, saveProfile, calStats, extraTolerance, clickLeak, leakText } from '../music/audioProfile.js';
 import { mountChords, wantsChords, CHORD_DEFAULTS } from './chordPractice.js';
 import { mountSong, SONG_DEFAULTS } from './songPractice.js';
@@ -454,6 +454,7 @@ function mountNotes(root, { remount }) {
   }
 
   function setRunning(on) {
+    if (on && narrow() && quick.classList.contains('open')) { quick.classList.remove('open'); btnQuick.setAttribute('aria-expanded', 'false'); } // celular: as opções fecham ao tocar, para a pauta subir
     btnStart.disabled = on;
     liveCard.classList.toggle('running', on);
     staffCard.classList.toggle('running', on);

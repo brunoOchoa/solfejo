@@ -128,3 +128,8 @@
 @media (max-width: 760px) {
   .top .theme-btn { width: 40px; height: 40px; }
 }
+
+/* Afinador: o botão de ouvir cada corda vira um alvo de toque de verdade */
+@media (max-width: 760px) {
+  .str-play { min-width: 44px; min-height: 44px; display: grid; place-items: center; font-size: 1.1rem; }
+}
