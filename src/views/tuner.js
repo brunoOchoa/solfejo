@@ -24,6 +24,7 @@ import { swap, movers } from '../ui/motion.js';
 const DEFAULTS = {
   instr: 'guitar', mode: 'auto', tuning: 'standard', sel: 0, pianoMidi: 69,
   refA: 440, tol: 5, tone: 'instrument', hear: false,
+  showGraph: true, showChips: false, // o que aparece na tela (dá para ocultar para caber tudo sem rolar)
 };
 const BANK = { piano: 'piano', violin: 'violin', guitar: 'guitar' };
 const PIANO_NOTES = Array.from({ length: 12 }, (_, i) => i); // classes de altura a partir de Dó
@@ -82,6 +83,7 @@ function mountTunerCore(root) {
   function drawMic() {
     btnMic.textContent = mic.active ? '🎤 Mic ligado' : '🎤 Ligar mic';
     btnMic.classList.toggle('active', mic.active);
+    btnMic.classList.toggle('mic-off', !mic.active); // no celular o botão grande do cartão já liga o mic
   }
 
   // ---- elementos -------------------------------------------------------------------------------
@@ -115,7 +117,7 @@ function mountTunerCore(root) {
   const dr = createDrawer('Ajustes do afinador', btnCfg);
   useHeaderSettings(btnCfg);
   root.append(
-    h('div', { class: 'inst-bar' }, instrTabs, h('span', { class: 'grow' }), btnMic, createVolumeControl({ click: false }).el, btnCfg),
+    h('div', { class: 'inst-bar tuner-bar' }, instrTabs, h('span', { class: 'grow' }), btnMic, createVolumeControl({ click: false }).el, btnCfg),
     h('div', { class: 'inst-grid tuner-grid' }, mainCard, side),
     dr.scrim, dr.drawer,
   );
@@ -369,6 +371,10 @@ function mountTunerCore(root) {
         row('Precisão', 'Quantos cents de erro contam como afinada (1 semitom = 100 cents).',
           segmented([[3, '±3'], [5, '±5'], [10, '±10']], cfg.tol, (v) => update({ tol: Number(v) }))),
       ),
+      section('👁', 'Na tela',
+        row('Gráfico da afinação', 'A linha que mostra como a nota variou nos últimos segundos.', toggle(cfg.showGraph, (v) => update({ showGraph: v }))),
+        row('Detalhes da afinação', 'Instrumento, afinação, Lá de referência e precisão, acima da nota.', toggle(cfg.showChips, (v) => update({ showChips: v }))),
+      ),
       section('🔊', 'Som de referência',
         row('Timbre', 'O tom puro é o melhor para afinar de ouvido (sem harmônicos).',
           segmented([['instrument', 'Instrumento'], ['sine', 'Tom puro']], cfg.tone, (v) => update({ tone: v }))),
@@ -406,6 +412,8 @@ function mountTunerCore(root) {
     paintTabs();
     buildSettings();
     drawChips();
+    mainCard.classList.toggle('no-graph', !cfg.showGraph);
+    mainCard.classList.toggle('no-chips', !cfg.showChips);
     drawList();
     paintIdle();
     zone.style.left = `${50 - cfg.tol}%`;

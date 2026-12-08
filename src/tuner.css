@@ -107,3 +107,46 @@ html.lite .mt-dot, html.lite .mt-step { transition: none; }
 .str.pick { cursor: pointer; }
 .str.pick:hover { border-color: var(--brand); }
 .tn-side .btn.on { background: var(--brand-soft); border-color: var(--brand); }
+
+/* o que o usuário escolheu ocultar (Ajustes → Na tela) */
+.tn-card.no-graph .pgraph, .tn-card.no-chips > .info-row { display: none; }
+
+/* Afinador no celular: tudo cabe numa tela — nota e medidor menores, cordas numa linha (tocar a corda já toca a referência) */
+@media (max-width: 760px) {
+  .tuner-bar .mic-off { display: none; }
+  .tn-tool { margin: 0 auto 4px; }
+  .tn-body { gap: 8px; }
+  .tuner-grid { gap: 8px; }
+  .tn-card { padding: 10px 12px; }
+  .tn-card > .info-row { gap: 4px; margin-bottom: 2px; }
+  .tn-display { padding: 0; }
+  .tn-note { font-size: 3.2rem; }
+  .tn-sub { min-height: 0; margin-top: 4px; font-size: .88rem; }
+  .tn-sub .cta { min-height: 40px; padding: 6px 14px; font-size: .9rem; }
+  .gauge { height: 40px; margin: 8px 0 2px; }
+  .tn-advice { min-height: 1.3em; margin-top: 4px; font-size: .92rem; }
+  .tn-display.idle .tn-advice { display: none; }
+  .tn-display .hold-bar { height: 4px; margin: 4px 0 0; }
+  .tn-card .pgraph { padding-top: 6px; }
+  .tn-card .pg-canvas { height: 84px !important; }
+
+  .tn-side { gap: 8px; padding: 10px 12px; }
+  .tn-side .side-title b { font-size: .92rem; }
+  .str-list:has(> .str) { display: flex; gap: 6px; }
+  .str { flex: 1 1 0; min-width: 0; min-height: 54px; position: relative; display: grid; grid-template-columns: none; place-items: center; align-content: center; gap: 0; padding: 12px 2px 4px; }
+  .str.sel, .str.hit { transform: none; }
+  .str .hz, .str .str-play { display: none; }
+  .str .num { position: absolute; top: 3px; left: 4px; width: 16px; height: 16px; font-size: .58rem; }
+  .str .ck { position: absolute; top: 1px; right: 5px; font-size: .8rem; }
+  .str .nt { font-size: 1.15rem; line-height: 1; }
+  .note-grid { grid-template-columns: repeat(6, 1fr); gap: 4px; }
+  .note-btn { padding: 0; min-height: 40px; }
+  .oct-row { margin-top: 4px; gap: 8px; }
+  .oct-row .seg.mini { flex: 1; display: flex; }
+  .oct-row .seg.mini .seg-btn { flex: 1; }
+  .tn-side .hint.pad { display: none; }
+  .tn-side .actions { display: flex; gap: 6px; }
+  .tn-side .actions .btn { min-height: 44px; margin: 0; }
+  .tn-side .actions .btn.primary { flex: 1 1 auto; }
+  .tn-side .actions-sub { flex: none; }
+}
