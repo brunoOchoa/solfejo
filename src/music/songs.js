@@ -94,7 +94,9 @@ export function buildSong(def) {
   // acompanhamento de piano escrito (mão direita e esquerda); "double" marca nota solta da direita, que dobra a melodia
   const piano = def.piano
     ? [
-      ...parsePianoHand(def.piano.rh, def.meter, measures.length).map((e) => ({ ...e, hand: 'rh', double: e.midis.length === 1 })),
+      ...parsePianoHand(def.piano.rh, def.meter, measures.length).map((e) => ({
+        ...e, hand: 'rh', double: e.midis.length === 1 && events.some((n) => !n.rest && n.midi === e.midis[0] && n.startBeat < e.startBeat + e.beats - 1e-9 && n.startBeat + n.beats > e.startBeat + 1e-9),
+      })),
       ...parsePianoHand(def.piano.lh, def.meter, measures.length).map((e) => ({ ...e, hand: 'lh', double: false })),
     ].sort((a, b) => a.startBeat - b.startBeat)
     : null;
@@ -313,6 +315,12 @@ const DEFS = [
       'E4q (G4s F#4s E4s D4s) C4q E5q | D4q (D4s E4s D4s C4s) B3q D5q | C5q (E5s D5s C5s B4s) A4q F#5q | G5q G4q G3q rq',
     ].join(' | '),
     harmony: ['G', 'G', 'D', 'D', 'G', 'G', 'D', 'D', 'D', 'D', 'G', 'G', 'G', 'D', 'D', 'G', 'G', 'G', 'G', 'D', 'Em', 'G', 'D', 'D', 'D', 'G', 'D', 'G', 'C', 'G', 'D', 'G'],
+    // acompanhamento de piano lido da partitura de violino e piano: baixo no 1º e 3º tempos e acordes no 2º e 4º;
+    // no trio, a direita faz a figura de colcheia e acorde. Notas e acordes lidos de uma imagem: confira com a partitura
+    piano: {
+      rh: 'rq B3+D4+G4q rq C4+F#4+A4q | rq B3+D4+G4q rq B3+D4+G4q | rq C4+E4+A4q rq B3+D4+G4q | rq D4+F#4+A4q rq D4+F#4+A4q | rq B3+D4+G4q rq C4+F#4+A4q | rq B3+D4+G4q rq B3+D4+G4q | rq B3+E4+G4q rq C#4+E4+G4q | rq D4+F#4+A4q rq D4+F#4+A4q | rq C4+F#4+A4q rq C4+F#4+A4q | rq C4+E4+A4q rq C4+F#4+A4q | rw | rw | rq E4+G4+C5q rq E4+G4+C5q | rq C4+E4+A4q rq C4+E4+A4q | D4+F#4h D4+F#4h | rq B3+D4+G4q B4+D5+G5q rq | re D4e G4+B4+D5q re D4e F#4+A4+D5q | re D4e G4e B4e D5e B4e G4e D4e | re D4e G4+B4+D5q re D4e F#4+A4+D5q | B3+D4+G4q B3+D4+G4q A3+D4+F#4q rq | re G4e E4+G4+C5q re G4e E4+G4+C5q | re D4e G4+B4+D5q re D4e G4+B4+D5q | rq C4+F#4+A4q rq C4+F#4+A4q | rq D4+F#4+A4q rq D4+F#4+A4q | rq F#4+A4+D5q rq F#4+A4+D5q | rq G4+B4+D5q B4+D5+G5q G4+B4+D5q | rq F#4+A4+D5q rq F#4+A4+D5q | rq G4+B4+D5q B4+D5+G5q G4+B4+D5q | re G4e E4+G4+C5q re G4e E4+G4+C5q | re G4e G4+B4+D5q re G4e G4+B4+D5q | rq E4+G4+C5q rq C4+F#4+A4q | rq B3+D4+G4q B3+D4+G4q rq',
+      lh: 'G2q rq D3q rq | G2q rq G2q rq | A2q rq G2q rq | D2q rq D2q rq | G2q rq A2q rq | G2q rq G2q rq | E2+E3q rq A2+A3q rq | D2+A2q rq D2+A2q rq | D3q rq F#3q rq | A2q rq D3q rq | G2q B2+D3+G3q B2q B2+D3+G3q | G2q B2+D3+G3q D3q B2+D3+G3q | C3q G3q E3q G3q | A2q E3q C3q E3q | D2+D3h D2+D3h | G2q rq G3q rq | G2+D3h D2+A2h | G2+D3h rh | G2+D3h D2+A2h | G2+D3q B2+G3q D3q rq | C3+C4q rq C3+C4q rq | B2+B3q rq G2+G3q rq | D3q rq D3q rq | D3+A3q rq D3+A3q rq | A2+D3q rq D3q rq | G3h G2q rq | A2+D3q rq D3q rq | G3h G2q rq | C2+C3q rq C2+C3q rq | B1+B2q rq B1+B2q rq | C3+C4q D3+D4q rq rq | G2+G3q rq G2+G3q rq',
+    },
   },
   {
     id: 'judas-maccabaeus',
