@@ -22,7 +22,6 @@
 .tn-advice { min-height: 1.6em; margin-top: 8px; font-weight: 700; color: var(--c); font-size: 1rem; }
 .tn-display.idle .tn-advice { color: var(--muted); font-weight: 500; font-size: .85rem; }
 .tn-display .hold-bar { height: 6px; margin: 10px 12px 0; }
-.tn-card .pgraph { margin-top: 10px; }
 
 .tn-side { display: grid; gap: 10px; align-content: start; position: sticky; top: 8px; }
 .side-title { display: flex; justify-content: space-between; align-items: baseline; }
@@ -59,13 +58,11 @@
 @media (max-width: 700px) {
   .tn-note { font-size: 4rem; }
   .gauge { height: 48px; margin-left: 0; margin-right: 0; }
-  .tn-card .pg-canvas { height: 90px !important; }
 }
 @media (max-width: 480px) {
   nav a { padding: 8px 4px; font-size: .72rem; }
 }
 @media (prefers-reduced-motion: reduce) { .needle-bar, .str, .tn-display.done .tn-note { transition: none !important; animation: none !important; } }
-.tn-card .pg-readout { display: none; }
 
 /* ================= Aba Afinar: seletor de ferramenta e metrônomo ================= */
 .tn-tool { display: flex; width: fit-content; margin: 4px auto 10px; }
@@ -100,7 +97,6 @@ html.lite .mt-dot, html.lite .mt-step { transition: none; }
 /* afinador: os dois cartões têm a mesma altura (antes o da esquerda ficava mais curto) */
 .inst-grid:has(.tn-card) { align-items: stretch; }
 .tn-card { display: flex; flex-direction: column; }
-.tn-card .pgraph { margin-top: auto; padding-top: 10px; }
 
 /* afinador: espaço entre a barra de ferramentas e os cartões; corda clicável para focar */
 .tn-body { display: flex; flex-direction: column; gap: 12px; }
@@ -109,7 +105,7 @@ html.lite .mt-dot, html.lite .mt-step { transition: none; }
 .tn-side .btn.on { background: var(--brand-soft); border-color: var(--brand); }
 
 /* o que o usuário escolheu ocultar (Ajustes → Na tela) */
-.tn-card.no-graph .pgraph, .tn-card.no-chips > .info-row { display: none; }
+.tn-card.no-graph .tn-trail, .tn-card.no-chips > .info-row { display: none; }
 
 /* Afinador no celular: tudo cabe numa tela — nota e medidor menores, cordas numa linha (tocar a corda já toca a referência) */
 @media (max-width: 760px) {
@@ -128,8 +124,6 @@ html.lite .mt-dot, html.lite .mt-step { transition: none; }
   .tn-advice, .tn-display.idle .tn-advice { height: 1.35em; min-height: 0; margin-top: 4px; font-size: .88rem; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tn-display.idle .tn-advice { visibility: hidden; }
   .tn-display .hold-bar { height: 4px; margin: 4px 0 0; }
-  .tn-card .pgraph { padding-top: 6px; }
-  .tn-card .pg-canvas { height: 84px !important; }
 
   .tn-side { gap: 8px; padding: 10px 12px; }
   .tn-side .side-title b { font-size: .92rem; }
@@ -151,3 +145,12 @@ html.lite .mt-dot, html.lite .mt-step { transition: none; }
   .tn-side .actions .btn.primary { flex: 1 1 auto; }
   .tn-side .actions-sub { flex: none; }
 }
+
+/* rastro da afinação: continua o medidor para baixo (mesmo eixo grave ↔ aguda); o tempo desce e some em ~3 s */
+.tn-trail { margin: 0 12px; }
+.tt-canvas { display: block; width: 100%; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 12px 12px;
+  background: linear-gradient(180deg, var(--bg), transparent); }
+.tt-msg:empty { display: none; }
+.tn-card:not(.no-graph) .gauge { margin-bottom: 0; border-radius: 12px 12px 0 0; }
+@media (max-width: 700px) { .tn-trail { margin: 0; } }
+@media (max-width: 760px) { .tt-canvas { height: 88px !important; } }

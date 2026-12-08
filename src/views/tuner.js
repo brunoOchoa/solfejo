@@ -4,7 +4,7 @@ import { useHeaderSettings } from '../ui/settingsHub.js';
 import { h, select, isFormTarget } from '../dom.js';
 import { pitchClassName } from '../music/theory.js';
 import {
-  TUNERS, stringsOf, freqOfMidi, centsTo, midiFloat, octaveNumber, nearestString, nearestNote,
+  TUNERS, stringsOf, freqOfMidi, centsTo, octaveNumber, nearestString, nearestNote,
   FreqSmoother, StringLock, advice,
 } from '../music/tuner.js';
 import { HoldTracker } from '../music/smooth.js';
@@ -12,7 +12,7 @@ import { Mic } from '../music/mic.js';
 import {
   getCtx, scheduleFreq, stopAll, feedbackTick,
 } from '../music/audio.js';
-import { createPitchGraph } from '../ui/pitchGraph.js';
+import { createTuneTrail } from '../ui/tuneTrail.js';
 import {
   section, row, toggle, segmented, createDrawer,
 } from '../ui/drawer.js';
@@ -59,7 +59,7 @@ function mountTunerCore(root) {
   let tracker = new HoldTracker({ tolCents: cfg.tol, holdMs: 900, graceMs: 250 });
 
   // ---- microfone -------------------------------------------------------------------------------
-  const graph = createPitchGraph({ height: 130 });
+  const graph = createTuneTrail({ height: 110 });
   const mic = new Mic((frame) => onFrame(frame), prof().mic);
   const btnMic = h('button', { class: 'btn', onclick: () => toggleMic() });
   async function toggleMic() {
@@ -100,8 +100,8 @@ function mountTunerCore(root) {
   const adviceEl = h('div', { class: 'tn-advice', 'aria-live': 'polite' });
   const holdFill = h('div', { class: 'hold-fill' });
   const hold = h('div', { class: 'hold-bar', role: 'progressbar', 'aria-label': 'Tempo afinada' }, holdFill);
-  const display = h('div', { class: 'tn-display idle' }, h('div', { class: 'tn-note' }, noteEl, octEl), subEl, gauge, adviceEl, hold);
-  const mainCard = h('section', { class: 'card tn-card' }, chips, display, graph.el);
+  const display = h('div', { class: 'tn-display idle' }, h('div', { class: 'tn-note' }, noteEl, octEl), subEl, gauge, graph.el, adviceEl, hold);
+  const mainCard = h('section', { class: 'card tn-card' }, chips, display);
 
   const listEl = h('div', { class: 'str-list' });
   const btnPlay = h('button', { class: 'btn primary', onclick: () => playRef() }, '🔊 Tocar a nota');
@@ -173,7 +173,7 @@ function mountTunerCore(root) {
     if (frame.t < muteUntil) { sinceVoiced = -Infinity; return; }
     const voiced = frame.freq && frame.clarity >= 0.8;
     if (!voiced) {
-      graph.push({ t: frame.t, midi: null });
+      graph.push(frame.t, null);
       if (frame.t - sinceVoiced > 500 && shownCents !== null) { shownCents = null; tracker.update(frame.t, null); paintIdle(); }
       return;
     }
@@ -181,8 +181,7 @@ function mountTunerCore(root) {
     sinceVoiced = frame.t;
     const f = smoother.push(frame.t, frame.freq);
     // o ataque do arco costuma ser lido como outra nota (harmônico): só mostra depois de ~150 ms e com a leitura estável
-    if (frame.t - runStart < 150 || !smoother.steady()) { graph.push({ t: frame.t, midi: null }); return; }
-    graph.push({ t: frame.t, midi: midiFloat(f, cfg.refA) });
+    if (frame.t - runStart < 150 || !smoother.steady()) { graph.push(frame.t, null); return; }
 
     let midi;
     let cents;
@@ -215,10 +214,10 @@ function mountTunerCore(root) {
       lastTargetKey = key;
       tracker.reset();
       shownCents = null;
-      graph.setTargets([{ t0: -Infinity, t1: Infinity, midi }]);
     }
     shownCents = shownCents === null ? cents : shownCents + (cents - shownCents) * 0.5;
     const tr = tracker.update(frame.t, heard ? null : cents);
+    graph.push(frame.t, heard ? null : shownCents, `${pitchClassName(midi)}${octaveNumber(midi)}`);
     paintLive({
       midi, cents, shown: shownCents, f, heard, progress: tr.progress,
     });
@@ -406,8 +405,7 @@ function mountTunerCore(root) {
     tracker = new HoldTracker({ tolCents: cfg.tol, holdMs: 900, graceMs: 250 });
     mic.detect = prof().mic;
     lastTargetKey = '';
-    graph.setConfig({ fold: false, back: 8000, ahead: 0, tolCents: cfg.tol });
-    graph.setTargets([]);
+    graph.setTol(cfg.tol);
     persist();
     paintTabs();
     buildSettings();
