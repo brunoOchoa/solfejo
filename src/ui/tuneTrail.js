@@ -6,6 +6,7 @@ import { advice } from '../music/tuner.js';
 
 const WINDOW = 3000; // ms de histórico visível
 const GAP = 140; // ms sem leitura que quebram a linha
+const SMOOTH_MS = 140; // suavização extra só do desenho: o arco e a leitura variam alguns cents o tempo todo, o rastro mostra a tendência
 
 function readColors() {
   const cs = getComputedStyle(document.documentElement);
@@ -23,6 +24,8 @@ export function createTuneTrail({ height = 96 } = {}) {
   window.addEventListener('themechange', onScheme);
 
   let samples = []; // { t, c (cents) | null, label }
+  let ema = null; // { t, c, label } — valor suavizado do rastro
+  let lastLabel = ''; // nome só aparece quando a nota muda (não a cada pausa)
   let tol = 5;
   let raf = 0;
   let alive = true;
@@ -64,7 +67,7 @@ export function createTuneTrail({ height = 96 } = {}) {
     for (const s of samples) {
       if (s.c == null) { prev = null; continue; }
       const p = { x: x(s.c), y: y(s.t), t: s.t, c: s.c, label: s.label };
-      if (!prev || prev.label !== p.label) labels.push(p);
+      if (s.mark) labels.push(p);
       if (prev && p.t - prev.t <= GAP && prev.label === p.label) {
         const age = Math.min(1, (now - p.t) / WINDOW);
         g.globalAlpha = 1 - age * 0.85;
@@ -100,10 +103,18 @@ export function createTuneTrail({ height = 96 } = {}) {
   return {
     el,
     /** cents em relação à nota alvo (null = sem som); label = nome da nota alvo */
-    push(t, cents, label = '') { samples.push({ t, c: cents, label }); },
+    push(t, cents, label = '') {
+      if (cents == null) { ema = null; samples.push({ t, c: null, label }); return; }
+      if (ema && ema.label === label && t - ema.t <= GAP) ema.c += (cents - ema.c) * (1 - Math.exp(-(t - ema.t) / SMOOTH_MS));
+      else ema = { c: cents, label };
+      ema.t = t;
+      const mark = label !== lastLabel;
+      lastLabel = label;
+      samples.push({ t, c: ema.c, label, mark });
+    },
     setTol(v) { tol = v; },
     setMessage(text) { msg.textContent = text || ''; },
-    reset() { samples = []; },
+    reset() { samples = []; ema = null; lastLabel = ''; },
     destroy() { alive = false; cancelAnimationFrame(raf); window.removeEventListener('themechange', onScheme); },
   };
 }

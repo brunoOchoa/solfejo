@@ -29,7 +29,7 @@ const DEFAULTS = {
 const BANK = { piano: 'piano', violin: 'violin', guitar: 'guitar' };
 const PIANO_NOTES = Array.from({ length: 12 }, (_, i) => i); // classes de altura a partir de Dó
 const fmtHz = (f) => `${f.toFixed(1).replace('.', ',')} Hz`;
-const sgn = (c) => `${c > 0 ? '+' : c < 0 ? '−' : ''}${Math.abs(Math.round(c))}`;
+const sgn = (c) => { const r = Math.round(c); return `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r)}`; }; // nunca “−0”
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 function mountTunerCore(root) {
