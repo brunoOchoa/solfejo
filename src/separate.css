@@ -87,7 +87,7 @@
 /* trecho para repetir */
 .sp-timeline { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; }
 .sp-timeline .sp-seek { position: relative; z-index: 1; width: 100%; background: transparent; }
-.sp-loop-band { position: absolute; top: 50%; height: 14px; transform: translateY(-50%); border-radius: 6px; background: color-mix(in srgb, var(--brand) 22%, transparent); border: 1px solid color-mix(in srgb, var(--brand) 45%, transparent); pointer-events: none; z-index: 2; min-width: 3px; }
+.sp-loop-band { position: absolute; top: 50%; height: 12px; transform: translateY(-50%); border-radius: 6px; background: color-mix(in srgb, var(--brand) 22%, transparent); border: 1px solid color-mix(in srgb, var(--brand) 45%, transparent); pointer-events: none; z-index: 2; min-width: 3px; }
 .sp-loop-band.on { background: color-mix(in srgb, var(--brand) 38%, transparent); border-color: var(--brand); }
 .sp-loop { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
 .sp-loop-b { min-height: 36px; padding: 4px 12px; font-size: .84rem; }
@@ -95,14 +95,16 @@
 .sp-loop-info { font-size: .8rem; color: var(--muted); margin-left: auto; }
 @media (max-width: 560px) { .sp-loop-info { margin-left: 0; flex: 1 0 100%; } }
 
-/* marcas de início e fim: bandeirinha colorida com uma linha, arrastáveis (área de toque larga) */
-.sp-mark { position: absolute; top: -14px; bottom: -8px; width: 28px; margin-left: -14px; z-index: 3; cursor: ew-resize; touch-action: none; display: flex; flex-direction: column; align-items: center; --mk: var(--ok); }
+/* marcas de início e fim: colchetes "[" e "]" coloridos em volta do trecho, arrastáveis (área de toque larga); o tempo aparece ao segurar */
+.sp-mark { position: absolute; top: -10px; bottom: -10px; width: 28px; margin-left: -14px; z-index: 3; cursor: ew-resize; touch-action: none; --mk: var(--ok); }
 .sp-mark.b { --mk: var(--err); }
 .sp-mark[hidden] { display: none; }
-.sp-flag { min-width: 18px; height: 18px; padding: 0 4px; border-radius: 6px 6px 6px 2px; display: grid; place-items: center; background: var(--mk); color: #fff; font: 800 13px/1 var(--font-num, monospace); box-shadow: 0 1px 3px rgba(0, 0, 0, .35); transition: transform var(--dur-fast); }
-.sp-mark.b .sp-flag { border-radius: 6px 6px 2px 6px; }
-.sp-line { flex: 1; width: 4px; margin-top: 1px; border-radius: 2px; background: var(--mk); box-shadow: 0 0 0 1px color-mix(in srgb, var(--card) 70%, transparent); }
-.sp-mark:hover .sp-flag, .sp-mark.drag .sp-flag { transform: scale(1.18); }
+.sp-bracket { position: absolute; top: 4px; bottom: 4px; width: 11px; border: 0 solid var(--mk); border-top-width: 4px; border-bottom-width: 4px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .35)); transition: transform var(--dur-fast), filter var(--dur-fast); }
+.sp-mark.a .sp-bracket { left: 12px; border-left-width: 4px; border-radius: 6px 0 0 6px; transform-origin: left center; }
+.sp-mark.b .sp-bracket { right: 12px; border-right-width: 4px; border-radius: 0 6px 6px 0; transform-origin: right center; }
+.sp-mark:hover .sp-bracket, .sp-mark.drag .sp-bracket { transform: scaleY(1.18); filter: drop-shadow(0 0 5px var(--mk)); }
+.sp-mark::after { content: attr(data-t); position: absolute; left: 50%; bottom: calc(100% + 2px); transform: translateX(-50%) translateY(4px); padding: 2px 7px; border-radius: 8px; background: var(--mk); color: #fff; font: 700 11px/1.4 var(--font-num, monospace); white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity var(--dur-fast), transform var(--dur-fast); }
+.sp-mark:hover::after, .sp-mark.drag::after { opacity: 1; transform: translateX(-50%); }
 .sp-mark.drag { cursor: grabbing; }
 .sp-fix-btn { min-height: 0; padding: 2px 10px; font-size: .78rem; }
 .sp-fix { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

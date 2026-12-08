@@ -87,8 +87,7 @@ export function mountSeparate(root) {
   const loopBand = h('div', { class: 'sp-loop-band' });
   loopBand.hidden = true;
   // marcas de início e fim: bandeirinhas bem visíveis, que dá para segurar e arrastar (também quando só uma delas foi marcada)
-  const mkMark = (which, glyph, title) => h('div', { class: `sp-mark ${which}`, title },
-    h('span', { class: 'sp-flag', text: glyph }), h('span', { class: 'sp-line' }));
+  const mkMark = (which, glyph, title) => h('div', { class: `sp-mark ${which}`, title }, h('span', { class: 'sp-bracket' })); // colchete "[" ou "]" (glyph só documenta)
   const markA = mkMark('a', '[', 'Início do trecho: arraste para ajustar');
   const markB = mkMark('b', ']', 'Fim do trecho: arraste para ajustar');
   markA.hidden = true; markB.hidden = true;
@@ -375,8 +374,8 @@ export function mountSeparate(root) {
     const both = a != null && b != null;
     loopBand.hidden = !both; // a faixa só aparece com início e fim; cada marca aparece sozinha
     markA.hidden = a == null; markB.hidden = b == null;
-    if (a != null) markA.style.left = `${(a / mx.dur) * 100}%`;
-    if (b != null) markB.style.left = `${(b / mx.dur) * 100}%`;
+    if (a != null) { markA.style.left = `${(a / mx.dur) * 100}%`; markA.dataset.t = fmt(a); }
+    if (b != null) { markB.style.left = `${(b / mx.dur) * 100}%`; markB.dataset.t = fmt(b); }
     const x0 = (a ?? b ?? 0) / mx.dur;
     const x1 = (both ? b : a ?? b) / mx.dur;
     loopBand.style.left = `${x0 * 100}%`;
