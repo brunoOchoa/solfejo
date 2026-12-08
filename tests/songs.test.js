@@ -96,6 +96,6 @@ test('Allegretto: Ré maior, 2/2, anacruse com pausas invisíveis e 17 compassos
   assert.equal(a.notes.filter((e) => !e.rest).length, a.notes.length);
   assert.deepEqual(a.notes.slice(0, 2).map((e) => e.midi), [62, 64]); // anacruse: Ré4 Mi4
   assert.equal(a.notes[0].startBeat, 3); // cai no último tempo do 1º compasso
-  assert.deepEqual(volumesOf(SONGS), [1, 'outros']);
+  assert.deepEqual(volumesOf(SONGS), [1, 2, 'outros']);
   assert.ok(SONGS.every((s) => (s.volume ?? 1) === 'outros' || (s.volume ?? 1) >= 1));
 });

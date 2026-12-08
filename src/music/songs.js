@@ -268,6 +268,28 @@ const DEFS = [
     piano: ANDANTINO_PIANO,
   },
   {
+    id: 'judas-maccabaeus',
+    volume: 2,
+    title: 'Chorus from "Judas Maccabaeus"',
+    pt: 'Coro de Judas Macabeu (Handel)',
+    origin: 'G. F. Handel (domínio público); melodia transcrita de uma partitura para violino, confira com ela',
+    level: 3,
+    keyN: 1, // Sol maior: 1 sustenido
+    meter: [4, 4],
+    timeSymbol: 'C',
+    tempo: 84,
+    tags: ['1ª posição', 'legato', 'Sol maior', 'maestoso', 'dinâmica'],
+    notation: [
+      'D5h (B4q. C5e) | D5h G4h | (A4e B4e C5e D5e) C5q B4q | A4h. rq',
+      '(B4e C5e D5e E5e) D5q D5q | G5h D5h | C5q B4q (A4q. G4e) | G4h. rq',
+      '(B4e A4e B4e C5e) B4q B4q | A4h G4h | C5q B4q A4q G4q | F#4h. rq',
+      '(E5e D#5e E5e F#5e) E5q F#5q | G5h E5h | F#5q E5e D5e (C#5q. D5e) | D5h. rq',
+      'D5h (B4q. C5e) | D5h G4h | (A4e B4e C5e D5e) C5q B4q | A4h. rq',
+      '(B4e C5e D5e E5e) D5q D5q | G5h D5h | C5q B4q (A4q. G4e) | G4h. rq',
+    ].join(' | '),
+    harmony: ['G', 'G', 'D', 'D', 'G', 'G', 'D', 'G', 'G', 'D', 'D', 'D', 'Em', 'Em', 'D', 'D', 'G', 'G', 'D', 'D', 'G', 'G', 'D', 'G'],
+  },
+  {
     id: 'andante-sol',
     volume: 'outros', // fora dos volumes do livro
     title: 'Andante',
