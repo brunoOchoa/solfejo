@@ -268,6 +268,28 @@ const DEFS = [
     piano: ANDANTINO_PIANO,
   },
   {
+    id: 'happy-farmer',
+    volume: 1,
+    title: 'The Happy Farmer',
+    pt: 'O Lavrador Feliz (Schumann)',
+    origin: 'R. Schumann, Álbum para a juventude (domínio público); melodia transcrita de uma partitura para violino, confira com ela',
+    level: 2,
+    keyN: 1, // Sol maior: 1 sustenido
+    meter: [4, 4],
+    timeSymbol: 'C',
+    countBeats: 1, // a anacruse (uma colcheia) ocupa o fim do 1º compasso, com pausas invisíveis antes dela
+    tempo: 104,
+    tags: ['1ª posição', 'anacruse', 'colcheias', 'legato', 'Sol maior', 'dinâmica'],
+    notation: [
+      'zh zq ze D4e | (G4q. B4e) (D5q. G4e) | C5e E5e G5e E5e D5q. B4e | C5e A4e D4e C5e B4e G4e D4e B4e | F#4q E4q D4q re D4e',
+      '(G4q. B4e) (D5q. G4e) | C5e E5e G5e E5e D5q. B4e | C5e A4e D4e C5e B4e G4e D4e B4e | F#4q E4q D4q re D4e',
+      '(C5q. B4e) A4q. D4e | C5e B4e A4e G4e A4q. D4e | (G4q. B4e) (D5q. G4e) | C5e E5e G5e E5e D5q. B4e',
+      'C5e A4e D4e C5e B4e G4e D4e B4e | A4q F#4q G4q re D4e | (C5q. B4e) A4q. D4e | C5e B4e A4e G4e A4q. D4e',
+      '(G4q. B4e) (D5q. G4e) | C5e E5e G5e E5e D5q. B4e | C5e A4e D4e C5e B4e G4e D4e B4e | A4q F#4q G4q re ze',
+    ].join(' | '),
+    harmony: ['G', 'G', 'G', 'G', 'D', 'G', 'G', 'G', 'D', 'D', 'D', 'G', 'G', 'G', 'D', 'D', 'D', 'G', 'G', 'G', 'G'],
+  },
+  {
     id: 'judas-maccabaeus',
     volume: 2,
     title: 'Chorus from "Judas Maccabaeus"',
