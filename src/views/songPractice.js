@@ -43,6 +43,7 @@ export const SONG_DEFAULTS = {
 };
 const ACCOMP = [['both', 'Piano + metrônomo'], ['piano', 'Só piano'], ['click', 'Só metrônomo'], ['none', 'Sem acompanhamento']];
 const ACCOMP_EX = [['click', 'Com metrônomo'], ['none', 'Sem metrônomo']]; // exercícios não têm parte de piano
+const ACCOMP_NOPIANO = [['click', 'Só metrônomo'], ['none', 'Sem acompanhamento']]; // música sem parte de piano escrita: não toca nada de piano e a opção não existe
 // violino guia em "Tocar junto": a melodia tocando junto com você (o volume dele fica no controle de volume, como o do acompanhamento)
 const guideOn = (cfg) => !!cfg.songGuide && cfg.songGuide !== 'off'; // aceita o valor antigo 'soft'
 const MODES = [['listen', 'Ouvir'], ['follow', 'Guiado'], ['timed', 'Tocar junto']];
@@ -77,7 +78,9 @@ export function mountSong(root, { defaults, remount }) {
   const volumeOf = (x) => x.volume ?? 1;
   const catalog = () => (exMode ? EXERCISES : SONGS.filter((x) => cfg.songVolume === 'all' || String(volumeOf(x)) === String(cfg.songVolume))); // função: o filtro de volume muda com a tela aberta
   const idKey = exMode ? 'exId' : 'songId';
-  const accomp = () => (exMode ? (cfg.songAccomp === 'none' ? 'none' : 'click') : cfg.songAccomp);
+  const hasPiano = () => !!song().piano;
+  // sem parte de piano, as escolhas com piano viram o equivalente sem ele (piano + metrônomo → só metrônomo; só piano → nada)
+  const accomp = () => (exMode ? (cfg.songAccomp === 'none' ? 'none' : 'click') : hasPiano() ? cfg.songAccomp : ({ both: 'click', piano: 'none' }[cfg.songAccomp] ?? cfg.songAccomp));
   const song = () => (exMode ? getExercise(cfg.exId) : getSong(cfg.songId));
   const tempo = () => cfg.songTempo || song().tempo;
   const beatMs = () => 60000 / tempo();
@@ -402,15 +405,9 @@ export function mountSong(root, { defaults, remount }) {
     const b = beatMs() / 1000;
     const heard = [];
     for (let bar = b0; bar <= b1; bar++) {
-      const chord = s.harmony[bar];
       for (let k = 0; k < s.barBeats; k++) {
         const at = t0 + ((bar - b0) * s.barBeats + k) * b;
         if (withClick) scheduleClick(at, k === 0);
-        if (withPiano && !s.piano && chord) { // sem partitura de piano: baixo e acorde simples por compasso
-          const from = (bar - b0) * s.barBeats + k;
-          if (k === 0) { scheduleFreq(midiHz(48 + chord.root), at, b * 0.95, { bank: 'piano', gain: 0.35, kind: 'accomp' }); heard.push({ from, to: from + 1, midi: 48 + chord.root }); } // baixo
-          else chord.pcs.forEach((pc) => { scheduleFreq(midiHz(60 + pc), at, b * 0.9, { bank: 'piano', gain: 0.22, kind: 'accomp' }); heard.push({ from, to: from + 1, midi: 60 + pc }); }); // acorde
-        }
       }
     }
     if (withPiano && s.piano) {
@@ -888,7 +885,7 @@ export function mountSong(root, { defaults, remount }) {
         ? select(exerciseFamilies().map((s) => [s.id, `${s.title} · ${s.pt}`]), variantsOf(song())[0].id, (v) => update({ exId: v, songTempo: 0, songRange: 'all' }))
         : select(catalog().map((s) => [s.id, `${s.title} · ${s.pt}`]), cfg[idKey], (v) => update({ [idKey]: v, songTempo: 0, songRange: 'all' })))),
       exMode && variantsOf(song()).length > 1 ? field('Figura do tempo', select(variantsOf(song()).map((s) => [s.id, s.variant]), cfg.exId, (v) => update({ exId: v, songTempo: 0, songRange: 'all' }))) : null,
-      field('Acompanhamento', exMode ? select(ACCOMP_EX, accomp(), (v) => update({ songAccomp: v })) : select(ACCOMP, cfg.songAccomp, (v) => update({ songAccomp: v }))),
+      field('Acompanhamento', exMode ? select(ACCOMP_EX, accomp(), (v) => update({ songAccomp: v })) : select(hasPiano() ? ACCOMP : ACCOMP_NOPIANO, accomp(), (v) => update({ songAccomp: v }))),
       tempoField,
       ],
       [rangeField(),
