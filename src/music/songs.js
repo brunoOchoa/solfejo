@@ -290,6 +290,31 @@ const DEFS = [
     harmony: ['G', 'G', 'G', 'G', 'D', 'G', 'G', 'G', 'D', 'D', 'D', 'G', 'G', 'G', 'D', 'D', 'D', 'G', 'G', 'G', 'G'],
   },
   {
+    id: 'gavotte',
+    volume: 1,
+    title: 'Gavotte',
+    pt: 'Gavota (Gossec)',
+    origin: 'F. J. Gossec (domínio público); melodia transcrita de uma partitura para violino, confira com ela',
+    level: 2,
+    keyN: 1, // Sol maior: 1 sustenido
+    meter: [2, 2],
+    timeSymbol: 'C|', // tempo alla breve
+    tempo: 100,
+    tags: ['1ª posição', 'colcheias', 'semicolcheias', 'staccato', 'Sol maior', 'dinâmica'],
+    // escrita na ordem da partitura: repetições (A, trio) e o "D.C. al Fine" não estão desdobrados; os enfeites (apojaturas) ficam de fora
+    notation: [
+      'D5e E5e D5e B4e C5e D5e C5e A4e | G4q G5q G4q rq | C5e D5e C5e A4e B4e C5e B4e G4e | A4q D5q D4q rq',
+      'D5e E5e D5e B4e C5e D5e C5e A4e | G4q G5q G4q rq | B4q G4e E4e G4q E4e C#4e | D4q D5q D4q rq',
+      'A4e C5e B4e D5e C5e B4e A4e G4e | F#4q A4q C5q rq | B4e D5e C5e E5e D5e C5e B4e A4e | G4q B4q D5q rq',
+      'E5e D5e D5e C5e C5e B4e B4e A4e | A4q C5q E5q rq | D5e B4e F#4e G4e C5e A4e E4e F#4e | G4q G5q G4q rq',
+      'B4q B4q C5q C5q | D5e G5e F#5e G5e D5q rq | G4q G4q A4q A4q | (B4s D5s C#5s D5s) (E5s D5s C5s B4s) A4e D4e F#4e D4e',
+      'E4q G4e E4e E5q E4q | D4q G4e D4e D5q D4q | C5q D4q B4q D4q | A4q (A4s B4s C5s B4s) A4q rq',
+      'C5q (C5s B4s A4s G4s) F#4q F#5q | G5q D4q G4q rq | C5q (C5s B4s A4s G4s) F#4q F#5q | G5q G4q B4q rq',
+      'E4q (G4s F#4s E4s D4s) C4q E5q | D4q (D4s E4s D4s C4s) B3q D5q | C5q (E5s D5s C5s B4s) A4q F#5q | G5q G4q G3q rq',
+    ].join(' | '),
+    harmony: ['G', 'G', 'D', 'D', 'G', 'G', 'D', 'D', 'D', 'D', 'G', 'G', 'G', 'D', 'D', 'G', 'G', 'G', 'G', 'D', 'Em', 'G', 'D', 'D', 'D', 'G', 'D', 'G', 'C', 'G', 'D', 'G'],
+  },
+  {
     id: 'judas-maccabaeus',
     volume: 2,
     title: 'Chorus from "Judas Maccabaeus"',
