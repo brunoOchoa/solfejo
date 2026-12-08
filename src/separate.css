@@ -95,13 +95,15 @@
 .sp-loop-info { font-size: .8rem; color: var(--muted); margin-left: auto; }
 @media (max-width: 560px) { .sp-loop-info { margin-left: 0; flex: 1 0 100%; } }
 
-/* alças arrastáveis nas bordas do trecho */
-.sp-handle { display: none; position: absolute; top: -6px; bottom: -6px; width: 16px; cursor: ew-resize; touch-action: none; pointer-events: auto; }
-.sp-loop-band.both .sp-handle { display: block; }
-.sp-handle::after { content: ''; position: absolute; top: 4px; bottom: 4px; left: 50%; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--brand); }
-.sp-handle.a { left: -8px; }
-.sp-handle.b { right: -8px; }
-
+/* marcas de início e fim: bandeirinha colorida com uma linha, arrastáveis (área de toque larga) */
+.sp-mark { position: absolute; top: -14px; bottom: -8px; width: 28px; margin-left: -14px; z-index: 3; cursor: ew-resize; touch-action: none; display: flex; flex-direction: column; align-items: center; --mk: var(--ok); }
+.sp-mark.b { --mk: var(--err); }
+.sp-mark[hidden] { display: none; }
+.sp-flag { min-width: 18px; height: 18px; padding: 0 4px; border-radius: 6px 6px 6px 2px; display: grid; place-items: center; background: var(--mk); color: #fff; font: 800 13px/1 var(--font-num, monospace); box-shadow: 0 1px 3px rgba(0, 0, 0, .35); transition: transform var(--dur-fast); }
+.sp-mark.b .sp-flag { border-radius: 6px 6px 2px 6px; }
+.sp-line { flex: 1; width: 4px; margin-top: 1px; border-radius: 2px; background: var(--mk); box-shadow: 0 0 0 1px color-mix(in srgb, var(--card) 70%, transparent); }
+.sp-mark:hover .sp-flag, .sp-mark.drag .sp-flag { transform: scale(1.18); }
+.sp-mark.drag { cursor: grabbing; }
 .sp-fix-btn { min-height: 0; padding: 2px 10px; font-size: .78rem; }
 .sp-fix { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sp-fix[hidden] { display: none; }

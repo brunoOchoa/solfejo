@@ -82,33 +82,38 @@ export function mountSeparate(root) {
 
   // ---- mixer ---------------------------------------------------------------------------------------
   const btnPlay = h('button', { class: 'btn primary sp-play', type: 'button', 'aria-label': 'Tocar', onclick: () => { if (!mx) return; if (mx.playing) stopMix(); else startMix(); } }, '▶');
-  const seek = h('input', { class: 'sp-seek', type: 'range', min: 0, max: 1000, value: 0, 'aria-label': 'Posição', oninput: (e) => onSeek(e.target.value / 1000) });
+  const seek = h('input', { class: 'sp-seek', type: 'range', min: 0, max: 1, step: 'any', value: 0, 'aria-label': 'Posição', oninput: (e) => onSeek(Number(e.target.value)) }); // fração 0–1 sem passos: a ponta desliza em vez de pular
   const timeEl = h('span', { class: 'sp-time', text: '0:00 / 0:00' });
   const loopBand = h('div', { class: 'sp-loop-band' });
   loopBand.hidden = true;
-  // alças nas bordas do trecho: arraste para ajustar o início e o fim
-  const hA = h('span', { class: 'sp-handle a', title: 'Arraste para ajustar o início' });
-  const hB = h('span', { class: 'sp-handle b', title: 'Arraste para ajustar o fim' });
-  loopBand.append(hA, hB);
-  for (const [el, which] of [[hA, 'a'], [hB, 'b']]) {
+  // marcas de início e fim: bandeirinhas bem visíveis, que dá para segurar e arrastar (também quando só uma delas foi marcada)
+  const mkMark = (which, glyph, title) => h('div', { class: `sp-mark ${which}`, title },
+    h('span', { class: 'sp-flag', text: glyph }), h('span', { class: 'sp-line' }));
+  const markA = mkMark('a', '[', 'Início do trecho: arraste para ajustar');
+  const markB = mkMark('b', ']', 'Fim do trecho: arraste para ajustar');
+  markA.hidden = true; markB.hidden = true;
+  for (const [el, which] of [[markA, 'a'], [markB, 'b']]) {
     el.addEventListener('pointerdown', (e) => {
-      if (!mx || mx.loop.a == null || mx.loop.b == null) return;
-      e.preventDefault(); el.setPointerCapture(e.pointerId);
+      if (!mx || mx.loop[which] == null) return;
+      e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add('drag');
       const move = (ev) => {
         const r = timeline.getBoundingClientRect();
         const t = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * mx.dur;
         const L = mx.loop;
-        if (which === 'a') L.a = Math.max(0, Math.min(t, L.b - MIN_LOOP)); else L.b = Math.min(mx.dur, Math.max(t, L.a + MIN_LOOP));
+        if (which === 'a') L.a = Math.max(0, L.b != null ? Math.min(t, L.b - MIN_LOOP) : Math.min(t, mx.dur - MIN_LOOP));
+        else L.b = Math.min(mx.dur, L.a != null ? Math.max(t, L.a + MIN_LOOP) : Math.max(t, MIN_LOOP));
         paintLoop();
       };
       const up = () => {
+        el.classList.remove('drag');
         el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
-        if (mx.playing) { const { a, b } = mx.loop; const pos = curPosSafe(); stopMix(); mx.offset = pos >= a && pos < b ? pos : a; if (mx.loop.on) startMix(); else { mx.offset = pos; startMix(); } }
+        const { a, b } = mx.loop;
+        if (mx.playing && a != null && b != null) { const pos = curPosSafe(); stopMix(); mx.offset = pos >= a && pos < b ? pos : a; if (mx.loop.on) startMix(); else { mx.offset = pos; startMix(); } }
       };
       el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     });
   }
-  const timeline = h('div', { class: 'sp-timeline' }, loopBand, seek);
+  const timeline = h('div', { class: 'sp-timeline' }, loopBand, seek, markA, markB);
   const bA = h('button', { class: 'btn sp-loop-b', type: 'button', title: 'Marcar o início do trecho na posição atual', onclick: () => markLoop('a') }, '[ Início');
   const bB = h('button', { class: 'btn sp-loop-b', type: 'button', title: 'Marcar o fim do trecho na posição atual', onclick: () => markLoop('b') }, 'Fim ]');
   const bLoop = h('button', { class: 'btn sp-loop-b', type: 'button', 'aria-pressed': 'false', title: 'Repetir o trecho marcado', onclick: () => toggleLoop() }, '🔁 Repetir');
@@ -350,7 +355,7 @@ export function mountSeparate(root) {
       if (!mx?.playing) return;
       const t = curPos();
       if (t >= mx.dur) { stopMix(true); return; }
-      seek.value = Math.round((t / mx.dur) * 1000); timeEl.textContent = `${fmt(t)} / ${fmt(mx.dur)}`;
+      seek.value = t / mx.dur; timeEl.textContent = `${fmt(t)} / ${fmt(mx.dur)}`;
       mx.raf = requestAnimationFrame(tick);
     };
     mx.raf = requestAnimationFrame(tick);
@@ -368,11 +373,14 @@ export function mountSeparate(root) {
     if (!mx) return;
     const { a, b, on } = mx.loop;
     const both = a != null && b != null;
-    loopBand.hidden = a == null && b == null;
+    loopBand.hidden = !both; // a faixa só aparece com início e fim; cada marca aparece sozinha
+    markA.hidden = a == null; markB.hidden = b == null;
+    if (a != null) markA.style.left = `${(a / mx.dur) * 100}%`;
+    if (b != null) markB.style.left = `${(b / mx.dur) * 100}%`;
     const x0 = (a ?? b ?? 0) / mx.dur;
     const x1 = (both ? b : a ?? b) / mx.dur;
     loopBand.style.left = `${x0 * 100}%`;
-    loopBand.style.width = both ? `${(x1 - x0) * 100}%` : '3px';
+    loopBand.style.width = `${(x1 - x0) * 100}%`;
     loopBand.classList.toggle('on', on);
     loopBand.classList.toggle('both', both);
     bLoop.disabled = !both;
