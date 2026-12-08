@@ -1,5 +1,6 @@
 import { useHeaderSettings } from '../ui/settingsHub.js';
 import { h, field, select, isFormTarget } from '../dom.js';
+import { kbd } from '../ui/practiceBar.js';
 import {
   CLEFS, SOLFEGE, LETTERS, MAX_ACCIDENTALS, keyAccidentals, keyLabel, letterOf, noteName, randomPitch,
 } from '../music/theory.js';
@@ -151,7 +152,7 @@ export function mountNotes(root) {
     gameL.append(fb);
 
     gameR.append(...[
-      h('div', { class: 'side-title' }, h('b', { text: 'Qual é a nota?' }), h('span', { class: 'st-count', text: 'atalhos 1–7' })),
+      h('div', { class: 'side-title' }, h('b', { text: 'Qual é a nota?' }), h('span', { class: 'st-count kbd-hint', text: 'atalhos 1–7' })),
       h('div', { class: 'acc-row', role: 'group', 'aria-label': 'Alteração' },
         ACC_BUTTONS.map(([value, sym, name]) =>
           h('button', {
@@ -172,7 +173,7 @@ export function mountNotes(root) {
             h('kbd', { text: String(i + 1) }));
         }),
       ),
-      answered && !q.result ? h('button', { class: 'btn primary', onclick: nextQuestion }, 'Próxima ▸ (Enter)') : null,
+      answered && !q.result ? h('button', { class: 'btn primary', onclick: nextQuestion }, kbd('Próxima ▸ (Enter)')) : null,
     ].filter(Boolean)); // append(null) escreveria "null" na tela
   }
 

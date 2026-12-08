@@ -1,5 +1,6 @@
 import { useHeaderSettings } from '../ui/settingsHub.js';
 import { h, field, select, isFormTarget } from '../dom.js';
+import { kbd, narrow } from '../ui/practiceBar.js';
 import {
   TIME_SIGNATURES, FIGURES, PRESETS, RIGOR, presetFigures, presetOf,
   generateMeasures, onsetsOf, evaluateTaps, windowsFor, gradeFor,
@@ -57,10 +58,10 @@ export function mountRhythm(root) {
   const padMain = h('span', { class: 'pad-main' });
   const padFb = h('span', { class: 'pad-fb', 'aria-live': 'polite' });
   const pad = h('button', { class: 'tap-pad idle', 'aria-label': 'Toque aqui no ritmo (ou barra de espaço)' }, padMain, padFb);
-  const btnPlay = h('button', { class: 'btn primary', onclick: () => start('play') }, '▶ Começar (Enter)');
+  const btnPlay = h('button', { class: 'btn primary', onclick: () => start('play') }, kbd('▶ Começar (Enter)'));
   const btnListen = h('button', { class: 'btn', onclick: () => start('listen') }, '🔊 Ouvir');
   const btnStop = h('button', { class: 'btn', onclick: () => stop(), disabled: true }, '■ Parar');
-  const btnNew = h('button', { class: 'btn', onclick: () => newExercise() }, '↻ Novo ritmo');
+  const btnNew = h('button', { class: 'btn', onclick: () => newExercise(), 'title': 'Novo ritmo' }, narrow() ? '↻ Novo' : '↻ Novo ritmo');
   const quick = h('div', { class: 'quick' });
   const metroRow = h('div', { class: 'metro-row one' });
   const btnCfg = h('button', { class: 'btn', 'aria-haspopup': 'dialog', onclick: () => dr.set(true) }, '⚙ Ajustes');

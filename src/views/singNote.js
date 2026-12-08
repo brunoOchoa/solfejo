@@ -1,6 +1,7 @@
 // Nota única: aparece uma nota, o app toca, você canta e ele confirma quando você a sustenta afinado.
 import { useHeaderSettings } from '../ui/settingsHub.js';
 import { h, field, select, isFormTarget } from '../dom.js';
+import { kbd } from '../ui/practiceBar.js';
 import { MAX_ACCIDENTALS, keyLabel, noteName, midiOf, pitchClassName, transpose } from '../music/theory.js';
 import { generateNote, foldCents } from '../music/melody.js';
 import { HoldTracker } from '../music/smooth.js';
@@ -36,7 +37,7 @@ export function mountNoteMode(host, ctx) {
   const hold = h('div', { class: 'hold-bar', role: 'progressbar', 'aria-label': 'Tempo sustentando a nota' }, holdFill);
   const feedback = h('div', { class: 'feedback', 'aria-live': 'polite' });
   const resultBox = h('div', { class: 'result' });
-  const btnStart = h('button', { class: 'btn primary', onclick: () => begin() }, '▶ Começar (Enter)');
+  const btnStart = h('button', { class: 'btn primary', onclick: () => begin() }, kbd('▶ Começar (Enter)'));
   const btnReplay = h('button', { class: 'btn', onclick: () => replay(), disabled: true }, '🔊 Ouvir a nota');
   const btnSkip = h('button', { class: 'btn', onclick: () => skip(), disabled: true }, '⏭ Pular');
   const btnStop = h('button', { class: 'btn', onclick: () => endSession(), disabled: true }, '■ Encerrar');

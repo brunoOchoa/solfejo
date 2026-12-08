@@ -34,6 +34,7 @@ import { initTheme, getTheme, THEME_LABEL, getPaletteId, PALETTES } from './them
 import { toggleThemePicker } from './ui/themePicker.js';
 import { initPerf, isLite, sampleFrames } from './perf.js';
 import { initCtrlGrab } from './ui/ctrlGrab.js';
+import { initDockSize } from './ui/dockSize.js';
 import { initSegPill } from './ui/segPill.js';
 import { initHoverSub } from './ui/hoverSub.js';
 
@@ -227,6 +228,7 @@ initPerf();
 initTheme();
 initSegPill();
 initCtrlGrab();
+initDockSize();
 
 // celular: cabeçalho e abas inferiores saem da frente ao rolar para baixo e voltam ao rolar para cima
 (() => {

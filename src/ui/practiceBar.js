@@ -26,7 +26,9 @@ export function staffOnlyButton(get, set) {
 }
 
 /** No celular (sem mouse/teclado) o atalho "(Enter)" não faz sentido nos botões. */
-export const kbd = (t) => (window.matchMedia?.('(hover: none)').matches ? t.replace(' (Enter)', '') : t);
+export const kbd = (t) => (window.matchMedia?.('(hover: none), (pointer: coarse), (max-width: 760px)').matches ? t.replace(' (Enter)', '') : t);
+/** Tela estreita (celular): rótulos de botão mais curtos. */
+export const narrow = () => !!window.matchMedia?.('(max-width: 760px)').matches;
 
 /** Microfone e medidor de sinal juntos, como um botão só. */
 export const micGroup = (btnMic, meterEl) => h('div', { class: 'pbar-mic' }, btnMic, meterEl);

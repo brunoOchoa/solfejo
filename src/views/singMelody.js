@@ -1,5 +1,6 @@
 import { useHeaderSettings } from '../ui/settingsHub.js';
 import { h, field, select, isFormTarget } from '../dom.js';
+import { kbd, narrow } from '../ui/practiceBar.js';
 import { MAX_ACCIDENTALS, keyLabel, noteName, midiOf, transpose } from '../music/theory.js';
 import { generateMelody, evaluateSung, MELODY_LEVELS } from '../music/melody.js';
 import { renderMelody, movePlayhead, fadePlayhead } from '../render/melodyStaff.js';
@@ -29,10 +30,10 @@ export function mountMelodyMode(host, ctx) {
   const badge = createTargetBadge();
   const staff = h('div', { class: 'staff wide paper' });
   const resultBox = h('div', { class: 'result' });
-  const btnPlay = h('button', { class: 'btn primary', onclick: () => start('sing') }, '🎤 Cantar (Enter)');
+  const btnPlay = h('button', { class: 'btn primary', onclick: () => start('sing') }, kbd('🎤 Cantar (Enter)'));
   const btnListen = h('button', { class: 'btn', onclick: () => start('listen') }, '🔊 Ouvir');
   const btnStop = h('button', { class: 'btn', onclick: () => stop(), disabled: true }, '■ Parar');
-  const btnNew = h('button', { class: 'btn', onclick: () => newMelody() }, '↻ Nova melodia');
+  const btnNew = h('button', { class: 'btn', onclick: () => newMelody(), 'title': 'Nova melodia' }, narrow() ? '↻ Nova' : '↻ Nova melodia');
   const quick = h('div', { class: 'quick' });
   const btnCfg = h('button', { class: 'btn', 'aria-haspopup': 'dialog', onclick: () => dr.set(true) }, '⚙ Ajustes');
   const dr = createDrawer('Ajustes da melodia', btnCfg);
