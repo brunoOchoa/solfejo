@@ -290,6 +290,12 @@ const DEFS = [
       '(G4q. B4e) (D5q. G4e) | C5e E5e G5e E5e D5q. B4e | C5e A4e D4e C5e B4e G4e D4e B4e | A4q F#4q G4q re ze',
     ].join(' | '),
     harmony: ['G', 'G', 'G', 'G', 'D', 'G', 'G', 'G', 'D', 'D', 'D', 'G', 'G', 'G', 'D', 'D', 'D', 'G', 'G', 'G', 'G'],
+    // acompanhamento de piano lido da partitura de violino e piano: a esquerda dobra a melodia uma oitava abaixo e a direita faz os acordes
+    // nos contratempos (colcheias). Notas e acordes lidos de uma imagem: confira com a partitura
+    piano: {
+      rh: 'rw | re B3+D4+G4e re B3+D4+G4e re B3+D4+G4e re B3+D4+G4e | re B3+D4+G4e re B3+D4+G4e re B3+D4+G4e re B3+D4+G4e | re C4+F#4+A4e re C4+F#4+A4e re B3+D4+G4e re B3+D4+G4e | re D4+F#4+A4e re D4+F#4+A4e re D4+F#4+A4e re D4+F#4+A4e | re B3+D4+G4e re B3+D4+G4e re B3+D4+G4e re B3+D4+G4e | re B3+D4+G4e re B3+D4+G4e re B3+D4+G4e re B3+D4+G4e | re C4+F#4+A4e re C4+F#4+A4e re B3+D4+G4e re B3+D4+G4e | re D4+F#4+A4e re D4+F#4+A4e re D4+F#4+A4e re D4+F#4+A4e | re C4+F#4+A4e re C4+F#4+A4e re C4+F#4+A4e re C4+F#4+A4e | re C4+F#4+A4e re C4+F#4+A4e re C4+F#4+A4e re C4+F#4+A4e | re B3+D4+G4e re B3+D4+G4e re B3+D4+G4e re B3+D4+G4e | re B3+D4+G4e re B3+D4+G4e re B3+D4+G4e re B3+D4+G4e | re C4+F#4+A4e re C4+F#4+A4e re B3+D4+G4e re B3+D4+G4e | re D4+F#4+A4e re D4+F#4+A4e re D4+F#4+A4e re D4+F#4+A4e | re C4+F#4+A4e re C4+F#4+A4e re C4+F#4+A4e re C4+F#4+A4e | re C4+F#4+A4e re C4+F#4+A4e re C4+F#4+A4e re C4+F#4+A4e | re B3+D4+G4e re B3+D4+G4e re B3+D4+G4e re B3+D4+G4e | re B3+D4+G4e re B3+D4+G4e re B3+D4+G4e re B3+D4+G4e | re C4+F#4+A4e re C4+F#4+A4e re B3+D4+G4e re B3+D4+G4e | re D4+F#4+A4e re D4+F#4+A4e re B3+D4+G4e rq',
+      lh: 'rh rq re D3e | G3q. B3e D4q. G3e | C4e E4e G4e E4e D4q. B3e | C4e A3e D3e C4e B3e G3e D3e B3e | F#3q E3q D3q re D3e | G3q. B3e D4q. G3e | C4e E4e G4e E4e D4q. B3e | C4e A3e D3e C4e B3e G3e D3e B3e | F#3q E3q D3q re D3e | C4q. B3e A3q. D3e | C4e B3e A3e G3e A3q. D3e | G3q. B3e D4q. G3e | C4e E4e G4e E4e D4q. B3e | C4e A3e D3e C4e B3e G3e D3e B3e | A3q F#3q G3q re D3e | C4q. B3e A3q. D3e | C4e B3e A3e G3e A3q. D3e | G3q. B3e D4q. G3e | C4e E4e G4e E4e D4q. B3e | C4e A3e D3e C4e B3e G3e D3e B3e | A3q F#3q G3q rq',
+    },
   },
   {
     id: 'gavotte',
