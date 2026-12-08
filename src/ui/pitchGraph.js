@@ -128,7 +128,8 @@ export function createPitchGraph({ height = 220 } = {}) {
           g.fillText(pitchClassName(s), 4, yy);
           g.font = "11px 'JetBrains Mono', ui-monospace, monospace";
         }
-      } else if (nat || span < 14) {
+      } else if ((nat || (bottom - top) / span >= 13) && yy - lastLabelY >= 12) { // com pouca altura, só as naturais e sem encostar uma na outra
+        lastLabelY = yy;
         g.globalAlpha = nat ? 0.9 : 0.5;
         g.fillStyle = nat ? colors.ink : colors.muted;
         g.fillText(pitchClassName(s), 4, yy);

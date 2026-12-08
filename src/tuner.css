@@ -121,11 +121,12 @@ html.lite .mt-dot, html.lite .mt-step { transition: none; }
   .tn-card > .info-row { gap: 4px; margin-bottom: 2px; }
   .tn-display { padding: 0; }
   .tn-note { font-size: 3.2rem; }
-  .tn-sub { min-height: 0; margin-top: 4px; font-size: .88rem; }
+  .tn-sub { min-height: 40px; margin-top: 2px; font-size: .88rem; } /* mesma altura com o botão do mic ou com Hz · cents */
   .tn-sub .cta { min-height: 40px; padding: 6px 14px; font-size: .9rem; }
   .gauge { height: 40px; margin: 8px 0 2px; }
-  .tn-advice { min-height: 1.3em; margin-top: 4px; font-size: .92rem; }
-  .tn-display.idle .tn-advice { display: none; }
+  /* o aviso (Muito aguda…) tem a linha reservada: aparecer ou sumir não empurra o resto */
+  .tn-advice, .tn-display.idle .tn-advice { height: 1.35em; min-height: 0; margin-top: 4px; font-size: .88rem; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tn-display.idle .tn-advice { visibility: hidden; }
   .tn-display .hold-bar { height: 4px; margin: 4px 0 0; }
   .tn-card .pgraph { padding-top: 6px; }
   .tn-card .pg-canvas { height: 84px !important; }
