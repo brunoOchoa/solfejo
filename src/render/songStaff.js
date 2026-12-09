@@ -31,7 +31,9 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
   const fit = Math.max(1, Math.min(6, Math.floor((width - 20 - EXTRA_FIRST - EXTRA_TIME) / minBar)));
   const rows = Math.ceil(song.bars / fit);
   const perRow = Math.ceil(song.bars / rows); // equilibra: evita uma última linha com um compasso só
-  const top = 12 + (fingers ? 0 : 8); // margem acima da pauta; os dedos ficam a ~24 px da 1ª linha, então o espaço branco acima é pequeno
+  const hasTrip = song.events.some((e) => Math.abs(e.beats - 1 / 3) < 1e-9);
+  const tripUp = hasTrip && fingers ? 14 : 0; // com tercinas o "3" fica acima da pauta: os dedos sobem para não bater nele
+  const top = 12 + (fingers ? tripUp : 8); // margem acima da pauta; os dedos ficam a ~24 px da 1ª linha, então o espaço branco acima é pequeno
   // altura de cada linha: tudo o que pertence a ela (dedos, pauta, nomes, detalhes) cabe dentro, para a janela de duas linhas cortar exatamente entre elas
   const rowH = top + 84 + (names ? 46 : song.events.some((e) => Math.abs(e.beats - 1 / 3) < 1e-9) ? 26 : 14) + (details ? 22 : 0); // details: espaço para cents/ms sob cada nota
   const height = rows * rowH + 20;
@@ -109,7 +111,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
         const line0 = stave.getYForLine(0);
         let headY = line0;
         try { headY = n.getYs()[0]; } catch { /* sem posição: usa a altura fixa */ }
-        const fy = Math.max(line0 - 40, Math.min(line0 - 26, headY - 20));
+        const fy = Math.max(line0 - 40, Math.min(line0 - 26, headY - 20)) - tripUp;
         const light = effectiveTheme() === 'light';
         const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
         t.setAttribute('x', cx); t.setAttribute('y', fy);

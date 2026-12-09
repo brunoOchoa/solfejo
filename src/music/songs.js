@@ -450,6 +450,32 @@ EX_DEFS.push({
   tags: ['legato', 'ligaduras', '1ª posição', 'Sol maior', 'duas notas por arcada'],
   notation: LEGATO2_PAIRS.map(legato2Bar).join(' | '),
 });
+// Quiálteras (tercinas de colcheia): três notas por tempo, cada grupo numa ligadura. Escala de Sol maior em duas oitavas, sobe e desce.
+const QUIALTERA_NOTES = [...G_SCALE.slice(0, 15), ...G_SCALE.slice(14, 15), ...G_SCALE.slice(0, 14).reverse()]; // Sol3 … Sol5, Sol5 repetido na virada, Fá#4 … Sol3
+const quialteraGroups = () => { const g = []; for (let i = 0; i < QUIALTERA_NOTES.length; i += 3) g.push(QUIALTERA_NOTES.slice(i, i + 3)); return g; };
+const quialteraBars = () => {
+  const groups = quialteraGroups().map((g) => `(${g.map((n) => `${n}t`).join(' ')})`);
+  const bars = [];
+  for (let i = 0; i < groups.length; i += 4) bars.push(groups.slice(i, i + 4).join(' '));
+  const last = bars.pop();
+  const used = last.split(' (').length; // grupos no último compasso: o resto é pausa
+  bars.push(used < 4 ? `${last} r${used === 2 ? 'h' : used === 3 ? 'q' : 'w'}` : last);
+  return bars.join(' | ');
+};
+EX_DEFS.push({
+  id: 'quialteras-1',
+  title: 'Quiálteras',
+  pt: 'Tercinas ligadas (Sol maior)',
+  family: 'quialteras',
+  variant: '4/4 · 3 por tempo',
+  origin: 'Exercício de quiálteras (domínio público)',
+  level: 3,
+  keyN: 1,
+  meter: [4, 4],
+  tempo: 60,
+  tags: ['quiálteras', 'tercinas', 'ligaduras', 'legato', '1ª posição', 'Sol maior', 'duas oitavas'],
+  notation: quialteraBars(),
+});
 export const EXERCISES = EX_DEFS.map(buildSong);
 /** Famílias de exercícios: um item na lista; as variantes (figura do tempo) são escolhidas à parte. */
 export const exerciseFamilies = () => [...new Set(EXERCISES.map((e) => e.family ?? e.id))].map((f) => EXERCISES.find((e) => (e.family ?? e.id) === f));
