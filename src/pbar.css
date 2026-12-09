@@ -62,6 +62,9 @@ html.lite .pbar-more { transition: none; }
 .pbar-rin { min-height: 0; overflow: clip; overflow-clip-margin: 8px; }
 .pbar-xw { flex: 1 1 auto; min-width: 0; max-width: 2400px; transition: max-width .3s var(--ease-out), opacity .2s var(--ease-out); }
 .pbar-xi { min-width: 0; overflow: clip; overflow-clip-margin: 8px; display: flex; align-items: flex-end; gap: var(--s-3); flex-wrap: wrap; }
+/* a escolha principal e as demais opções quebram linha juntas, alinhadas pela base (antes o grupo das opções quebrava
+   sozinho e a escolha principal ficava embaixo, torta) */
+@media (min-width: 761px) { .pbar-xw, .pbar-xi { display: contents; } .pbar-ex > .keep, .pbar-xi > .keep { order: -1; } .pbar-ex .pbar-morebtn { margin-left: auto; } }
 .pbar-cycle { display: inline-grid; }
 .pbar-cycle.active { background: var(--brand-soft); border-color: var(--brand); }
 @media (min-width: 761px) {
