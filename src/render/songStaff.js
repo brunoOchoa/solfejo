@@ -35,7 +35,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
   const tripUp = hasTrip && fingers ? 14 : 0; // com tercinas o "3" fica acima da pauta: os dedos sobem para não bater nele
   const top = 12 + (fingers ? tripUp : 8); // margem acima da pauta; os dedos ficam a ~24 px da 1ª linha, então o espaço branco acima é pequeno
   // altura de cada linha: tudo o que pertence a ela (dedos, pauta, nomes, detalhes) cabe dentro, para a janela de duas linhas cortar exatamente entre elas
-  const rowH = top + 84 + (names ? 46 : song.events.some((e) => Math.abs(e.beats - 1 / 3) < 1e-9) ? 26 : 14) + (details ? 22 : 0); // details: espaço para cents/ms sob cada nota
+  const rowH = top + 84 + (names ? 46 + (hasTrip ? 18 : 0) : hasTrip ? 26 : 14) + (details ? 22 : 0); // details: espaço para cents/ms sob cada nota
   const height = rows * rowH + 20;
 
   const renderer = new Renderer(el, Renderer.Backends.SVG);
@@ -147,7 +147,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
 
   rowNames.forEach((items, r) => {
     if (!items) return;
-    const base = drawNameRow(el.querySelector('svg'), items, rowBox.get(r).bottom - 16);
+    const base = drawNameRow(el.querySelector('svg'), items, rowBox.get(r).bottom - 16 + (hasTrip ? 14 : 0)); // com tercinas o "3" fica sob a barra: os nomes descem um pouco
     items.forEach((i) => nameY.set(i.idx, base));
   });
 

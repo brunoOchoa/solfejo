@@ -2,6 +2,7 @@
 // Só entram melodias de domínio público (folclore e compositores antigos), escritas aqui por nós; nada copiado de edições de livros.
 import { midiOf } from './theory.js';
 import { placeNote } from './fingering.js';
+import { tonicFor, degreePitch } from './scales.js';
 
 // durações em tempos (semínima = 1): w semibreve, h mínima, q semínima, e colcheia, t colcheia de tercina (3 por tempo), s semicolcheia; "." aumenta metade
 const DUR = { w: 4, h: 2, q: 1, e: 0.5, t: 1 / 3, s: 0.25 };
@@ -450,31 +451,42 @@ EX_DEFS.push({
   tags: ['legato', 'ligaduras', '1ª posição', 'Sol maior', 'duas notas por arcada'],
   notation: LEGATO2_PAIRS.map(legato2Bar).join(' | '),
 });
-// Quiálteras (tercinas de colcheia): três notas por tempo, cada grupo numa ligadura. Escala de Sol maior em duas oitavas, sobe e desce.
-const QUIALTERA_NOTES = [...G_SCALE.slice(0, 15), ...G_SCALE.slice(14, 15), ...G_SCALE.slice(0, 14).reverse()]; // Sol3 … Sol5, Sol5 repetido na virada, Fá#4 … Sol3
-const quialteraGroups = () => { const g = []; for (let i = 0; i < QUIALTERA_NOTES.length; i += 3) g.push(QUIALTERA_NOTES.slice(i, i + 3)); return g; };
-const quialteraBars = () => {
-  const groups = quialteraGroups().map((g) => `(${g.map((n) => `${n}t`).join(' ')})`);
+// Quiálteras (tercinas de colcheia): três notas por tempo, cada grupo numa ligadura. Escala maior de duas oitavas, sobe e desce
+// (a nota do topo se repete na virada). Uma variante por tonalidade; a tônica fica na oitava mais grave que cabe a partir do Sol3.
+const QUIALTERA_KEYS = [ // [armadura, nome, oitava da tônica, id]
+  [1, 'Sol maior', 3, 'sol'], [2, 'Ré maior', 4, 're'], [3, 'Lá maior', 3, 'la'], [0, 'Dó maior', 4, 'do'], [-2, 'Si♭ maior', 3, 'sib'],
+];
+const LETTERS = 'CDEFGAB';
+const pitchText = (p) => `${LETTERS[((p.step % 7) + 7) % 7]}${p.acc > 0 ? '#' : p.acc < 0 ? 'b' : ''}${Math.floor(p.step / 7)}`;
+function quialteraNotation(keyN, octave) {
+  const tonic = tonicFor(keyN, 'major', octave);
+  const up = Array.from({ length: 15 }, (_, i) => pitchText(degreePitch(tonic, 'major', i)));
+  const notes = [...up, ...[...up].reverse()];
+  const groups = [];
+  for (let i = 0; i < notes.length; i += 3) groups.push(`(${notes.slice(i, i + 3).map((n) => `${n}t`).join(' ')})`);
   const bars = [];
-  for (let i = 0; i < groups.length; i += 4) bars.push(groups.slice(i, i + 4).join(' '));
-  const last = bars.pop();
-  const used = last.split(' (').length; // grupos no último compasso: o resto é pausa
-  bars.push(used < 4 ? `${last} r${used === 2 ? 'h' : used === 3 ? 'q' : 'w'}` : last);
-  return bars.join(' | ');
-};
-EX_DEFS.push({
-  id: 'quialteras-1',
-  title: 'Quiálteras',
-  pt: 'Tercinas ligadas (Sol maior)',
-  family: 'quialteras',
-  variant: '4/4 · 3 por tempo',
-  origin: 'Exercício de quiálteras (domínio público)',
-  level: 3,
-  keyN: 1,
-  meter: [4, 4],
-  tempo: 60,
-  tags: ['quiálteras', 'tercinas', 'ligaduras', 'legato', '1ª posição', 'Sol maior', 'duas oitavas'],
-  notation: quialteraBars(),
+  for (let i = 0; i < groups.length; i += 4) bars.push(groups.slice(i, i + 4));
+  const last = bars[bars.length - 1];
+  const text = bars.map((g) => g.join(' '));
+  if (last.length < 4) text[text.length - 1] += ` r${last.length === 2 ? 'h' : 'q'}`; // 10 grupos: o último compasso tem 2 e fecha com pausa de mínima
+  return text.join(' | ');
+}
+QUIALTERA_KEYS.forEach(([keyN, name, octave, key]) => {
+  EX_DEFS.push({
+    id: `quialteras-${key}`,
+    title: 'Quiálteras',
+    pt: 'Tercinas ligadas',
+    family: 'quialteras',
+    variant: name,
+    variantLabel: 'Tonalidade',
+    origin: 'Exercício de quiálteras (domínio público)',
+    level: 3,
+    keyN,
+    meter: [4, 4],
+    tempo: 60,
+    tags: ['quiálteras', 'tercinas', 'ligaduras', 'legato', name, 'duas oitavas'],
+    notation: quialteraNotation(keyN, octave),
+  });
 });
 export const EXERCISES = EX_DEFS.map(buildSong);
 /** Famílias de exercícios: um item na lista; as variantes (figura do tempo) são escolhidas à parte. */

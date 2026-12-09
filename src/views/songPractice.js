@@ -885,7 +885,7 @@ export function mountSong(root, { defaults, remount }) {
       wide(field(exMode ? 'Exercício' : 'Música', exMode
         ? select(exerciseFamilies().map((s) => [s.id, `${s.title} · ${s.pt}`]), variantsOf(song())[0].id, (v) => update({ exId: v, songTempo: 0, songRange: 'all' }))
         : select(catalog().map((s) => [s.id, `${s.title} · ${s.pt}`]), cfg[idKey], (v) => update({ [idKey]: v, songTempo: 0, songRange: 'all' })))),
-      exMode && variantsOf(song()).length > 1 ? field('Figura do tempo', select(variantsOf(song()).map((s) => [s.id, s.variant]), cfg.exId, (v) => update({ exId: v, songTempo: 0, songRange: 'all' }))) : null,
+      exMode && variantsOf(song()).length > 1 ? field(song().variantLabel ?? 'Figura do tempo', select(variantsOf(song()).map((s) => [s.id, s.variant]), cfg.exId, (v) => update({ exId: v, songTempo: 0, songRange: 'all' }))) : null,
       field('Acompanhamento', exMode ? select(ACCOMP_EX, accomp(), (v) => update({ songAccomp: v })) : select(hasPiano() ? ACCOMP : ACCOMP_NOPIANO, accomp(), (v) => update({ songAccomp: v }))),
       tempoField,
       ],
