@@ -22,12 +22,12 @@ export function parseNotation(text, meter = [4, 4]) {
       const slurStart = raw.startsWith('(');
       const slurEnd = raw.endsWith(')');
       const tok = raw.replace(/^\(/, '').replace(/\)$/, '');
-      const m = /^(?:([A-G])([#b]?)(\d)|[rz])([wheqst])(\.?)$/.exec(tok);
+      const m = /^(?:([A-G])([#b]?)(\d)|[rz])([wheqst])(\.?)(?:\/([0-4]))?$/.exec(tok); // “/4” no fim: dedo escrito na partitura
       if (!m) throw new Error(`compasso ${b + 1}: “${raw}” não é uma nota nem uma pausa`);
       const beats = DUR[m[4]] * (m[5] ? 1.5 : 1);
       if (tok.startsWith('r') || tok.startsWith('z')) return { rest: true, hidden: tok.startsWith('z'), beats, slurStart, slurEnd };
       const acc = m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0;
-      return { rest: false, beats, pitch: { step: Number(m[3]) * 7 + LETTER[m[1]], acc }, slurStart, slurEnd };
+      return { rest: false, beats, pitch: { step: Number(m[3]) * 7 + LETTER[m[1]], acc }, finger: m[6] != null ? Number(m[6]) : null, slurStart, slurEnd };
     });
     const total = items.reduce((s, i) => s + i.beats, 0);
     if (Math.abs(total - barBeats) > 1e-9) throw new Error(`compasso ${b + 1}: tem ${total} tempos, o compasso pede ${barBeats}`);
@@ -83,7 +83,7 @@ export function buildSong(def) {
     let t = bar * barBeats;
     m.items.forEach((it) => {
       const midi = it.rest ? null : midiOf(it.pitch);
-      const place = it.rest ? null : placeNote(midi, '1', { flat: it.pitch.acc < 0 }); // dedilhado automático (1ª posição): corda e dedo, conforme a grafia
+      const place = it.rest ? null : placeNote(midi, '1', { flat: it.pitch.acc < 0, finger: it.finger }); // dedilhado automático (1ª posição): corda e dedo, conforme a grafia
       events.push({
         idx: events.length, bar, startBeat: t, beats: it.beats, rest: it.rest, hidden: !!it.hidden, pitch: it.pitch ?? null, midi, string: place?.string ?? null, finger: place?.finger ?? null,
       });
@@ -91,6 +91,11 @@ export function buildSong(def) {
       if (it.slurEnd && openSlur >= 0) { slurs.push([openSlur, events.length - 1]); openSlur = -1; }
       t += it.beats;
     });
+  });
+  // arcada: nota ligada à anterior (dentro de uma ligadura) e nota seguida por uma ligada; o áudio usa isto para diferenciar ligadura de arco novo
+  slurs.forEach(([a, b]) => {
+    for (let i = a + 1; i <= b; i++) events[i].legato = true;
+    for (let i = a; i < b; i++) events[i].slurNext = true;
   });
   // acompanhamento de piano escrito (mão direita e esquerda); "double" marca nota solta da direita, que dobra a melodia
   const piano = def.piano
@@ -487,6 +492,33 @@ QUIALTERA_KEYS.forEach(([keyN, name, octave, key]) => {
     tags: ['quiálteras', 'tercinas', 'ligaduras', 'legato', name, 'duas oitavas'],
     notation: quialteraNotation(keyN, octave),
   });
+});
+// Laoureaux, pág. 23, nº 1 (Dó maior, 4/4): cada compasso são duas colcheias ligadas + semínima, duas vezes, subindo de dois em dois graus
+// (C D E | D E F, E F G | F G A…) e depois descendo. “/4” = dedo escrito na partitura (4º dedo no lugar da corda solta).
+const C_SCALE = ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'F5', 'G5', 'A5', 'B5']; // grau 0 = Dó4 … 13 = Si5
+const LAOUREAUX_FINGER4 = new Set(['1:5', '3:5', '8:0', '10:0']); // compasso (0 = 1º) : nota do compasso (0…5; 5 = a semínima final da subida)
+const laoureauxBar = (bar, start, dir) => {
+  const tok = (i, k, dur) => `${C_SCALE[start + dir * k]}${dur}${LAOUREAUX_FINGER4.has(`${bar}:${i}`) ? '/4' : ''}`;
+  return `(${tok(0, 0, 'e')} ${tok(1, 1, 'e')}) ${tok(2, 2, 'q')} (${tok(3, 1, 'e')} ${tok(4, 2, 'e')}) ${tok(5, 3, 'q')}`;
+};
+EX_DEFS.push({
+  id: 'laoureaux-23-1',
+  title: 'Laoureaux',
+  pt: 'Pág. 23 · nº 1',
+  family: 'laoureaux-23',
+  variant: 'Dó maior',
+  origin: 'Laoureaux, Método prático de violino, pág. 23 (domínio público)',
+  level: 2,
+  keyN: 0,
+  meter: [4, 4],
+  timeSymbol: 'C',
+  tempo: 66,
+  tags: ['colcheias', 'ligaduras', 'Dó maior', '4º dedo', 'duas notas por arcada'],
+  notation: [
+    ...Array.from({ length: 6 }, (_, k) => laoureauxBar(k, 2 * k, 1)),
+    ...Array.from({ length: 6 }, (_, k) => laoureauxBar(6 + k, 13 - 2 * k, -1)),
+    'C4h rh',
+  ].join(' | '),
 });
 export const EXERCISES = EX_DEFS.map(buildSong);
 /** Famílias de exercícios: um item na lista; as variantes (figura do tempo) são escolhidas à parte. */

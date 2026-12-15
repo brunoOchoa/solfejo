@@ -430,7 +430,7 @@ export function mountSong(root, { defaults, remount }) {
   });
   function scheduleMelody(t0, gain = 0.4) {
     const b = beatMs() / 1000;
-    rangeEvents().filter((e) => !e.rest).forEach((e) => scheduleFreq(midiHz(e.midi), t0 + e.startBeat * b, e.beats * b * 0.95, { bank: vbank(), gain, kind: 'melody' }));
+    rangeEvents().filter((e) => !e.rest).forEach((e) => scheduleFreq(midiHz(e.midi), t0 + e.startBeat * b, e.beats * b * (e.slurNext ? 1.03 : 0.93), { bank: vbank(), gain, kind: 'melody', legato: !!e.legato })); // ligadura: nota emendada no mesmo arco; fora dela, arco novo com um respiro
   }
 
   // ---- iniciar e parar ------------------------------------------------------------------------------------

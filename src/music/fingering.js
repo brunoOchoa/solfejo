@@ -21,8 +21,16 @@ export const stringFraction = (cents) => 1 - 2 ** (-cents / 1200);
  * Regra: entre as cordas que alcançam a nota, a que pede o menor deslocamento (corda solta ganha do 4º dedo).
  * flat: a nota está escrita com bemol (decide entre 3º dedo alto e 4º dedo baixo). Retorna null para notas abaixo do Sol grave.
  */
-export function placeNote(midi, position = '1', { flat = false } = {}) {
+export function placeNote(midi, position = '1', { flat = false, finger: forceFinger = null } = {}) {
   const m = Math.round(midi);
+  if (forceFinger != null && position === '1') { // dedo escrito na partitura (ex.: 4º dedo em vez da corda solta)
+    let pick = null;
+    VIOLIN_STRINGS.midis.forEach((open, string) => {
+      const sm = m - open;
+      if (sm >= 0 && sm <= 8 && ((sm === 0 ? 0 : FINGER_1[sm]) === forceFinger) && (!pick || sm < pick.s)) pick = { string, s: sm };
+    });
+    if (pick) return { ...pick, finger: forceFinger };
+  }
   const inWindow = (s) => (position === '3' ? s === 0 || (s >= 4 && s <= 12) : s >= 0 && s <= 8);
   let best = null;
   VIOLIN_STRINGS.midis.forEach((open, string) => {

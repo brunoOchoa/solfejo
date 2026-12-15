@@ -118,7 +118,7 @@ export function loadBank(name) {
 }
 export const loadPiano = () => loadBank('piano');
 
-function sampleVoice(name, freq, start, dur, kind = 'inst') {
+function sampleVoice(name, freq, start, dur, kind = 'inst', legatoOpt) {
   const bank = BANKS[name];
   const list = loaded[name];
   if (!list?.length) return false;
@@ -144,24 +144,37 @@ function sampleVoice(name, freq, start, dur, kind = 'inst') {
   const gn = bank.gain; // o volume fica no barramento do tipo (kind), assim vale também para notas já agendadas
   const extra = [];
   let startAt = start;
+  let offset = 0;
   if (bank.bow) {
     // Violino: ataque suave de arco, notas ligadas quando coladas (a anterior se dissolve enquanto a nova entra, com
     // um leve deslize de afinação), afinação e força levemente diferentes a cada nota e sala suave. O vibrato já vem gravado.
     const gv = gn * (0.94 + Math.random() * 0.1);
     const base = (Math.random() - 0.5) * 8;
     const prev = lastV;
-    const legato = prev && prev.ctx === c && start >= prev.t0 && start - prev.end < 0.25;
-    const t0 = Math.max(c.currentTime, start - (legato ? 0.05 : 0.025));
+    // ligadura (legato === true): o arco continua — a nota nova entra sem ataque e a anterior se dissolve nela.
+    // arco novo (legato === false): a anterior para um instante antes e a nova tem ataque de arco, com um leve "mordido" no início.
+    // sem informação (afinador, notas soltas): liga só quando as notas estão coladas.
+    const adjacent = prev && prev.ctx === c && start >= prev.t0 && start - prev.end < 0.25;
+    const legato = legatoOpt === undefined ? adjacent : legatoOpt === true && adjacent;
+    const detache = legatoOpt === false && adjacent;
+    const t0 = Math.max(c.currentTime, start - (legatoOpt === true && legato ? 0.04 : legato ? 0.05 : 0.02));
+    const skip = legatoOpt === true && legato ? Math.min(0.09, best.bufs[0].duration * 0.2) : 0; // pula o ruído do ataque gravado
     if (legato) {
-      const hold = Math.max(prev.t0 + 0.14, start - 0.07);
+      const hold = Math.max(prev.t0 + 0.14, start - (legatoOpt === true ? 0.045 : 0.07));
       prev.g.gain.cancelScheduledValues(prev.t0 + 0.14);
       prev.g.gain.setValueAtTime(prev.gv, hold);
-      prev.g.gain.linearRampToValueAtTime(0.0001, start + 0.1);
-      try { for (const o of prev.srcs) o.stop(start + 0.14); } catch { /* já parou */ }
+      prev.g.gain.linearRampToValueAtTime(0.0001, start + (legatoOpt === true ? 0.05 : 0.1));
+      try { for (const o of prev.srcs) o.stop(start + (legatoOpt === true ? 0.08 : 0.14)); } catch { /* já parou */ }
+    } else if (detache) {
+      const cut = Math.max(prev.t0 + 0.12, start - 0.012); // a nota anterior é cortada pelo arco que muda de direção
+      prev.g.gain.cancelScheduledValues(Math.max(prev.t0 + 0.15, cut - 0.05));
+      prev.g.gain.setValueAtTime(prev.gv, Math.max(prev.t0 + 0.15, cut - 0.05));
+      prev.g.gain.linearRampToValueAtTime(0.0001, cut + 0.012);
+      try { for (const o of prev.srcs) o.stop(cut + 0.04); } catch { /* já parou */ }
     }
     for (const { src } of srcs) {
-      src.detune.setValueAtTime(legato ? base - 20 : base - 5, t0);
-      src.detune.linearRampToValueAtTime(base, t0 + (legato ? 0.1 : 0.06));
+      src.detune.setValueAtTime(legato ? base - (legatoOpt === true ? 12 : 20) : base - (detache ? 9 : 5), t0);
+      src.detune.linearRampToValueAtTime(base, t0 + (legato ? 0.1 : detache ? 0.04 : 0.06));
     }
     if (bank.lfo && end - start > 0.45) {
       // vibrato de quem toca: começa depois do ataque, cresce devagar e varia um pouco de nota para nota
@@ -179,11 +192,20 @@ function sampleVoice(name, freq, start, dur, kind = 'inst') {
       extra.push(lfo);
     }
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(gv, t0 + 0.07);
-    g.gain.setValueAtTime(gv, Math.max(t0 + 0.08, end - 0.05));
-    g.gain.exponentialRampToValueAtTime(0.0001, end + bank.release);
+    if (legatoOpt === true && legato) {
+      g.gain.linearRampToValueAtTime(gv, t0 + 0.075); // entra de dentro do mesmo arco, sem ataque
+    } else if (legatoOpt === false) {
+      g.gain.linearRampToValueAtTime(gv * 1.15, t0 + 0.028); // arco novo: ataque firme que assenta em seguida
+      g.gain.linearRampToValueAtTime(gv, t0 + 0.14);
+    } else {
+      g.gain.linearRampToValueAtTime(gv, t0 + 0.07);
+    }
+    g.gain.setValueAtTime(gv, Math.max(t0 + 0.14, end - 0.05));
+    // fim da nota: com arco novo a seguir, some logo; ligada ou última, deixa a cauda natural
+    g.gain.exponentialRampToValueAtTime(0.0001, end + (legatoOpt === false ? Math.min(bank.release, 0.09) : bank.release));
     lastV = { ctx: c, g, gv, t0, end, srcs: srcs.map((o) => o.src) };
     startAt = t0;
+    offset = skip;
     g.connect(kindBus(c, kind, true));
   } else {
     g.gain.setValueAtTime(gn, start);
@@ -193,7 +215,7 @@ function sampleVoice(name, freq, start, dur, kind = 'inst') {
   }
   const all = srcs.map((o) => o.src);
   srcs.forEach(({ lg }) => lg.connect(g));
-  for (const src of all) { src.start(startAt); src.stop(end + bank.release + 0.05); }
+  for (const src of all) { src.start(startAt, offset); src.stop(end + bank.release + 0.05); }
   scheduled.push(...all, ...extra);
   all[0].onended = () => {
     scheduled = scheduled.filter((o) => !all.includes(o) && !extra.includes(o));
@@ -244,10 +266,10 @@ function noteVoice(pitch, start, dur) {
  * Nota por frequência (afinador). bank: 'piano' | 'violin' | 'guitar' usa as amostras reais; senão tom puro
  * (seno) sustentado por `dur` segundos.
  */
-export function scheduleFreq(freq, at, dur = 2.5, { bank = null, gain = 0.3, kind = 'inst' } = {}) {
+export function scheduleFreq(freq, at, dur = 2.5, { bank = null, gain = 0.3, kind = 'inst', legato } = {}) {
   if (bank && BANKS[bank]) {
     loadBank(bank);
-    if (sampleVoice(bank, freq, at, dur, kind)) return;
+    if (sampleVoice(bank, freq, at, dur, kind, legato)) return;
   }
   const vol = getVolume(kind);
   if (vol <= 0) return;
