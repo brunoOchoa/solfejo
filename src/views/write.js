@@ -1,4 +1,5 @@
 // Escrever: toque o violino com o metrônomo e a partitura aparece na pauta, no tempo em que você toca.
+import { COUNT_BEATS } from '../count.js';
 import { h, select, isFormTarget } from '../dom.js';
 import { Mic } from '../music/mic.js';
 import { INSTRUMENT_PROFILES } from '../music/instrument.js';
@@ -173,7 +174,7 @@ export function mountWrite(root) {
     await c.resume?.();
     const lead = 0.5;
     const t0 = c.currentTime + lead;
-    const countBeats = meter()[0];
+    const countBeats = COUNT_BEATS;
     const startPerf = performance.now() + lead * 1000 + countBeats * beatMs();
     result = null;
     sel = -1;
@@ -190,7 +191,7 @@ export function mountWrite(root) {
     const b = beatMs() / 1000;
     const per = meter()[0];
     while (run.t0 + run.k * b < c.currentTime + LOOKAHEAD) {
-      scheduleClick(run.t0 + run.k * b, run.k % per === 0);
+      scheduleClick(run.t0 + run.k * b, run.k < COUNT_BEATS ? run.k === 0 : (run.k - COUNT_BEATS) % per === 0); // acento: 1 da contagem e 1º tempo de cada compasso depois dela
       run.k++;
     }
   }

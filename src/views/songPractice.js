@@ -1,5 +1,6 @@
 // Praticar músicas no violino: a pauta da música inteira + o braço com as notas do trecho.
 // Modos: Ouvir (o app toca), Guiado (espera cada nota) e Tocar junto (no tempo, com metrônomo e/ou piano de acompanhamento).
+import { COUNT_BEATS } from '../count.js';
 import { useHeaderSettings } from '../ui/settingsHub.js';
 import { withStaffTransition } from '../ui/staffTransition.js';
 import { h, field, select, isFormTarget } from '../dom.js';
@@ -476,8 +477,8 @@ export function mountSong(root, { defaults, remount }) {
   // o som sai do fone/caixa um pouco depois de agendado: a tela espera esse atraso para o número bater com o clique
   const vlat = () => ((getCtx().outputLatency || 0) + (getCtx().baseLatency || 0)) * 1000;
   const countShow = (since) => { const k = Math.floor((performance.now() - vlat() - since) / beatMs()) + 1; return k < 1 ? '·' : countLabel(k); };
-  const countBeats = () => (exMode ? 2 : song().countBeats ?? song().barBeats); // exercícios: só "3, 4" e começa o compasso; músicas: um compasso inteiro
-  const countLabel = (k) => String(k + (exMode ? 2 : 0));
+  const countBeats = () => COUNT_BEATS; // sempre "1, 2, 3" e começa, para exercícios e músicas
+  const countLabel = (k) => String(k);
   function startListen() {
     const c = getCtx();
     const lead = 0.6;
@@ -486,7 +487,7 @@ export function mountSong(root, { defaults, remount }) {
     const cb = countBeats();
     const perf0 = performance.now() + lead * 1000;
     const startPerf = perf0 + cb * b;
-    for (let k = 0; k < cb; k++) scheduleClick(t0 + (k * b) / 1000, !exMode && k === 0); // contagem antes de ouvir
+    for (let k = 0; k < cb; k++) scheduleClick(t0 + (k * b) / 1000, k === 0); // contagem antes de ouvir
     const t1 = t0 + (cb * b) / 1000;
     scheduleMelody(t1);
     scheduleAccomp(t1, accompFlags());
@@ -640,9 +641,9 @@ export function mountSong(root, { defaults, remount }) {
     const s = song();
     const t0 = c.currentTime + lead;
     const perf0 = performance.now() + lead * 1000;
-    // contagem (sempre, mesmo sem metrônomo): 1 compasso; depois o trecho com o acompanhamento escolhido
+    // contagem (sempre, mesmo sem metrônomo): 1, 2, 3; depois o trecho com o acompanhamento escolhido
     const cb = countBeats();
-    for (let k = 0; k < cb; k++) scheduleClick(t0 + (k * b) / 1000, !exMode && k === 0);
+    for (let k = 0; k < cb; k++) scheduleClick(t0 + (k * b) / 1000, k === 0);
     const musicSec = t0 + (cb * b) / 1000;
     const piano = scheduleAccomp(musicSec, accompFlags());
     const guide = guideOn(cfg);

@@ -1,5 +1,6 @@
 // Prática de acordes (violão e teclado): escala harmonizada e progressões. O microfone ouve o acorde inteiro
 // (cromagrama) e confere se as notas dele estão soando. Guiado (espera cada acorde) ou no tempo do metrônomo.
+import { COUNT_BEATS } from '../count.js';
 import { useHeaderSettings } from '../ui/settingsHub.js';
 import { h, field, select, isFormTarget } from '../dom.js';
 import { MAX_ACCIDENTALS } from '../music/theory.js';
@@ -258,7 +259,7 @@ export function mountChords(root, { defaults, remount }) {
     status.textContent = {
       free: 'Toque o primeiro acorde: o app espera cada acorde e confirma quando as notas dele estiverem soando.',
       open: 'Prática livre: as notas da escala estão no instrumento. Toque os acordes na ordem, do seu jeito e sem pressa; no fim você vê o que acertou.',
-      timed: 'O app toca o primeiro acorde, dá 4 tempos de contagem e você troca de acorde no ritmo.',
+      timed: 'O app toca o primeiro acorde, dá a contagem (1, 2, 3) e você troca de acorde no ritmo.',
     }[mode()];
     badge.set();
     dots.clear();
@@ -608,10 +609,10 @@ export function mountChords(root, { defaults, remount }) {
     const refDur = cfg.tonicRef ? 1.6 : 0;
     if (cfg.tonicRef) playChord(ex.chords[0], t0, 1.5);
     const countStart = t0 + refDur;
-    for (let k = 0; k < 4; k++) scheduleClick(countStart + (k * b) / 1000, k === 0);
-    const noteStart = countStart + (4 * b) / 1000;
+    for (let k = 0; k < COUNT_BEATS; k++) scheduleClick(countStart + (k * b) / 1000, k === 0);
+    const noteStart = countStart + (COUNT_BEATS * b) / 1000;
     if (cfg.click) for (let k = 0; k < n * cfg.chordBeats; k++) scheduleClick(noteStart + (k * b) / 1000, k % cfg.chordBeats === 0);
-    const startPerf = perf0 + refDur * 1000 + 4 * b;
+    const startPerf = perf0 + refDur * 1000 + COUNT_BEATS * b;
     run = {
       mode: 'timed', n, slot, b, samples: [], view: 0, countStart: perf0 + refDur * 1000, startPerf, end: startPerf + n * slot + 700, shownActive: -2, shownFinal: -2,
     };

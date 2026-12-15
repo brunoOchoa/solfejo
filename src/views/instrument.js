@@ -1,5 +1,6 @@
 // Prática de instrumento (teclado, violino, violão): escalas, terças, quintas e arpejos.
 // O microfone escuta o que você toca e valida nota a nota, sem tempo (espera cada nota) ou no tempo do metrônomo.
+import { COUNT_BEATS } from '../count.js';
 import { useHeaderSettings } from '../ui/settingsHub.js';
 import { withStaffTransition } from '../ui/staffTransition.js';
 import { h, field, select, checkbox, isFormTarget } from '../dom.js';
@@ -393,7 +394,7 @@ function mountNotes(root, { remount }) {
     status.textContent = {
       free: 'Toque a primeira nota: o app espera cada nota e confirma quando estiver certa.',
       open: 'Prática livre: toque a escala do seu jeito, sem metrônomo e sem pressa. No fim você vê o que acertou.',
-      timed: 'O app toca a tônica, dá 4 tempos de contagem e você toca uma nota por pulso.',
+      timed: 'O app toca a tônica, dá a contagem (1, 2, 3) e você toca uma nota por pulso.',
     }[cfg.mode];
     armedAt = performance.now() + 600;
     idleOpen();
@@ -666,15 +667,15 @@ function mountNotes(root, { remount }) {
         }
       }
     };
-    clicks(countStart, 4, 4 * b);
-    const noteStart = countStart + (4 * b) / 1000;
+    clicks(countStart, COUNT_BEATS, COUNT_BEATS * b);
+    const noteStart = countStart + (COUNT_BEATS * b) / 1000;
     if (mode === 'listen') {
       ex.notes.forEach((p, i) => scheduleNote(sounding(p), noteStart + (i * slot) / 1000, (slot * 0.9) / 1000));
     } else if (cfg.click) {
       const beats = Math.ceil(n * FIGURE_BEATS[cfg.figure] - 1e-9);
       clicks(noteStart, beats, n * slot);
     }
-    const startPerf = perf0 + refDur * 1000 + 4 * b;
+    const startPerf = perf0 + refDur * 1000 + COUNT_BEATS * b;
     run = {
       mode, n, slot, b, onsets: [], countStart: perf0 + refDur * 1000, startPerf, end: startPerf + n * slot + 450,
       shownActive: -2, shownFinal: -2,

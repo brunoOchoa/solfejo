@@ -1,4 +1,5 @@
 import { useHeaderSettings } from '../ui/settingsHub.js';
+import { COUNT_BEATS } from '../count.js';
 import { h, field, select, isFormTarget } from '../dom.js';
 import { kbd, narrow } from '../ui/practiceBar.js';
 import { MAX_ACCIDENTALS, keyLabel, noteName, midiOf, transpose } from '../music/theory.js';
@@ -99,7 +100,7 @@ export function mountMelodyMode(host, ctx) {
 
     scheduleNote(transpose(melody.tonic, cfg.register), t0, 1.0);
     const countStart = t0 + tonicDur;
-    const countIn = 4;
+    const countIn = COUNT_BEATS;
     for (let i = 0; i < countIn; i++) scheduleClick(countStart + (i * bMs) / 1000, i === 0);
     const singStart = countStart + (countIn * bMs) / 1000;
     const n = notes.length;

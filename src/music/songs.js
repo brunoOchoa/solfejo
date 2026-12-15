@@ -239,7 +239,6 @@ const DEFS = [
     keyN: 2, // Ré maior: 2 sustenidos
     meter: [2, 2],
     timeSymbol: 'C|', // tempo alla breve
-    countBeats: 1, // a anacruse ocupa o fim do 1º compasso (pausas invisíveis antes dela): basta 1 tempo de contagem
     tempo: 100,
     tags: ['1ª posição', 'anacruse', 'colcheias', 'staccato', 'Ré maior'],
     notation: [
@@ -285,7 +284,6 @@ const DEFS = [
     keyN: 1, // Sol maior: 1 sustenido
     meter: [4, 4],
     timeSymbol: 'C',
-    countBeats: 1, // a anacruse (uma colcheia) ocupa o fim do 1º compasso, com pausas invisíveis antes dela
     tempo: 104,
     tags: ['1ª posição', 'anacruse', 'colcheias', 'legato', 'Sol maior', 'dinâmica'],
     notation: [

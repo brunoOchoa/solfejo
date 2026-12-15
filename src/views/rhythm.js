@@ -1,4 +1,5 @@
 import { useHeaderSettings } from '../ui/settingsHub.js';
+import { COUNT_BEATS } from '../count.js';
 import { h, field, select, isFormTarget } from '../dom.js';
 import { kbd, narrow } from '../ui/practiceBar.js';
 import {
@@ -46,7 +47,7 @@ export function mountRhythm(root) {
   const howto = h('div', { class: 'howto' },
     h('strong', { text: 'Como funciona' }),
     h('ol', {},
-      h('li', {}, 'Aperte ', h('b', { text: '▶ Começar' }), ' e ouça 1 compasso de contagem.'),
+      h('li', {}, 'Aperte ', h('b', { text: '▶ Começar' }), ' e ouça a contagem (1, 2, 3).'),
       h('li', {}, 'Toque no botão ', h('b', { text: 'TOQUE AQUI' }), ' (ou a barra de espaço) exatamente em cada nota. Nas pausas, silêncio.'),
       h('li', {}, 'A linha azul mostra onde você está. As bolinhas sob as notas acendem a cada batida: verde = no ritmo, laranja = quase, vermelho = perdida.'),
     ),
@@ -162,7 +163,7 @@ export function mountRhythm(root) {
     const tMs = tickMs();
     const t0 = c.currentTime + lead;
     const perf0 = performance.now() + lead * 1000;
-    const countIn = s.beats;
+    const countIn = COUNT_BEATS;
     const totalBeats = s.beats * cfg.measures;
     for (let i = 0; i < countIn; i++) scheduleClick(t0 + (i * bMs) / 1000, i === 0);
     const rStartCtx = t0 + (countIn * bMs) / 1000;
