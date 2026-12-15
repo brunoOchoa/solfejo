@@ -22,7 +22,10 @@ import './dock.css';
 import './write.css';
 import './separate.css';
 import './mobile.css';
-import { setAudioTab } from './music/audio.js';
+import { setAudioTab, primeAudio } from './music/audio.js';
+// o 1º toque na tela acorda a saída de áudio (evita o 1º clique da contagem sumir)
+addEventListener('pointerdown', () => { try { primeAudio(); } catch { /* sem áudio */ } }, { once: true, capture: true });
+addEventListener('keydown', () => { try { primeAudio(); } catch { /* sem áudio */ } }, { once: true, capture: true });
 import { getStats, streakDays, save } from './storage.js';
 import { getCombo, resetCombo } from './ui/fx.js';
 import { toast, levelUp } from './ui/toast.js';

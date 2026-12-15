@@ -4,7 +4,9 @@ import { icon as svgIcon } from './icons.js';
 import { createSlider } from './slider.js';
 import {
   getVolume, setVolume, getCtx, scheduleClick, playPitch, scheduleFreq, getInstrument,
+  CLICK_SOUNDS, getClickSound, setClickSound,
 } from '../music/audio.js';
+import { select } from './select.js';
 
 const icon = (v) => (v === 0 ? '🔇' : v < 50 ? '🔈' : v < 120 ? '🔉' : '🔊');
 const caption = (v) => (v === 0 ? 'Sem som' : v > 100 ? 'Acima do normal: use fones para não vazar no microfone' : v === 100 ? 'Volume normal' : '');
@@ -40,6 +42,18 @@ export function createVolumeControl({ inst = true, click = true, iconOnly = fals
       onInput: (v) => setVolume('click', v / 100),
       onChange: () => { const t = getCtx().currentTime + 0.03; scheduleClick(t, true); scheduleClick(t + 0.4); },
     }));
+  }
+  if (click) {
+    const hint = h('small', { class: 'vol-hint' });
+    const showHint = (id) => { const s = CLICK_SOUNDS.find((x) => x.id === id); hint.textContent = s ? `${s.hint}${s.pitched ? ' · tem altura de nota: no microfone pode ser lido como nota, prefira fones' : ''}` : ''; };
+    showHint(getClickSound());
+    sliders.push({ el: h('div', { class: 'vol-sound' },
+      h('label', { class: 'vol-sound-l', text: 'Som do metrônomo' }),
+      select(CLICK_SOUNDS.map((x) => [x.id, x.label]), getClickSound(), (v) => {
+        setClickSound(v); showHint(v);
+        const t = getCtx().currentTime + 0.05; scheduleClick(t, true); scheduleClick(t + 0.4); scheduleClick(t + 0.8, false, true); scheduleClick(t + 1.0, false, true);
+      }),
+      hint) });
   }
   const pop = h('div', { class: 'vol-pop card', role: 'dialog', 'aria-label': 'Volume', hidden: true },
     h('div', { class: 'vol-title' }, h('b', { text: 'Volume desta aba' }), h('small', { text: 'cada aba guarda o seu' })),

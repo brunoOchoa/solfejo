@@ -345,41 +345,129 @@ export function setVolume(kind, v, tab = currentTab) {
   save('pref.vol', vols);
   refreshBuses();
 }
-// Clique do metrônomo: um "tic" curto de ruído em frequência alta (3,5–6 kHz), como um metrônomo de verdade.
-// Ruído não tem altura definida e fica acima da faixa dos instrumentos: o detector de notas do microfone não o
-// confunde com uma nota tocada (o antigo clique em onda quadrada era lido como nota e atrapalhava a detecção).
+// ---- Metrônomo: vários sons ---------------------------------------------------------------------------------------
+// Cada som tem 3 vozes: `accent` (1º tempo), `beat` (demais tempos) e `soft` (subdivisões entre os tempos).
+// O padrão "Clique" é um "tic" curto de ruído em frequência alta (3,5–6 kHz): ruído não tem altura definida e fica acima da faixa
+// dos instrumentos, então o detector de notas do microfone não o confunde com uma nota. Os outros sons são sintetizados aqui
+// (sem arquivos); os que têm altura definida (`pitched`) podem ser lidos como nota pelo microfone — a tela avisa.
+let hitScale = 1; // equilibra o volume dos sons entre si (o "Clique" é a referência)
 let noiseBuf = null;
-function clickVoice(at, { freq, gain, dur }) {
-  const c = getCtx();
+function noiseBuffer(c) {
   if (!noiseBuf || noiseBuf.sampleRate !== c.sampleRate) {
-    noiseBuf = c.createBuffer(1, Math.ceil(c.sampleRate * 0.1), c.sampleRate);
+    noiseBuf = c.createBuffer(1, Math.ceil(c.sampleRate * 0.6), c.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
+  return noiseBuf;
+}
+function track(node) {
+  scheduled.push(node);
+  node.onended = () => { scheduled = scheduled.filter((o) => o !== node); };
+}
+/** Golpe de ruído filtrado (chimbal, caixa, ovinho…): envelope de ataque curto e queda exponencial. */
+function noiseHit(c, at, { type = 'bandpass', freq, q = 1, gain = 1, attack = 0.002, dur = 0.05 }) {
   const src = c.createBufferSource();
-  src.buffer = noiseBuf;
-  const bp = c.createBiquadFilter();
-  bp.type = 'bandpass';
-  bp.frequency.value = freq;
-  bp.Q.value = 1.2;
+  src.buffer = noiseBuffer(c);
+  const f = c.createBiquadFilter();
+  f.type = type; f.frequency.value = freq; f.Q.value = q;
   const g = c.createGain();
   g.gain.setValueAtTime(0.0001, at);
-  g.gain.exponentialRampToValueAtTime(gain, at + 0.002);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain * hitScale), at + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-  src.connect(bp).connect(g).connect(kindBus(c, 'click', false));
-  src.start(at);
-  src.stop(at + dur + 0.02);
-  scheduled.push(src);
-  src.onended = () => {
-    scheduled = scheduled.filter((o) => o !== src);
-  };
+  src.connect(f).connect(g).connect(kindBus(c, 'click', false));
+  src.start(at, Math.random() * 0.4);
+  src.stop(at + dur + 0.03);
+  track(src);
+}
+/** Golpe com altura (bloco, clave, bumbo, sino…): senoide/onda com queda de afinação opcional. */
+function toneHit(c, at, { freq, freqEnd = freq, type = 'sine', gain = 1, attack = 0.001, dur = 0.08, glide = 0.03 }) {
+  const o = c.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, at);
+  if (freqEnd !== freq) o.frequency.exponentialRampToValueAtTime(freqEnd, at + glide);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain * hitScale), at + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  o.connect(g).connect(kindBus(c, 'click', false));
+  o.start(at);
+  o.stop(at + dur + 0.03);
+  track(o);
+}
+const hat = (c, at, gain, dur, freq = 7500) => noiseHit(c, at, { type: 'highpass', freq, q: 0.7, gain, dur });
+export const CLICK_SOUNDS = [
+  { id: 'click', label: 'Clique', level: 1, hint: 'o padrão: um tic curto e agudo',
+    accent: (c, at) => noiseHit(c, at, { freq: 6000, q: 1.2, gain: 1, dur: 0.05 }),
+    beat: (c, at) => noiseHit(c, at, { freq: 4500, q: 1.2, gain: 1, dur: 0.045 }),
+    soft: (c, at) => noiseHit(c, at, { freq: 3500, q: 1.2, gain: 0.5, dur: 0.03 }) },
+  { id: 'hihat', level: 0.5, label: 'Chimbal', hint: 'prato de condução fechado; o 1º tempo é mais aberto',
+    accent: (c, at) => hat(c, at, 1.0, 0.16, 6500),
+    beat: (c, at) => hat(c, at, 0.7, 0.055),
+    soft: (c, at) => hat(c, at, 0.3, 0.03, 8500) },
+  { id: 'snare', level: 0.55, label: 'Caixa', hint: 'caixa da bateria; o 1º tempo é mais forte',
+    accent: (c, at) => { noiseHit(c, at, { freq: 2300, q: 0.6, gain: 1, dur: 0.14 }); toneHit(c, at, { freq: 230, freqEnd: 170, type: 'triangle', gain: 0.8, dur: 0.1 }); },
+    beat: (c, at) => { noiseHit(c, at, { freq: 2300, q: 0.6, gain: 0.6, dur: 0.1 }); toneHit(c, at, { freq: 220, freqEnd: 170, type: 'triangle', gain: 0.45, dur: 0.07 }); },
+    soft: (c, at) => noiseHit(c, at, { freq: 2600, q: 0.6, gain: 0.25, dur: 0.05 }) },
+  { id: 'kit', level: 0.4, label: 'Bumbo e chimbal', hint: 'bumbo no 1º tempo e chimbal nos outros, como uma bateria',
+    accent: (c, at) => { toneHit(c, at, { freq: 150, freqEnd: 48, gain: 0.9, dur: 0.24, glide: 0.07 }); noiseHit(c, at, { freq: 3500, q: 1, gain: 0.35, dur: 0.012 }); },
+    beat: (c, at) => hat(c, at, 0.7, 0.05),
+    soft: (c, at) => hat(c, at, 0.28, 0.03, 8500) },
+  { id: 'wood', level: 0.35, label: 'Bloco de madeira', hint: 'dois blocos: agudo no 1º tempo e grave nos outros', pitched: true,
+    accent: (c, at) => { toneHit(c, at, { freq: 1900, freqEnd: 1650, gain: 1, dur: 0.07 }); noiseHit(c, at, { freq: 3000, q: 1, gain: 0.3, dur: 0.01 }); },
+    beat: (c, at) => { toneHit(c, at, { freq: 1350, freqEnd: 1200, gain: 0.85, dur: 0.07 }); noiseHit(c, at, { freq: 2500, q: 1, gain: 0.25, dur: 0.01 }); },
+    soft: (c, at) => toneHit(c, at, { freq: 1350, freqEnd: 1200, gain: 0.35, dur: 0.045 }) },
+  { id: 'claves', level: 0.33, label: 'Clave', hint: 'duas varetas de madeira batendo', pitched: true,
+    accent: (c, at) => toneHit(c, at, { freq: 2900, freqEnd: 2700, gain: 1, dur: 0.1 }),
+    beat: (c, at) => toneHit(c, at, { freq: 2450, freqEnd: 2300, gain: 0.85, dur: 0.09 }),
+    soft: (c, at) => toneHit(c, at, { freq: 2450, freqEnd: 2300, gain: 0.35, dur: 0.05 }) },
+  { id: 'cowbell', level: 0.4, label: 'Sino (cowbell)', hint: 'sino de metal, bom para ritmos latinos e populares', pitched: true,
+    accent: (c, at) => { toneHit(c, at, { freq: 587, type: 'square', gain: 0.5, dur: 0.22 }); toneHit(c, at, { freq: 845, type: 'square', gain: 0.5, dur: 0.22 }); },
+    beat: (c, at) => { toneHit(c, at, { freq: 587, type: 'square', gain: 0.32, dur: 0.12 }); toneHit(c, at, { freq: 845, type: 'square', gain: 0.32, dur: 0.12 }); },
+    soft: (c, at) => toneHit(c, at, { freq: 845, type: 'square', gain: 0.12, dur: 0.06 }) },
+  { id: 'triangle', level: 0.3, label: 'Triângulo', hint: 'metal agudo que soa e vai sumindo; o 1º tempo ressoa mais', pitched: true,
+    accent: (c, at) => [4300, 6400, 9100].forEach((f, i) => toneHit(c, at, { freq: f, gain: 0.55 / (i + 1) + 0.15, dur: 0.5 })),
+    beat: (c, at) => [4300, 6400, 9100].forEach((f, i) => toneHit(c, at, { freq: f, gain: 0.4 / (i + 1) + 0.1, dur: 0.22 })),
+    soft: (c, at) => toneHit(c, at, { freq: 6400, gain: 0.15, dur: 0.08 }) },
+  { id: 'shaker', level: 0.55, label: 'Ovinho (shaker)', hint: 'chocalho suave, parece o pandeiro baixinho',
+    accent: (c, at) => noiseHit(c, at, { freq: 5200, q: 0.5, gain: 1, attack: 0.012, dur: 0.11 }),
+    beat: (c, at) => noiseHit(c, at, { freq: 5800, q: 0.5, gain: 0.6, attack: 0.01, dur: 0.08 }),
+    soft: (c, at) => noiseHit(c, at, { freq: 6200, q: 0.5, gain: 0.25, attack: 0.008, dur: 0.05 }) },
+];
+let clickSound = load('pref.clickSound', 'click');
+if (!CLICK_SOUNDS.some((x) => x.id === clickSound)) clickSound = 'click';
+export const getClickSound = () => clickSound;
+export function setClickSound(id) {
+  if (!CLICK_SOUNDS.some((x) => x.id === id)) return;
+  clickSound = id;
+  save('pref.clickSound', id);
 }
 
-// accent: primeiro tempo do compasso (mais agudo e forte). soft: subdivisão entre os tempos (mais grave e suave).
-export function scheduleClick(at, accent = false, soft = false) {
-  if (soft) clickVoice(at, { freq: 3500, gain: 0.5, dur: 0.03 });
-  else if (accent) clickVoice(at, { freq: 6000, gain: 1, dur: 0.05 });
-  else clickVoice(at, { freq: 4500, gain: 1, dur: 0.045 });
+// accent: primeiro tempo do compasso (mais forte). soft: subdivisão entre os tempos (mais fraca).
+export function scheduleClick(at, accent = false, soft = false, sound = clickSound) {
+  const c = getCtx();
+  // se o relógio de áudio ainda estava acordando (ou a página engasgou) e a hora já passou, toca agora em vez de ficar mudo:
+  // um envelope inteiro no passado não soa
+  const when = Math.max(at, c.currentTime + 0.005);
+  const set = CLICK_SOUNDS.find((x) => x.id === sound) ?? CLICK_SOUNDS[0];
+  hitScale = set.level ?? 1;
+  set[soft ? 'soft' : accent ? 'accent' : 'beat'](c, when);
+}
+
+// Mantém a saída de áudio acordada (fones sem fio e placas de som dormem quando nada toca e "engolem" o começo do próximo
+// som — era o 1º clique da contagem sumindo às vezes). Um ruído inaudível (cerca de −76 dB) toca desde o primeiro toque na tela.
+let keepAlive = null;
+export function primeAudio() {
+  const c = getCtx();
+  if (keepAlive?.ctx === c) return;
+  const buf = c.createBuffer(1, c.sampleRate, c.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * 1.5e-4;
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  src.connect(c.destination);
+  src.start();
+  keepAlive = { ctx: c, src };
 }
 
 export function scheduleBeat(at) {
