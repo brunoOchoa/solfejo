@@ -154,3 +154,6 @@ html.lite .mt-dot, html.lite .mt-step { transition: none; }
 .tn-card:not(.no-graph) .gauge { margin-bottom: 0; border-radius: 12px 12px 0 0; }
 @media (max-width: 700px) { .tn-trail { margin: 0; } }
 @media (max-width: 760px) { .tt-canvas { height: 88px !important; } }
+
+.mt-sound { display: grid; gap: 4px; text-align: left; }
+.mt-sound-hint { color: var(--muted); font-size: .72rem; line-height: 1.3; }

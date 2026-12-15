@@ -1,7 +1,7 @@
 // Metrônomo livre: para estudar qualquer coisa ou só ouvir o clique à vontade. Relógio do áudio com agendamento adiantado
 // (o tempo não oscila com a tela), acento no primeiro tempo, subdivisões e "tap" para marcar o andamento batendo.
 import { h, field, select, isFormTarget } from '../dom.js';
-import { getCtx, scheduleClick, stopAll } from '../music/audio.js';
+import { getCtx, scheduleClick, stopAll, CLICK_SOUNDS, getClickSound, setClickSound } from '../music/audio.js';
 import { createSlider, tempoName } from '../ui/slider.js';
 import { createVolumeControl } from '../ui/volume.js';
 import { keepAwake } from '../ui/wake.js';
@@ -43,6 +43,13 @@ export function mountMetronome(root) {
   slider.el.querySelector('.sl-val')?.remove();
   const beatsSel = select(BEATS, cfg.beats, (v) => { cfg.beats = Number(v); beat = 0; sub = 0; persist(); drawDots(); });
   const subSel = select(SUBS, cfg.sub, (v) => { cfg.sub = Number(v); sub = 0; persist(); });
+  const soundSel = select(CLICK_SOUNDS.map((x) => [x.id, x.label]), getClickSound(), (v) => {
+    setClickSound(v); paintSoundHint(v);
+    if (!running) { const t = getCtx().currentTime + 0.05; scheduleClick(t, true); scheduleClick(t + 0.45); }
+  });
+  const soundHint = h('small', { class: 'mt-sound-hint' });
+  function paintSoundHint(id) { const x = CLICK_SOUNDS.find((y) => y.id === id); soundHint.textContent = x ? `${x.hint}${x.pitched ? ' · pode ser lido como nota pelo microfone: use fones' : ''}` : ''; }
+  paintSoundHint(getClickSound());
   const accentTog = toggle(cfg.accent, (v) => { cfg.accent = v; persist(); drawDots(); });
   const vol = createVolumeControl({ inst: false, iconOnly: true });
 
@@ -75,6 +82,7 @@ export function mountMetronome(root) {
     h('div', { class: 'mt-sl' }, slider.el, tapBtn),
     dots,
     btn,
+    h('div', { class: 'mt-sound' }, field('Som', soundSel), soundHint),
     h('div', { class: 'mt-opts' },
       field('Compasso', beatsSel),
       field('Subdivisão', subSel),
