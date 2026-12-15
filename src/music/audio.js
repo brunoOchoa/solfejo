@@ -309,13 +309,17 @@ export function playPitch(pitch, dur = 0.9) {
 /** Clique do metrônomo (accent = primeiro tempo). `at` em segundos do AudioContext. */
 // Barramentos de volume: cada tipo (instrumento, melodia, acompanhamento, metrônomo) passa por um ganho único que segue o
 // controle de volume ao vivo, inclusive para notas já agendadas (ex.: a música tocando em "Ouvir"). O violino passa antes pela sala.
+// O metrônomo é feito de estalos curtos e, no mesmo volume, soava bem mais baixo que o piano e o violino: este ganho fixo
+// nivela os três (medido: pico do clique ≈ pico do piano); os 100% do controle ficam equivalentes entre si.
+const CLICK_TRIM = 2.2;
+const trim = (kind) => (kind === 'click' ? CLICK_TRIM : 1);
 const buses = new Map(); // `${kind}:${bow}` → { ctx, node, kind }
 function kindBus(c, kind, bow) {
   const key = `${kind}:${bow ? 1 : 0}`;
   let b = buses.get(key);
   if (!b || b.ctx !== c) {
     const node = c.createGain();
-    node.gain.value = getVolume(kind);
+    node.gain.value = getVolume(kind) * trim(kind);
     node.connect(bow ? violinBus(c) : c.destination);
     b = { ctx: c, node, kind };
     buses.set(key, b);
@@ -323,7 +327,7 @@ function kindBus(c, kind, bow) {
   return b.node;
 }
 function refreshBuses() {
-  for (const b of buses.values()) b.node.gain.setTargetAtTime(getVolume(b.kind), b.ctx.currentTime, 0.02);
+  for (const b of buses.values()) b.node.gain.setTargetAtTime(getVolume(b.kind) * trim(b.kind), b.ctx.currentTime, 0.02);
 }
 
 // ---- Volumes por aba ------------------------------------------------------------------------
@@ -400,35 +404,35 @@ export const CLICK_SOUNDS = [
     accent: (c, at) => noiseHit(c, at, { freq: 6000, q: 1.2, gain: 1, dur: 0.05 }),
     beat: (c, at) => noiseHit(c, at, { freq: 4500, q: 1.2, gain: 1, dur: 0.045 }),
     soft: (c, at) => noiseHit(c, at, { freq: 3500, q: 1.2, gain: 0.5, dur: 0.03 }) },
-  { id: 'hihat', level: 1.3, label: 'Chimbal', hint: 'prato de condução fechado; o 1º tempo é mais aberto',
+  { id: 'hihat', level: 0.52, label: 'Chimbal', hint: 'prato de condução fechado; o 1º tempo é mais aberto',
     accent: (c, at) => hat(c, at, 1.0, 0.16, 6500),
     beat: (c, at) => hat(c, at, 0.7, 0.055),
     soft: (c, at) => hat(c, at, 0.3, 0.03, 8500) },
-  { id: 'snare', level: 1.4, label: 'Caixa', hint: 'caixa da bateria; o 1º tempo é mais forte',
+  { id: 'snare', level: 0.56, label: 'Caixa', hint: 'caixa da bateria; o 1º tempo é mais forte',
     accent: (c, at) => { noiseHit(c, at, { freq: 2300, q: 0.6, gain: 1, dur: 0.14 }); toneHit(c, at, { freq: 230, freqEnd: 170, type: 'triangle', gain: 0.8, dur: 0.1 }); },
     beat: (c, at) => { noiseHit(c, at, { freq: 2300, q: 0.6, gain: 0.6, dur: 0.1 }); toneHit(c, at, { freq: 220, freqEnd: 170, type: 'triangle', gain: 0.45, dur: 0.07 }); },
     soft: (c, at) => noiseHit(c, at, { freq: 2600, q: 0.6, gain: 0.25, dur: 0.05 }) },
-  { id: 'kit', level: 0.95, label: 'Bumbo e chimbal', hint: 'bumbo no 1º tempo e chimbal nos outros, como uma bateria',
+  { id: 'kit', level: 0.38, label: 'Bumbo e chimbal', hint: 'bumbo no 1º tempo e chimbal nos outros, como uma bateria',
     accent: (c, at) => { toneHit(c, at, { freq: 150, freqEnd: 48, gain: 0.9, dur: 0.24, glide: 0.07 }); noiseHit(c, at, { freq: 3500, q: 1, gain: 0.35, dur: 0.012 }); },
     beat: (c, at) => hat(c, at, 0.7, 0.05),
     soft: (c, at) => hat(c, at, 0.28, 0.03, 8500) },
-  { id: 'wood', level: 0.9, label: 'Bloco de madeira', hint: 'dois blocos: agudo no 1º tempo e grave nos outros', pitched: true,
+  { id: 'wood', level: 0.36, label: 'Bloco de madeira', hint: 'dois blocos: agudo no 1º tempo e grave nos outros', pitched: true,
     accent: (c, at) => { toneHit(c, at, { freq: 1900, freqEnd: 1650, gain: 1, dur: 0.07 }); noiseHit(c, at, { freq: 3000, q: 1, gain: 0.3, dur: 0.01 }); },
     beat: (c, at) => { toneHit(c, at, { freq: 1350, freqEnd: 1200, gain: 0.85, dur: 0.07 }); noiseHit(c, at, { freq: 2500, q: 1, gain: 0.25, dur: 0.01 }); },
     soft: (c, at) => toneHit(c, at, { freq: 1350, freqEnd: 1200, gain: 0.35, dur: 0.045 }) },
-  { id: 'claves', level: 0.85, label: 'Clave', hint: 'duas varetas de madeira batendo', pitched: true,
+  { id: 'claves', level: 0.34, label: 'Clave', hint: 'duas varetas de madeira batendo', pitched: true,
     accent: (c, at) => toneHit(c, at, { freq: 2900, freqEnd: 2700, gain: 1, dur: 0.1 }),
     beat: (c, at) => toneHit(c, at, { freq: 2450, freqEnd: 2300, gain: 0.85, dur: 0.09 }),
     soft: (c, at) => toneHit(c, at, { freq: 2450, freqEnd: 2300, gain: 0.35, dur: 0.05 }) },
-  { id: 'cowbell', level: 1.0, label: 'Sino (cowbell)', hint: 'sino de metal, bom para ritmos latinos e populares', pitched: true,
+  { id: 'cowbell', level: 0.4, label: 'Sino (cowbell)', hint: 'sino de metal, bom para ritmos latinos e populares', pitched: true,
     accent: (c, at) => { toneHit(c, at, { freq: 587, type: 'square', gain: 0.5, dur: 0.22 }); toneHit(c, at, { freq: 845, type: 'square', gain: 0.5, dur: 0.22 }); },
     beat: (c, at) => { toneHit(c, at, { freq: 587, type: 'square', gain: 0.32, dur: 0.12 }); toneHit(c, at, { freq: 845, type: 'square', gain: 0.32, dur: 0.12 }); },
     soft: (c, at) => toneHit(c, at, { freq: 845, type: 'square', gain: 0.12, dur: 0.06 }) },
-  { id: 'triangle', level: 0.75, label: 'Triângulo', hint: 'metal agudo que soa e vai sumindo; o 1º tempo ressoa mais', pitched: true,
+  { id: 'triangle', level: 0.3, label: 'Triângulo', hint: 'metal agudo que soa e vai sumindo; o 1º tempo ressoa mais', pitched: true,
     accent: (c, at) => [4300, 6400, 9100].forEach((f, i) => toneHit(c, at, { freq: f, gain: 0.55 / (i + 1) + 0.15, dur: 0.5 })),
     beat: (c, at) => [4300, 6400, 9100].forEach((f, i) => toneHit(c, at, { freq: f, gain: 0.4 / (i + 1) + 0.1, dur: 0.22 })),
     soft: (c, at) => toneHit(c, at, { freq: 6400, gain: 0.15, dur: 0.08 }) },
-  { id: 'shaker', level: 1.5, label: 'Ovinho (shaker)', hint: 'chocalho suave, parece o pandeiro baixinho',
+  { id: 'shaker', level: 0.6, label: 'Ovinho (shaker)', hint: 'chocalho suave, parece o pandeiro baixinho',
     accent: (c, at) => noiseHit(c, at, { freq: 5200, q: 0.5, gain: 1, attack: 0.012, dur: 0.11 }),
     beat: (c, at) => noiseHit(c, at, { freq: 5800, q: 0.5, gain: 0.6, attack: 0.01, dur: 0.08 }),
     soft: (c, at) => noiseHit(c, at, { freq: 6200, q: 0.5, gain: 0.25, attack: 0.008, dur: 0.05 }) },
