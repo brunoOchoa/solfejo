@@ -551,6 +551,31 @@ EX_DEFS.push({
     'C4h rh',
   ].join(' | '),
 });
+// Laoureaux, nº 2 (Dó maior, 4/4): quatro colcheias ligadas por arcada, subindo e descendo a escala em grupos que andam um grau por vez
+// (C D E D | D E F E, E F G F…). Dedos escritos na partitura: “bar:nota” → dedo (4 no lugar da corda solta; 0 = corda solta).
+const L2_FINGER = { '1:6': 4, '2:1': 0, '3:6': 4, '4:1': 0, '4:4': 0, '7:7': 4, '9:7': 4, '11:7': 4 };
+const laoureaux2Bar = (bar, start, dir) => {
+  const tok = (i, k) => `${C_SCALE[start + dir * k]}e${L2_FINGER[`${bar}:${i}`] != null ? `/${L2_FINGER[`${bar}:${i}`]}` : ''}`;
+  const g = (i0, a) => `(${[0, 1, 2, 1].map((d, j) => tok(i0 + j, a + d)).join(' ')})`;
+  return `${g(0, 0)} ${g(4, 1)}`;
+};
+EX_DEFS.push({
+  id: 'laoureaux-23-2',
+  title: 'Laoureaux',
+  pt: 'Pág. 23 · nº 2 · legato de 4 notas',
+  origin: 'Laoureaux, Método prático de violino (domínio público); transcrito de uma imagem de partitura, confira com ela',
+  level: 2,
+  keyN: 0,
+  meter: [4, 4],
+  timeSymbol: 'C',
+  tempo: 66,
+  tags: ['colcheias', 'ligaduras', 'Dó maior', '4º dedo', 'quatro notas por arcada'],
+  notation: [
+    ...Array.from({ length: 6 }, (_, k) => laoureaux2Bar(k, 2 * k, 1)),
+    ...Array.from({ length: 6 }, (_, k) => laoureaux2Bar(6 + k, 13 - 2 * k, -1)),
+    'C4h rh',
+  ].join(' | '),
+});
 export const EXERCISES = EX_DEFS.map(buildSong);
 /** Famílias de exercícios: um item na lista; as variantes (figura do tempo) são escolhidas à parte. */
 export const exerciseFamilies = () => [...new Set(EXERCISES.map((e) => e.family ?? e.id))].map((f) => EXERCISES.find((e) => (e.family ?? e.id) === f));
