@@ -576,6 +576,30 @@ EX_DEFS.push({
     'C4h rh',
   ].join(' | '),
 });
+// Laoureaux, nº 3 (Dó maior): três colcheias ligadas por arcada, em ida e volta (C D E | E D C | D E F | F E D…): 12 colcheias por compasso
+// (a imagem traz o C de 4/4, mas cada compasso tem 12 colcheias: aqui está como 6/4 para os compassos fecharem).
+const L3_FINGER = { '1:8': 4, '2:1': 0, '2:6': 0, '3:8': 4, '3:9': 4, '4:1': 0, '8:0': 4, '8:5': 4, '10:0': 4, '10:5': 4 };
+const laoureaux3Bar = (bar, start, dir) => {
+  const tok = (i, k) => `${C_SCALE[start + dir * k]}e${L3_FINGER[`${bar}:${i}`] != null ? `/${L3_FINGER[`${bar}:${i}`]}` : ''}`;
+  const g = (i0, a, up) => `(${(up ? [0, 1, 2] : [2, 1, 0]).map((d, j) => tok(i0 + j, a + d)).join(' ')})`;
+  return [g(0, 0, true), g(3, 0, false), g(6, 1, true), g(9, 1, false)].join(' ');
+};
+EX_DEFS.push({
+  id: 'laoureaux-23-3',
+  title: 'Laoureaux',
+  pt: 'Pág. 23 · nº 3 · legato de 3 notas',
+  origin: 'Laoureaux, Método prático de violino (domínio público); transcrito de uma imagem de partitura, confira com ela',
+  level: 2,
+  keyN: 0,
+  meter: [6, 4],
+  tempo: 66,
+  tags: ['colcheias', 'ligaduras', 'Dó maior', '4º dedo', 'três notas por arcada'],
+  notation: [
+    ...Array.from({ length: 6 }, (_, k) => laoureaux3Bar(k, 2 * k, 1)),
+    ...Array.from({ length: 6 }, (_, k) => laoureaux3Bar(6 + k, 13 - 2 * k, -1)),
+    'C4h rh rh',
+  ].join(' | '),
+});
 export const EXERCISES = EX_DEFS.map(buildSong);
 /** Famílias de exercícios: um item na lista; as variantes (figura do tempo) são escolhidas à parte. */
 export const exerciseFamilies = () => [...new Set(EXERCISES.map((e) => e.family ?? e.id))].map((f) => EXERCISES.find((e) => (e.family ?? e.id) === f));
