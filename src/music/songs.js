@@ -275,6 +275,23 @@ const DEFS = [
     piano: ANDANTINO_PIANO,
   },
   {
+    id: 'beginner-scottish',
+    volume: 1,
+    title: 'Beginner Scottish',
+    pt: 'Escocesa para iniciantes',
+    origin: 'Melodia tradicional escocesa (domínio público); transcrita de uma imagem de partitura, confira com ela',
+    level: 1,
+    keyN: 2, // Ré maior: 2 sustenidos
+    meter: [2, 2],
+    timeSymbol: 'C|', // tempo alla breve
+    tempo: 100,
+    tags: ['1ª posição', 'colcheias', 'Ré maior', 'repetição'],
+    // as duas partes (A e B) têm repetição na partitura e aqui vêm desdobradas; no 2º compasso a partitura mostrava uma colcheia de Lá
+    // que deixava o compasso com 7 colcheias: está como semínima para fechar o compasso
+    notation: 'F#5q F#5e E5e D5e B4e A4e B4e | D5e D5e E5e D5e B4q A4q | F#5q F#5e E5e D5e B4e A4e B4e | D5e B4e A4e B4e D5q D5q | F#5q F#5e E5e D5e B4e A4e B4e | D5e D5e E5e D5e B4q A4q | F#5q F#5e E5e D5e B4e A4e B4e | D5e B4e A4e B4e D5q D5q | D5e D5e E5e F#5e G5e F#5e E5e F#5e | G5e F#5e E5e F#5e E5e D5e B4e A4e | D5e D5e E5e F#5e G5e F#5e E5e F#5e | E5e D5e B4e A4e D5q D5q | D5e D5e E5e F#5e G5e F#5e E5e F#5e | G5e F#5e E5e F#5e E5e D5e B4e A4e | D5e D5e E5e F#5e G5e F#5e E5e F#5e | E5e D5e B4e A4e D5q D5q',
+    harmony: ['D', 'D', 'D', 'D', 'D', 'D', 'D', 'D', 'D', 'G', 'D', 'D', 'D', 'G', 'D', 'D'],
+  },
+  {
     id: 'happy-farmer',
     volume: 1,
     title: 'The Happy Farmer',
