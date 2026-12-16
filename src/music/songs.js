@@ -276,7 +276,7 @@ const DEFS = [
   },
   {
     id: 'beginner-scottish',
-    volume: 1,
+    volume: 'celtic',
     title: 'Beginner Scottish',
     pt: 'Escocesa para iniciantes',
     origin: 'Melodia tradicional escocesa (domínio público); transcrita de uma imagem de partitura, confira com ela',
@@ -290,6 +290,21 @@ const DEFS = [
     // que deixava o compasso com 7 colcheias: está como semínima para fechar o compasso
     notation: 'F#5q F#5e E5e D5e B4e A4e B4e | D5e D5e E5e D5e B4q A4q | F#5q F#5e E5e D5e B4e A4e B4e | D5e B4e A4e B4e D5q D5q | F#5q F#5e E5e D5e B4e A4e B4e | D5e D5e E5e D5e B4q A4q | F#5q F#5e E5e D5e B4e A4e B4e | D5e B4e A4e B4e D5q D5q | D5e D5e E5e F#5e G5e F#5e E5e F#5e | G5e F#5e E5e F#5e E5e D5e B4e A4e | D5e D5e E5e F#5e G5e F#5e E5e F#5e | E5e D5e B4e A4e D5q D5q | D5e D5e E5e F#5e G5e F#5e E5e F#5e | G5e F#5e E5e F#5e E5e D5e B4e A4e | D5e D5e E5e F#5e G5e F#5e E5e F#5e | E5e D5e B4e A4e D5q D5q',
     harmony: ['D', 'D', 'D', 'D', 'D', 'D', 'D', 'D', 'D', 'G', 'D', 'D', 'D', 'G', 'D', 'D'],
+  },
+  {
+    id: 'swallowtail-jig',
+    volume: 'celtic',
+    title: 'Swallowtail Jig',
+    pt: 'Giga Rabo-de-andorinha (tradicional)',
+    origin: 'Tradicional irlandesa (domínio público); transcrita de uma imagem de partitura, confira com ela',
+    level: 2,
+    keyN: 2, // a partitura traz 2 sustenidos (Mi dórico)
+    meter: [6, 8],
+    tempo: 110,
+    tags: ['1ª posição', 'compasso 6/8', 'anacruse', 'colcheias', 'Mi dórico', 'repetição'],
+    // as duas partes (A e B) têm repetição na partitura e aqui vêm desdobradas; a anacruse (Mi e Fá♯) só abre a música
+    notation: 'zq. E4q F#4e | G4e E4e E4e B4e E4e E4e | G4e E4e E4e B4e A4e G4e | F#4e D4e D4e A4e D4e D4e | D5e C#5e D5e A4e G4e F#4e | G4e E4e E4e B4e E4e E4e | G4e E4e E4e B4q C#5e | D5e C#5e D5e A4e G4e F#4e | G4e E4e E4e E4q. | G4e E4e E4e B4e E4e E4e | G4e E4e E4e B4e A4e G4e | F#4e D4e D4e A4e D4e D4e | D5e C#5e D5e A4e G4e F#4e | G4e E4e E4e B4e E4e E4e | G4e E4e E4e B4q C#5e | D5e C#5e D5e A4e G4e F#4e | G4e E4e E4e E4q. | B4e C#5e D5e E5q F#5e | E5q F#5e E5e D5e C#5e | B4e C#5e D5e E5q F#5e | E5e D5e C#5e D5q. | B4e C#5e D5e E5q F#5e | E5q F#5e E5e D5e C#5e | D5e C#5e D5e A4e G4e F#4e | G4e E4e E4e E4q. | B4e C#5e D5e E5q F#5e | E5q F#5e E5e D5e C#5e | B4e C#5e D5e E5q F#5e | E5e D5e C#5e D5q. | B4e C#5e D5e E5q F#5e | E5q F#5e E5e D5e C#5e | D5e C#5e D5e A4e G4e F#4e | G4e E4e E4e E4q.',
+    harmony: ['Em', 'Em', 'Em', 'D', 'D', 'Em', 'Em', 'G', 'Em', 'Em', 'Em', 'D', 'D', 'Em', 'Em', 'G', 'Em', 'Em', 'Em', 'Em', 'D', 'Em', 'Em', 'G', 'Em', 'Em', 'Em', 'Em', 'D', 'Em', 'Em', 'G', 'Em'],
   },
   {
     id: 'happy-farmer',
@@ -413,7 +428,8 @@ const DEFS = [
 
 export const SONGS = DEFS.map(buildSong);
 /** Volumes presentes numa lista de músicas (números, em ordem). */
-export const volumesOf = (list) => [...new Set(list.map((x) => x.volume ?? 1))].sort((a, b) => (typeof a === 'number' ? a : Infinity) - (typeof b === 'number' ? b : Infinity)); // números primeiro; 'outros' por último
+const VOL_RANK = (v) => (typeof v === 'number' ? v : v === 'outros' ? Infinity : 1000); // números primeiro, depois coleções (Celtic), 'outros' por último
+export const volumesOf = (list) => [...new Set(list.map((x) => x.volume ?? 1))].sort((a, b) => VOL_RANK(a) - VOL_RANK(b));
 export const getSong = (id) => SONGS.find((s) => s.id === id) ?? SONGS[0];
 
 // ---- exercícios técnicos (ligaduras, arcadas…) -------------------------------------------------------------------

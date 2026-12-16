@@ -878,7 +878,7 @@ export function mountSong(root, { defaults, remount }) {
     rows.set(
       [
       !exMode
-        ? field('Volume', select([['all', 'Todos os volumes'], ...volumes.map((v) => [String(v), typeof v === 'number' ? `Volume ${v}` : 'Outras músicas'])], String(cfg.songVolume ?? 'all'), (v) => {
+        ? field('Volume', select([['all', 'Todos os volumes'], ...volumes.map((v) => [String(v), typeof v === 'number' ? `Volume ${v}` : v === 'celtic' ? 'Celtic' : 'Outras músicas'])], String(cfg.songVolume ?? 'all'), (v) => {
           const first = SONGS.find((x) => v === 'all' || String(volumeOf(x)) === String(v));
           update({ songVolume: v, ...(first && !(v === 'all' || String(volumeOf(getSong(cfg.songId))) === String(v)) ? { songId: first.id } : {}), songTempo: 0, songRange: 'all' });
         }))
