@@ -607,6 +607,32 @@ EX_DEFS.push({
     'C4h rh rh',
   ].join(' | '),
 });
+// Laoureaux, nº 4 (Dó maior): duas colcheias ligadas em terça (C E) e uma semínima no grau entre elas (D), duas vezes por compasso
+const L4_FINGER = { '1:4': 4, '2:2': 0, '3:4': 4, '7:5': 4, '9:5': 4, '10:0': 4, '11:5': 4 };
+const laoureaux4Bar = (bar, start, dir) => {
+  const tok = (i, k, d) => `${C_SCALE[start + dir * k]}${d}${L4_FINGER[`${bar}:${i}`] != null ? `/${L4_FINGER[`${bar}:${i}`]}` : ''}`;
+  return `(${tok(0, 0, 'e')} ${tok(1, 2, 'e')}) ${tok(2, 1, 'q')} (${tok(3, 1, 'e')} ${tok(4, 3, 'e')}) ${tok(5, 2, 'q')}`;
+};
+EX_DEFS.push({
+  id: 'laoureaux-23-4',
+  title: 'Laoureaux',
+  pt: 'Pág. 23',
+  family: 'laoureaux-23',
+  variantLabel: 'Exercício',
+  variant: 'Nº 4 · saltos de terça',
+  origin: 'Laoureaux, Método prático de violino (domínio público); transcrito de uma imagem de partitura, confira com ela',
+  level: 2,
+  keyN: 0,
+  meter: [4, 4],
+  timeSymbol: 'C',
+  tempo: 66,
+  tags: ['colcheias', 'ligaduras', 'Dó maior', '4º dedo', 'terças'],
+  notation: [
+    ...Array.from({ length: 6 }, (_, k) => laoureaux4Bar(k, 2 * k, 1)),
+    ...Array.from({ length: 6 }, (_, k) => laoureaux4Bar(6 + k, 13 - 2 * k, -1)),
+    'C4h rh',
+  ].join(' | '),
+});
 export const EXERCISES = EX_DEFS.map(buildSong);
 /** Famílias de exercícios: um item na lista; as variantes (figura do tempo) são escolhidas à parte. */
 export const exerciseFamilies = () => [...new Set(EXERCISES.map((e) => e.family ?? e.id))].map((f) => EXERCISES.find((e) => (e.family ?? e.id) === f));
