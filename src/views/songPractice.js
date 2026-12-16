@@ -5,7 +5,7 @@ import { useHeaderSettings } from '../ui/settingsHub.js';
 import { withStaffTransition } from '../ui/staffTransition.js';
 import { h, field, select, isFormTarget } from '../dom.js';
 import {
-  SONGS, getSong, volumesOf, EXERCISES, getExercise, exerciseFamilies, variantsOf,
+  SONGS, getSong, songFamilies, songVariants, volumesOf, EXERCISES, getExercise, exerciseFamilies, variantsOf,
 } from '../music/songs.js';
 import { renderSong } from '../render/songStaff.js';
 import { evaluateSong, starsFor, mergeEvaluations } from '../music/songEval.js';
@@ -80,6 +80,9 @@ export function mountSong(root, { defaults, remount }) {
   const catalog = () => (exMode ? EXERCISES : SONGS.filter((x) => cfg.songVolume === 'all' || String(volumeOf(x)) === String(cfg.songVolume))); // função: o filtro de volume muda com a tela aberta
   const idKey = exMode ? 'exId' : 'songId';
   const hasPiano = () => !!song().piano;
+  // partes tocadas juntas (ex.: Imagine, 4 violinos): você pratica uma e as outras podem tocar de acompanhamento
+  const voiceNums = () => (song().voices ? Object.keys(song().voices).map(Number) : []);
+  const voicesOn = () => (song().voices ? (Array.isArray(cfg.songVoices) ? cfg.songVoices : voiceNums()).filter((n) => n !== song().voice && song().voices[n]) : []); // padrão: todas as outras
   // sem parte de piano, as escolhas com piano viram o equivalente sem ele (piano + metrônomo → só metrônomo; só piano → nada)
   const accomp = () => (exMode ? (cfg.songAccomp === 'none' ? 'none' : 'click') : hasPiano() ? cfg.songAccomp : ({ both: 'click', piano: 'none' }[cfg.songAccomp] ?? cfg.songAccomp));
   const song = () => (exMode ? getExercise(cfg.exId) : getSong(cfg.songId));
@@ -423,6 +426,16 @@ export function mountSong(root, { defaults, remount }) {
         e.midis.forEach((m) => heard.push({ from, to: from + e.beats, midi: m }));
       }
     }
+    // as outras partes de violino escolhidas tocam de acompanhamento (a ajuda da partitura não vale para a nota que elas mesmas tocam)
+    for (const n of voicesOn()) {
+      for (const e of song().voices[n]) {
+        if (e.rest || e.bar < b0 || e.bar > b1) continue;
+        const at = t0 + (e.startBeat - b0 * s.barBeats) * b;
+        scheduleFreq(midiHz(e.midi), at, e.beats * b * (e.slurNext ? 1.03 : 0.93), { bank: vbank(), gain: 0.3, kind: 'accomp', legato: !!e.legato, voice: `v${n}` });
+        const from = e.startBeat - b0 * s.barBeats;
+        heard.push({ from, to: from + e.beats, midi: e.midi });
+      }
+    }
     return heard;
   }
   const accompFlags = () => ({
@@ -431,7 +444,7 @@ export function mountSong(root, { defaults, remount }) {
   });
   function scheduleMelody(t0, gain = 0.4) {
     const b = beatMs() / 1000;
-    rangeEvents().filter((e) => !e.rest).forEach((e) => scheduleFreq(midiHz(e.midi), t0 + e.startBeat * b, e.beats * b * (e.slurNext ? 1.03 : 0.93), { bank: vbank(), gain, kind: 'melody', legato: !!e.legato })); // ligadura: nota emendada no mesmo arco; fora dela, arco novo com um respiro
+    rangeEvents().filter((e) => !e.rest).forEach((e) => scheduleFreq(midiHz(e.midi), t0 + e.startBeat * b, e.beats * b * (e.slurNext ? 1.03 : 0.93), { bank: vbank(), gain, kind: 'melody', legato: !!e.legato, voice: 'main' })); // ligadura: nota emendada no mesmo arco; fora dela, arco novo com um respiro
   }
 
   // ---- iniciar e parar ------------------------------------------------------------------------------------
@@ -874,6 +887,21 @@ export function mountSong(root, { defaults, remount }) {
     return h('div', { class: 'field rng', role: 'group', 'aria-label': 'Trecho (compassos)' }, h('span', { text: `Compassos (1 a ${n})` }), h('div', { class: 'rng-row' }, from, h('i', { text: 'a' }), to));
   }
   const wide = (f) => { f.classList.add('wide'); return f; }; // o seletor de música/exercício ocupa o espaço que sobra na linha
+  /** Quais das outras partes de violino tocam de acompanhamento (só para músicas com várias partes). */
+  function voicesField() {
+    if (exMode || !song().voices) return null;
+    const on = new Set(voicesOn());
+    const me = song().voice;
+    const btn = (n) => h('button', {
+      type: 'button', class: `btn onoff${on.has(n) ? ' active' : ''}`, 'aria-pressed': String(on.has(n)), disabled: n === me,
+      title: n === me ? 'É a parte que você está praticando' : `Violino ${n} toca junto`,
+      onclick: () => { const next = new Set(on); if (next.has(n)) next.delete(n); else next.add(n); update({ songVoices: [...next].sort() }); },
+    }, n === me ? `V${n} (você)` : `V${n}`);
+    const all = h('button', { type: 'button', class: 'btn', title: 'Liga todos os outros violinos: ouvir tudo junto', onclick: () => update({ songVoices: voiceNums().filter((n) => n !== me) }) }, 'Todos');
+    const f = field('Violinos que tocam junto', h('div', { class: 'voices-row' }, ...voiceNums().map(btn), all));
+    f.classList.add('voices-field');
+    return f;
+  }
   function buildQuick() {
     rows.set(
       [
@@ -885,8 +913,10 @@ export function mountSong(root, { defaults, remount }) {
         : null,
       wide(field(exMode ? 'Exercício' : 'Música', exMode
         ? select(exerciseFamilies().map((s) => [s.id, `${s.title} · ${s.pt}`]), variantsOf(song())[0].id, (v) => update({ exId: v, songTempo: 0, songRange: 'all' }))
-        : select(catalog().map((s) => [s.id, `${s.title} · ${s.pt}`]), cfg[idKey], (v) => update({ [idKey]: v, songTempo: 0, songRange: 'all' })))),
+        : select(songFamilies(catalog()).map((s) => [s.id, `${s.title} · ${s.pt}`]), songVariants(song())[0].id, (v) => update({ [idKey]: v, songTempo: 0, songRange: 'all' })))),
+      !exMode && songVariants(song()).length > 1 ? field(song().variantLabel ?? 'Versão', select(songVariants(song()).map((s) => [s.id, s.variant]), cfg.songId, (v) => update({ songId: v, songTempo: 0, songRange: 'all' }))) : null,
       exMode && variantsOf(song()).length > 1 ? field(song().variantLabel ?? 'Figura do tempo', select(variantsOf(song()).map((s) => [s.id, s.variant]), cfg.exId, (v) => update({ exId: v, songTempo: 0, songRange: 'all' }))) : null,
+      voicesField(),
       field('Acompanhamento', exMode ? select(ACCOMP_EX, accomp(), (v) => update({ songAccomp: v })) : select(hasPiano() ? ACCOMP : ACCOMP_NOPIANO, accomp(), (v) => update({ songAccomp: v }))),
       tempoField,
       ],
@@ -953,7 +983,7 @@ export function mountSong(root, { defaults, remount }) {
     Object.assign(cfg, patch);
     persist();
     if (patch.offset !== undefined && profile) saveProfile(profile.key, { offset: patch.offset });
-    if (idKey in patch || 'songRange' in patch || 'songVolume' in patch) buildQuick();
+    if (idKey in patch || 'songRange' in patch || 'songVolume' in patch || 'songVoices' in patch) buildQuick();
     paintTabs();
     buildSettings();
     if ('songTempo' in patch && patch.songTempo === 0) tempoSlider.set?.(tempo());

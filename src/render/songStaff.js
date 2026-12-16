@@ -72,10 +72,11 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
 
     const evs = song.events.filter((e) => e.bar === b);
     const notes = evs.map((e) => {
-      const rest = e.rest;
-      if (e.hidden) return new GhostNote({ duration: codeOf(e.beats) }); // pausa invisível (completa a anacruse)
-      const n = new StaveNote({ keys: [rest ? 'b/4' : vexKey(e.pitch)], duration: `${codeOf(e.beats)}${rest ? 'r' : ''}`, clef: 'treble' });
-      if (codeOf(e.beats).endsWith('d')) Dot.buildAndAttach([n], { all: true });
+      const rest = e.rest && !e.tiedCont; // 2ª nota de uma ligadura de união: desenhada como nota (no som é uma pausa)
+      const nbeats = e.nb ?? e.beats; // duração escrita (a 1ª nota de uma ligadura de união soa as duas)
+      if (e.hidden) return new GhostNote({ duration: codeOf(nbeats) }); // pausa invisível (completa a anacruse)
+      const n = new StaveNote({ keys: [rest ? 'b/4' : vexKey(e.pitch)], duration: `${codeOf(nbeats)}${rest ? 'r' : ''}`, clef: 'treble' });
+      if (codeOf(nbeats).endsWith('d')) Dot.buildAndAttach([n], { all: true });
       return n;
     });
     // tercinas: grupos de 3 colcheias de 1/3 de tempo seguidas ganham o colchete com o número 3
@@ -90,7 +91,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
     // posição pelo tempo (como numa partitura): a distância entre as notas é proporcional à duração
     if (notes.length) {
       let acc = 0;
-      const starts = evs.map((e) => { const t = acc; acc += e.beats; return t; });
+      const starts = evs.map((e) => { const t = acc; acc += e.nb ?? e.beats; return t; });
       placeByTime(notes, starts, (num * 4) / den, x + w - stave.getNoteStartX() - 8, { minGap: names ? 31 : 21 });
     }
     const beams = Beam.generateBeams(notes, { groups: [new Fraction(1, 4)] });
@@ -102,7 +103,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
       rowOfIdx.set(evs[i].idx, row);
       staveNoteOf.set(evs[i].idx, n);
       let cx;
-      try { cx = evs[i].rest ? n.getAbsoluteX() + 8 : (n.getNoteHeadBeginX() + n.getNoteHeadEndX()) / 2; } catch { cx = null; }
+      try { cx = evs[i].rest && !evs[i].tiedCont ? n.getAbsoluteX() + 8 : (n.getNoteHeadBeginX() + n.getNoteHeadEndX()) / 2; } catch { cx = null; }
       if (cx != null && Number.isFinite(cx)) xOf.set(evs[i].idx, cx);
       // dedo: numa altura fixa acima da pauta (não acompanha a nota, para não bater na ligadura); só sobe quando a nota é aguda, para ficar acima
       // das linhas suplementares dela em vez de ficar riscado por elas. Letra maior, em negrito, com um contorno da cor do fundo.
@@ -142,6 +143,24 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
       path.setAttribute('class', 'slur');
       el.querySelector('svg').appendChild(path);
     });
+  });
+
+  // ligadura de união ("~"): arco curto entre as duas cabeças (só quando as duas estão na mesma linha da pauta)
+  song.events.forEach((e) => {
+    if (!e.tieNext) return;
+    const a = staveNoteOf.get(e.idx);
+    const z = staveNoteOf.get(e.idx + 1);
+    if (!a || !z || rowOfIdx.get(e.idx) !== rowOfIdx.get(e.idx + 1)) return;
+    const side = a.getStemDirection?.() === 1 ? 1 : -1;
+    const x1 = (a.getNoteHeadBeginX() + a.getNoteHeadEndX()) / 2 + 4;
+    const x2 = (z.getNoteHeadBeginX() + z.getNoteHeadEndX()) / 2 - 4;
+    const y = a.getYs()[0] + side * 6;
+    const peak = y + side * 6;
+    const t = 1.8;
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', `M${x1},${y} C${x1 + (x2 - x1) * 0.25},${peak} ${x2 - (x2 - x1) * 0.25},${peak} ${x2},${y} C${x2 - (x2 - x1) * 0.25},${peak - side * t} ${x1 + (x2 - x1) * 0.25},${peak - side * t} ${x1},${y}Z`);
+    path.setAttribute('class', 'slur');
+    el.querySelector('svg').appendChild(path);
   });
 
   rowNames.forEach((items, r) => {

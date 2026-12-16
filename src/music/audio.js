@@ -118,7 +118,7 @@ export function loadBank(name) {
 }
 export const loadPiano = () => loadBank('piano');
 
-function sampleVoice(name, freq, start, dur, kind = 'inst', legatoOpt) {
+function sampleVoice(name, freq, start, dur, kind = 'inst', legatoOpt, voiceKey = 'main') {
   const bank = BANKS[name];
   const list = loaded[name];
   if (!list?.length) return false;
@@ -150,7 +150,7 @@ function sampleVoice(name, freq, start, dur, kind = 'inst', legatoOpt) {
     // um leve deslize de afinação), afinação e força levemente diferentes a cada nota e sala suave. O vibrato já vem gravado.
     const gv = gn * (0.94 + Math.random() * 0.1);
     const base = (Math.random() - 0.5) * 8;
-    const prev = lastV;
+    const prev = lastVs.get(voiceKey); // cada voz (parte) liga as suas próprias notas
     // ligadura (legato === true): o arco continua — a nota nova entra sem ataque e a anterior se dissolve nela.
     // arco novo (legato === false): a anterior para um instante antes e a nova tem ataque de arco, com um leve "mordido" no início.
     // sem informação (afinador, notas soltas): liga só quando as notas estão coladas.
@@ -203,7 +203,7 @@ function sampleVoice(name, freq, start, dur, kind = 'inst', legatoOpt) {
     g.gain.setValueAtTime(gv, Math.max(t0 + 0.14, end - 0.05));
     // fim da nota: com arco novo a seguir, some logo; ligada ou última, deixa a cauda natural
     g.gain.exponentialRampToValueAtTime(0.0001, end + (legatoOpt === false ? Math.min(bank.release, 0.09) : bank.release));
-    lastV = { ctx: c, g, gv, t0, end, srcs: srcs.map((o) => o.src) };
+    lastVs.set(voiceKey, { ctx: c, g, gv, t0, end, srcs: srcs.map((o) => o.src) });
     startAt = t0;
     offset = skip;
     g.connect(kindBus(c, kind, true));
@@ -223,7 +223,7 @@ function sampleVoice(name, freq, start, dur, kind = 'inst', legatoOpt) {
   return true;
 }
 
-let lastV = null; // última nota de violino agendada (para ligar as notas)
+const lastVs = new Map(); // última nota de violino agendada em cada voz (para ligar as notas)
 
 // Sala e timbre do violino: um pouco de calor nos graves-médios, brilho áspero domado e reverberação curta.
 let vBus = null;
@@ -266,10 +266,10 @@ function noteVoice(pitch, start, dur) {
  * Nota por frequência (afinador). bank: 'piano' | 'violin' | 'guitar' usa as amostras reais; senão tom puro
  * (seno) sustentado por `dur` segundos.
  */
-export function scheduleFreq(freq, at, dur = 2.5, { bank = null, gain = 0.3, kind = 'inst', legato } = {}) {
+export function scheduleFreq(freq, at, dur = 2.5, { bank = null, gain = 0.3, kind = 'inst', legato, voice = 'main' } = {}) {
   if (bank && BANKS[bank]) {
     loadBank(bank);
-    if (sampleVoice(bank, freq, at, dur, kind, legato)) return;
+    if (sampleVoice(bank, freq, at, dur, kind, legato, voice)) return;
   }
   const vol = getVolume(kind);
   if (vol <= 0) return;
@@ -494,7 +494,7 @@ export function stopAll() {
     }
   }
   scheduled = [];
-  lastV = null;
+  lastVs.clear();
 }
 
 /** Latência de saída estimada em ms (para compensar a leitura de batidas). */

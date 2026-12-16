@@ -3,6 +3,7 @@
 import { midiOf } from './theory.js';
 import { placeNote } from './fingering.js';
 import { tonicFor, degreePitch } from './scales.js';
+import { IMAGINE_VOICES, IMAGINE_HARMONY } from './imagine.js';
 
 // durações em tempos (semínima = 1): w semibreve, h mínima, q semínima, e colcheia, t colcheia de tercina (3 por tempo), s semicolcheia; "." aumenta metade
 const DUR = { w: 4, h: 2, q: 1, e: 0.5, t: 1 / 3, s: 0.25 };
@@ -13,6 +14,7 @@ const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
  * Lê "A4e B4e C#5e D5e | E5q rq | …": nota = letra + (#|b) + oitava + duração; pausa = r + duração; "|" separa compassos.
  * "z" no lugar de "r" é uma pausa invisível (não aparece na pauta): serve para completar um compasso de anacruse (começo com poucas notas).
  * Ligadura (legato): abre com "(" na primeira nota e fecha com ")" na última: "(G3q A3q B3q)".
+ * Ligadura de união: "~" no fim da nota ("D5e~") a liga à nota seguinte do mesmo som (inclusive no compasso seguinte): soam como uma só.
  * Retorna os compassos [{ items: [{ pitch, beats, rest, slurStart, slurEnd }] }]. Lança erro se um compasso não fechar com o tamanho do compasso.
  */
 export function parseNotation(text, meter = [4, 4]) {
@@ -21,13 +23,14 @@ export function parseNotation(text, meter = [4, 4]) {
     const items = bar.split(/\s+/).map((raw) => {
       const slurStart = raw.startsWith('(');
       const slurEnd = raw.endsWith(')');
-      const tok = raw.replace(/^\(/, '').replace(/\)$/, '');
+      const tie = raw.endsWith('~');
+      const tok = raw.replace(/^\(/, '').replace(/\)$/, '').replace(/~$/, '');
       const m = /^(?:([A-G])([#b]?)(\d)|[rz])([wheqst])(\.?)(?:\/([0-4]))?$/.exec(tok); // “/4” no fim: dedo escrito na partitura
       if (!m) throw new Error(`compasso ${b + 1}: “${raw}” não é uma nota nem uma pausa`);
       const beats = DUR[m[4]] * (m[5] ? 1.5 : 1);
       if (tok.startsWith('r') || tok.startsWith('z')) return { rest: true, hidden: tok.startsWith('z'), beats, slurStart, slurEnd };
       const acc = m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0;
-      return { rest: false, beats, pitch: { step: Number(m[3]) * 7 + LETTER[m[1]], acc }, finger: m[6] != null ? Number(m[6]) : null, slurStart, slurEnd };
+      return { rest: false, beats, pitch: { step: Number(m[3]) * 7 + LETTER[m[1]], acc }, finger: m[6] != null ? Number(m[6]) : null, slurStart, slurEnd, tie };
     });
     const total = items.reduce((s, i) => s + i.beats, 0);
     if (Math.abs(total - barBeats) > 1e-9) throw new Error(`compasso ${b + 1}: tem ${total} tempos, o compasso pede ${barBeats}`);
@@ -72,10 +75,13 @@ export function chordOf(name) {
   return { name, root, pcs: [root, (root + (m[3] ? 3 : 4)) % 12, (root + 7) % 12] };
 }
 
-/** Monta a música a partir da definição: compassos, linha do tempo de eventos e acordes. */
-export function buildSong(def) {
-  const measures = parseNotation(def.notation, def.meter);
-  const barBeats = (def.meter[0] * 4) / def.meter[1];
+/**
+ * Linha do tempo de uma melodia: eventos { idx, bar, startBeat, beats, rest, hidden, pitch, midi, ... } e ligaduras [início, fim].
+ * decorate(item, event) acrescenta campos próprios (ex.: dedo) a cada evento.
+ * Ligadura de união ("~"): a 1ª nota passa a durar as duas (beats) e guarda a duração escrita (nb); a 2ª vira uma pausa que ainda desenha a nota
+ * (rest + tiedCont): todo o resto do app (som, avaliação, cursor) trata como uma só nota, e a pauta mostra as duas ligadas.
+ */
+export function timeline(measures, barBeats, decorate = () => ({})) {
   const events = [];
   const slurs = []; // ligaduras: [índice do evento inicial, índice do evento final]
   let openSlur = -1;
@@ -83,9 +89,8 @@ export function buildSong(def) {
     let t = bar * barBeats;
     m.items.forEach((it) => {
       const midi = it.rest ? null : midiOf(it.pitch);
-      const place = it.rest ? null : placeNote(midi, '1', { flat: it.pitch.acc < 0, finger: it.finger }); // dedilhado automático (1ª posição): corda e dedo, conforme a grafia
       events.push({
-        idx: events.length, bar, startBeat: t, beats: it.beats, rest: it.rest, hidden: !!it.hidden, pitch: it.pitch ?? null, midi, string: place?.string ?? null, finger: place?.finger ?? null,
+        idx: events.length, bar, startBeat: t, beats: it.beats, rest: it.rest, hidden: !!it.hidden, pitch: it.pitch ?? null, midi, tie: !!it.tie, ...decorate(it, midi),
       });
       if (it.slurStart) openSlur = events.length - 1;
       if (it.slurEnd && openSlur >= 0) { slurs.push([openSlur, events.length - 1]); openSlur = -1; }
@@ -97,6 +102,35 @@ export function buildSong(def) {
     for (let i = a + 1; i <= b; i++) events[i].legato = true;
     for (let i = a; i < b; i++) events[i].slurNext = true;
   });
+  events.forEach((e, i) => {
+    const nx = events[i + 1];
+    if (!e.tie) return;
+    if (!nx || nx.rest || nx.midi !== e.midi) throw new Error(`compasso ${e.bar + 1}: a nota ligada por "~" precisa ser seguida pela mesma nota`);
+    e.nb = e.beats;
+    e.beats += nx.beats;
+    e.tieNext = true;
+    nx.rest = true;
+    nx.tiedCont = true;
+  });
+  return { events, slurs };
+}
+
+/** Monta a música a partir da definição: compassos, linha do tempo de eventos e acordes. */
+export function buildSong(def) {
+  const measures = parseNotation(def.notation, def.meter);
+  const barBeats = (def.meter[0] * 4) / def.meter[1];
+  const { events, slurs } = timeline(measures, barBeats, (it, midi) => {
+    const place = it.rest ? null : placeNote(midi, '1', { flat: it.pitch.acc < 0, finger: it.finger }); // dedilhado automático (1ª posição): corda e dedo, conforme a grafia
+    return { string: place?.string ?? null, finger: place?.finger ?? null };
+  });
+  // outras partes tocadas juntas (ex.: quarteto de violinos): { 1: notação, 2: … }; cada parte vira uma lista de eventos para acompanhar
+  const voices = def.voices
+    ? Object.fromEntries(Object.entries(def.voices).map(([n, text]) => {
+      const vm = parseNotation(text, def.meter);
+      if (vm.length !== measures.length) throw new Error(`${def.id}: a parte ${n} tem ${vm.length} compassos, a música tem ${measures.length}`);
+      return [n, timeline(vm, barBeats).events];
+    }))
+    : null;
   // acompanhamento de piano escrito (mão direita e esquerda); "double" marca nota solta da direita, que dobra a melodia
   const piano = def.piano
     ? [
@@ -109,7 +143,7 @@ export function buildSong(def) {
   const harmony = (def.harmony ?? []).map(chordOf);
   if (harmony.length && harmony.length !== measures.length) throw new Error(`${def.id}: ${harmony.length} acordes para ${measures.length} compassos`);
   return {
-    ...def, measures, events, barBeats, bars: measures.length, totalBeats: measures.length * barBeats, harmony, piano, slurs,
+    ...def, measures, events, barBeats, bars: measures.length, totalBeats: measures.length * barBeats, harmony, piano, slurs, voices,
     notes: events.filter((e) => !e.rest),
   };
 }
@@ -307,6 +341,82 @@ const DEFS = [
     harmony: ['Em', 'Em', 'Em', 'D', 'D', 'Em', 'Em', 'G', 'Em', 'Em', 'Em', 'D', 'D', 'Em', 'Em', 'G', 'Em', 'Em', 'Em', 'Em', 'D', 'Em', 'Em', 'G', 'Em', 'Em', 'Em', 'Em', 'D', 'Em', 'Em', 'G', 'Em'],
   },
   {
+    id: 'imagine-1',
+    volume: 'outros',
+    title: 'Imagine',
+    pt: 'John Lennon',
+    family: 'imagine',
+    variantLabel: 'Violino',
+    variant: 'Violino 1',
+    origin: 'John Lennon, Imagine; arranjo para 4 violinos de Arthur Lauton (Desafio Musical - Como Tocar Violino); transcrito das partituras em PDF, confira com elas',
+    level: 3,
+    keyN: 0, // Dó maior
+    meter: [4, 4],
+    tempo: 72,
+    tags: ['quarteto', 'violino 1', 'Dó maior', 'tocar junto'],
+    notation: IMAGINE_VOICES[1],
+    harmony: IMAGINE_HARMONY,
+    voices: IMAGINE_VOICES, // as 4 partes: as outras tocam de acompanhamento
+    voice: 1,
+  },
+  {
+    id: 'imagine-2',
+    volume: 'outros',
+    title: 'Imagine',
+    pt: 'John Lennon',
+    family: 'imagine',
+    variantLabel: 'Violino',
+    variant: 'Violino 2',
+    origin: 'John Lennon, Imagine; arranjo para 4 violinos de Arthur Lauton (Desafio Musical - Como Tocar Violino); transcrito das partituras em PDF, confira com elas',
+    level: 2,
+    keyN: 0, // Dó maior
+    meter: [4, 4],
+    tempo: 72,
+    tags: ['quarteto', 'violino 2', 'Dó maior', 'tocar junto'],
+    notation: IMAGINE_VOICES[2],
+    harmony: IMAGINE_HARMONY,
+    voices: IMAGINE_VOICES, // as 4 partes: as outras tocam de acompanhamento
+    voice: 2,
+  },
+  {
+    id: 'imagine-3',
+    volume: 'outros',
+    title: 'Imagine',
+    pt: 'John Lennon',
+    family: 'imagine',
+    variantLabel: 'Violino',
+    variant: 'Violino 3',
+    origin: 'John Lennon, Imagine; arranjo para 4 violinos de Arthur Lauton (Desafio Musical - Como Tocar Violino); transcrito das partituras em PDF, confira com elas',
+    level: 2,
+    keyN: 0, // Dó maior
+    meter: [4, 4],
+    tempo: 72,
+    tags: ['quarteto', 'violino 3', 'Dó maior', 'tocar junto'],
+    notation: IMAGINE_VOICES[3],
+    harmony: IMAGINE_HARMONY,
+    voices: IMAGINE_VOICES, // as 4 partes: as outras tocam de acompanhamento
+    voice: 3,
+  },
+  {
+    id: 'imagine-4',
+    volume: 'outros',
+    title: 'Imagine',
+    pt: 'John Lennon',
+    family: 'imagine',
+    variantLabel: 'Violino',
+    variant: 'Violino 4',
+    origin: 'John Lennon, Imagine; arranjo para 4 violinos de Arthur Lauton (Desafio Musical - Como Tocar Violino); transcrito das partituras em PDF, confira com elas',
+    level: 1,
+    keyN: 0, // Dó maior
+    meter: [4, 4],
+    tempo: 72,
+    tags: ['quarteto', 'violino 4', 'Dó maior', 'tocar junto'],
+    notation: IMAGINE_VOICES[4],
+    harmony: IMAGINE_HARMONY,
+    voices: IMAGINE_VOICES, // as 4 partes: as outras tocam de acompanhamento
+    voice: 4,
+  },
+  {
     id: 'happy-farmer',
     volume: 1,
     title: 'The Happy Farmer',
@@ -431,6 +541,9 @@ export const SONGS = DEFS.map(buildSong);
 const VOL_RANK = (v) => (typeof v === 'number' ? v : v === 'outros' ? Infinity : 1000); // números primeiro, depois coleções (Celtic), 'outros' por último
 export const volumesOf = (list) => [...new Set(list.map((x) => x.volume ?? 1))].sort((a, b) => VOL_RANK(a) - VOL_RANK(b));
 export const getSong = (id) => SONGS.find((s) => s.id === id) ?? SONGS[0];
+/** Músicas com mais de uma versão (ex.: as 4 partes de um quarteto): um item na lista; a parte é escolhida à parte. */
+export const songFamilies = (list = SONGS) => [...new Set(list.map((e) => e.family ?? e.id))].map((f) => list.find((e) => (e.family ?? e.id) === f));
+export const songVariants = (song) => SONGS.filter((e) => (e.family ?? e.id) === (song.family ?? song.id));
 
 // ---- exercícios técnicos (ligaduras, arcadas…) -------------------------------------------------------------------
 // Mesmo formato das músicas; aparecem na área "Exercícios" do violino.

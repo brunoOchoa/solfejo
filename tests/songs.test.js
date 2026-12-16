@@ -99,3 +99,26 @@ test('Allegretto: Ré maior, 2/2, anacruse com pausas invisíveis e 17 compassos
   assert.deepEqual(volumesOf(SONGS), [1, 2, 'celtic', 'outros']);
   assert.ok(SONGS.every((s) => (s.volume ?? 1) === 'outros' || s.volume === 'celtic' || (s.volume ?? 1) >= 1));
 });
+
+test('Imagine: 4 partes de 56 compassos, a ligadura de união soma as durações e uma parte vira acompanhamento das outras', () => {
+  const parts = SONGS.filter((s) => s.family === 'imagine');
+  assert.deepEqual(parts.map((s) => s.voice), [1, 2, 3, 4]);
+  for (const s of parts) {
+    assert.equal(s.bars, 56);
+    assert.deepEqual(Object.keys(s.voices).map(Number), [1, 2, 3, 4]);
+    for (const n of [1, 2, 3, 4]) assert.equal(s.voices[n].at(-1).startBeat + s.voices[n].at(-1).beats, s.totalBeats, `parte ${n}: mesma duração total`);
+  }
+  const v1 = parts[0];
+  // compassos 15-16: Ré5 colcheia ligada a Ré5 mínima = uma nota de 2,5 tempos; a 2ª vira pausa que ainda desenha a nota
+  const tied = v1.events.find((e) => e.tie && e.bar === 14);
+  assert.equal(tied.beats, 2.5);
+  assert.equal(tied.nb, 0.5);
+  const cont = v1.events[tied.idx + 1];
+  assert.ok(cont.rest && cont.tiedCont && cont.bar === 15 && cont.midi === tied.midi);
+  assert.ok(!v1.notes.includes(cont));
+  assert.equal(parts[3].events.filter((e) => !e.rest).every((e) => [55, 69, 62, 76].includes(e.midi)), true); // violino 4: só as cordas soltas
+});
+
+test('ligadura de união "~" exige a mesma nota em seguida', () => {
+  assert.throws(() => buildSong({ id: 'x', notation: 'C5q~ D5q rh', meter: [4, 4], title: 'x', pt: '' }), /ligada/);
+});
