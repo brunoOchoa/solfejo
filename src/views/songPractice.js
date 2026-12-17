@@ -90,7 +90,7 @@ export function mountSong(root, { defaults, remount }) {
   const song = () => (exMode ? getExercise(cfg.exId) : getSong(cfg.songId));
   const tempo = () => cfg.songTempo || song().tempo;
   const beatMs = () => 60000 / tempo();
-  const vbank = () => (['violinSso', 'violinSsoN'].includes(load('pref.violinBank', 'violin')) ? load('pref.violinBank', 'violin') : 'violin'); // som do violino: solo ou naipe
+  const vbank = () => 'violinSsoN'; // som do violino: SSO com vibrato próprio (o único que ficou)
   loadBank(vbank());
   loadBank('piano');
 
@@ -956,8 +956,7 @@ export function mountSong(root, { defaults, remount }) {
             b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Ligado' : 'Desligado';
             update({ songGuide: on ? 'on' : 'off' });
           },
-        })),
-        field('Som do violino', select([['violin', 'Solo VSCO'], ['violinSso', 'SSO · vibrato gravado'], ['violinSsoN', 'SSO · vibrato próprio']], vbank(), (v) => { save('pref.violinBank', v); setInstrument(v); loadBank(v); }))],
+        }))],
     );
   }
   const section = (icon, title, ...kids) => h('section', { class: 'set-sec' }, h('h3', {}, h('span', { class: 'set-ic', text: icon }), title), ...kids);
