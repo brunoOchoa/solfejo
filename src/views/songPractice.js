@@ -15,7 +15,7 @@ import {
 } from '../music/instrument.js';
 import { HoldTracker } from '../music/smooth.js';
 import {
-  getCtx, scheduleClick, scheduleFreq, stopAll, loadBank, setInstrument,
+  getCtx, scheduleClick, scheduleFreq, stopAll, loadBank, setInstrument, setVoiceOn,
 } from '../music/audio.js';
 import { createFingerboard } from '../ui/fingerboard.js';
 import { createTargetBadge } from '../ui/targetBadge.js';
@@ -46,6 +46,7 @@ const ACCOMP = [['both', 'Piano + metrônomo'], ['piano', 'Só piano'], ['click'
 const ACCOMP_EX = [['click', 'Com metrônomo'], ['none', 'Sem metrônomo']]; // exercícios não têm parte de piano
 const ACCOMP_NOPIANO = [['click', 'Só metrônomo'], ['none', 'Sem acompanhamento']]; // música sem parte de piano escrita: não toca nada de piano e a opção não existe
 // violino guia em "Tocar junto": a melodia tocando junto com você (o volume dele fica no controle de volume, como o do acompanhamento)
+const VOICE_LEVEL = 0.45; // volume de cada parte quando várias tocam juntas
 const guideOn = (cfg) => !!cfg.songGuide && cfg.songGuide !== 'off'; // aceita o valor antigo 'soft'
 const MODES = [['listen', 'Ouvir'], ['follow', 'Guiado'], ['timed', 'Tocar junto']];
 const PROGRESS_KEY = 'songs.progress';
@@ -82,6 +83,7 @@ export function mountSong(root, { defaults, remount }) {
   const hasPiano = () => !!song().piano;
   // partes tocadas juntas (ex.: Imagine, 4 violinos): você pratica uma e as outras podem tocar de acompanhamento
   const voiceNums = () => (song().voices ? Object.keys(song().voices).map(Number) : []);
+  const meOn = () => cfg.songHearMe !== false; // em "Ouvir": a sua própria parte também toca (pode ser desligada)
   const voicesOn = () => (song().voices ? (Array.isArray(cfg.songVoices) ? cfg.songVoices : voiceNums()).filter((n) => n !== song().voice && song().voices[n]) : []); // padrão: todas as outras
   // sem parte de piano, as escolhas com piano viram o equivalente sem ele (piano + metrônomo → só metrônomo; só piano → nada)
   const accomp = () => (exMode ? (cfg.songAccomp === 'none' ? 'none' : 'click') : hasPiano() ? cfg.songAccomp : ({ both: 'click', piano: 'none' }[cfg.songAccomp] ?? cfg.songAccomp));
@@ -427,11 +429,15 @@ export function mountSong(root, { defaults, remount }) {
       }
     }
     // as outras partes de violino escolhidas tocam de acompanhamento (a ajuda da partitura não vale para a nota que elas mesmas tocam)
-    for (const n of voicesOn()) {
+    // todas as outras partes são agendadas; as desligadas ficam mudas e podem ser ligadas ao vivo, sem parar a música (setVoiceOn)
+    const on = new Set(voicesOn());
+    for (const n of voiceNums().filter((x) => x !== s.voice)) {
+      setVoiceOn(`v${n}`, on.has(n), VOICE_LEVEL);
       for (const e of song().voices[n]) {
         if (e.rest || e.bar < b0 || e.bar > b1) continue;
         const at = t0 + (e.startBeat - b0 * s.barBeats) * b;
-        scheduleFreq(midiHz(e.midi), at, e.beats * b * (e.slurNext ? 1.03 : 0.93), { bank: vbank(), gain: 0.3, kind: 'accomp', legato: !!e.legato, voice: `v${n}` });
+        scheduleFreq(midiHz(e.midi), at, e.beats * b * (e.slurNext ? 1.04 : 1), { bank: vbank(), gain: 0.3, kind: 'accomp', legato: !!e.legato, voice: `v${n}` });
+        if (!on.has(n)) continue;
         const from = e.startBeat - b0 * s.barBeats;
         heard.push({ from, to: from + e.beats, midi: e.midi });
       }
@@ -444,7 +450,11 @@ export function mountSong(root, { defaults, remount }) {
   });
   function scheduleMelody(t0, gain = 0.4) {
     const b = beatMs() / 1000;
-    rangeEvents().filter((e) => !e.rest).forEach((e) => scheduleFreq(midiHz(e.midi), t0 + e.startBeat * b, e.beats * b * (e.slurNext ? 1.03 : 0.93), { bank: vbank(), gain, kind: 'melody', legato: !!e.legato, voice: 'main' })); // ligadura: nota emendada no mesmo arco; fora dela, arco novo com um respiro
+    // em "Ouvir" de uma peça a várias partes, a sua parte também é uma voz que se liga e desliga ao vivo
+    const voice = song().voices && cfg.songMode === 'listen' ? `v${song().voice}` : 'main';
+    if (voice !== 'main') setVoiceOn(voice, meOn(), VOICE_LEVEL);
+    // ligadura: nota emendada no mesmo arco (dura um pouco mais, para fundir com a próxima); fora dela, arco novo que se funde com o fim da nota anterior
+    rangeEvents().filter((e) => !e.rest).forEach((e) => scheduleFreq(midiHz(e.midi), t0 + e.startBeat * b, e.beats * b * (e.slurNext ? 1.04 : 1), { bank: vbank(), gain, kind: 'melody', legato: !!e.legato, voice }));
   }
 
   // ---- iniciar e parar ------------------------------------------------------------------------------------
@@ -887,19 +897,36 @@ export function mountSong(root, { defaults, remount }) {
     return h('div', { class: 'field rng', role: 'group', 'aria-label': 'Trecho (compassos)' }, h('span', { text: `Compassos (1 a ${n})` }), h('div', { class: 'rng-row' }, from, h('i', { text: 'a' }), to));
   }
   const wide = (f) => { f.classList.add('wide'); return f; }; // o seletor de música/exercício ocupa o espaço que sobra na linha
-  /** Quais das outras partes de violino tocam de acompanhamento (só para músicas com várias partes). */
+  /** Quais partes de violino se ouvem (só para músicas com várias partes): liga e desliga ao vivo, com a música tocando. */
   function voicesField() {
     if (exMode || !song().voices) return null;
-    const on = new Set(voicesOn());
     const me = song().voice;
-    const btn = (n) => h('button', {
-      type: 'button', class: `btn onoff${on.has(n) ? ' active' : ''}`, 'aria-pressed': String(on.has(n)), disabled: n === me,
-      title: n === me ? 'É a parte que você está praticando' : `Violino ${n} toca junto`,
-      onclick: () => { const next = new Set(on); if (next.has(n)) next.delete(n); else next.add(n); update({ songVoices: [...next].sort() }); },
-    }, n === me ? `V${n} (você)` : `V${n}`);
-    const all = h('button', { type: 'button', class: 'btn', title: 'Liga todos os outros violinos: ouvir tudo junto', onclick: () => update({ songVoices: voiceNums().filter((n) => n !== me) }) }, 'Todos');
-    const f = field('Violinos que tocam junto', h('div', { class: 'voices-row' }, ...voiceNums().map(btn), all));
+    const listen = cfg.songMode === 'listen';
+    const stateOf = (n) => (n === me ? listen && meOn() : voicesOn().includes(n));
+    const pills = new Map();
+    const paint = () => pills.forEach((bt, n) => { const on = stateOf(n); bt.classList.toggle('active', on); bt.setAttribute('aria-pressed', String(on)); });
+    const live = (n) => setVoiceOn(`v${n}`, stateOf(n), VOICE_LEVEL); // vale na hora para o que já está tocando
+    const btn = (n) => {
+      const mine = n === me;
+      const bt = h('button', {
+        type: 'button', class: 'btn onoff', disabled: mine && !listen,
+        title: mine ? (listen ? 'A sua parte: ligue ou desligue enquanto ouve' : 'É a parte que você está praticando') : `Violino ${n}: liga e desliga, mesmo com a música tocando`,
+        onclick: () => {
+          if (mine) cfg.songHearMe = !meOn();
+          else { const next = new Set(voicesOn()); if (next.has(n)) next.delete(n); else next.add(n); cfg.songVoices = [...next].sort(); }
+          persist(); live(n); paint();
+        },
+      }, mine ? `V${n} (você)` : `V${n}`);
+      pills.set(n, bt);
+      return bt;
+    };
+    const all = h('button', {
+      type: 'button', class: 'btn', title: 'Liga todos os violinos: ouvir tudo junto',
+      onclick: () => { cfg.songVoices = voiceNums().filter((n) => n !== me); cfg.songHearMe = true; persist(); voiceNums().forEach(live); paint(); },
+    }, 'Todos');
+    const f = field('Violinos que se ouvem', h('div', { class: 'voices-row' }, ...voiceNums().map(btn), all));
     f.classList.add('voices-field');
+    paint();
     return f;
   }
   function buildQuick() {
@@ -983,7 +1010,7 @@ export function mountSong(root, { defaults, remount }) {
     Object.assign(cfg, patch);
     persist();
     if (patch.offset !== undefined && profile) saveProfile(profile.key, { offset: patch.offset });
-    if (idKey in patch || 'songRange' in patch || 'songVolume' in patch || 'songVoices' in patch) buildQuick();
+    if (idKey in patch || 'songRange' in patch || 'songVolume' in patch || 'songVoices' in patch || 'songMode' in patch) buildQuick();
     paintTabs();
     buildSettings();
     if ('songTempo' in patch && patch.songTempo === 0) tempoSlider.set?.(tempo());

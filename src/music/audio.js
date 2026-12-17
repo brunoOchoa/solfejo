@@ -118,6 +118,9 @@ export function loadBank(name) {
 }
 export const loadPiano = () => loadBank('piano');
 
+// curvas de fusão com potência igual (cos/sen): uma sai enquanto a outra entra sem que o volume total caia
+const EQP_IN = Array.from({ length: 24 }, (_, i) => Math.sin((i / 23) * Math.PI / 2));
+const EQP_OUT = EQP_IN.map((_, i) => Math.cos((i / 23) * Math.PI / 2));
 function sampleVoice(name, freq, start, dur, kind = 'inst', legatoOpt, voiceKey = 'main') {
   const bank = BANKS[name];
   const list = loaded[name];
@@ -157,24 +160,33 @@ function sampleVoice(name, freq, start, dur, kind = 'inst', legatoOpt, voiceKey 
     const adjacent = prev && prev.ctx === c && start >= prev.t0 && start - prev.end < 0.25;
     const legato = legatoOpt === undefined ? adjacent : legatoOpt === true && adjacent;
     const detache = legatoOpt === false && adjacent;
-    const t0 = Math.max(c.currentTime, start - (legatoOpt === true && legato ? 0.04 : legato ? 0.05 : 0.02));
+    // entra um pouco antes da hora e se funde com a nota anterior: o som nunca "para" entre duas notas seguidas
+    const t0 = Math.max(c.currentTime, start - (legatoOpt === true && legato ? 0.06 : detache ? 0.035 : legato ? 0.05 : 0.02));
+    let xfade = null;
     const skip = legatoOpt === true && legato ? Math.min(0.09, best.bufs[0].duration * 0.2) : 0; // pula o ruído do ataque gravado
-    if (legato) {
-      const hold = Math.max(prev.t0 + 0.14, start - (legatoOpt === true ? 0.045 : 0.07));
+    if (legato || detache) {
+      // a anterior segura até quase a troca e se dissolve dentro da nova (potência parecida na soma): ligadura = fusão longa e sem ataque;
+      // arco novo = fusão curta com um leve ataque da nova
+      const slur = legatoOpt === true;
+      const hold = Math.max(prev.t0 + 0.15, start - (slur ? 0.05 : 0.025));
+      const fade = slur ? 0.13 : 0.095;
       prev.g.gain.cancelScheduledValues(prev.t0 + 0.14);
-      prev.g.gain.setValueAtTime(prev.gv, hold);
-      prev.g.gain.linearRampToValueAtTime(0.0001, start + (legatoOpt === true ? 0.05 : 0.1));
-      try { for (const o of prev.srcs) o.stop(start + (legatoOpt === true ? 0.08 : 0.14)); } catch { /* já parou */ }
-    } else if (detache) {
-      const cut = Math.max(prev.t0 + 0.12, start - 0.012); // a nota anterior é cortada pelo arco que muda de direção
-      prev.g.gain.cancelScheduledValues(Math.max(prev.t0 + 0.15, cut - 0.05));
-      prev.g.gain.setValueAtTime(prev.gv, Math.max(prev.t0 + 0.15, cut - 0.05));
-      prev.g.gain.linearRampToValueAtTime(0.0001, cut + 0.012);
-      try { for (const o of prev.srcs) o.stop(cut + 0.04); } catch { /* já parou */ }
+      prev.g.gain.setValueAtTime(prev.gv, hold - 0.001);
+      prev.g.gain.setValueCurveAtTime(Float32Array.from(EQP_OUT, (x) => Math.max(0.0001, x * prev.gv)), hold, fade); // potência igual: a soma das duas notas não cai no meio da troca
+      xfade = { at: hold, dur: fade };
+      try { for (const o of prev.srcs) o.stop(start + (slur ? 0.11 : 0.1)); } catch { /* já parou */ }
+      if (slur && prev.freq) {
+        // ligadura: a nota anterior desliza um pouco em direção à nova (como o dedo que troca de nota sem o arco parar)
+        const cents = Math.max(-100, Math.min(100, 1200 * Math.log2(freq / prev.freq) * 0.25));
+        for (const o of prev.srcs) {
+          o.detune.cancelScheduledValues(Math.max(c.currentTime, hold));
+          o.detune.linearRampToValueAtTime(prev.base + cents, start + 0.06);
+        }
+      }
     }
     for (const { src } of srcs) {
-      src.detune.setValueAtTime(legato ? base - (legatoOpt === true ? 12 : 20) : base - (detache ? 9 : 5), t0);
-      src.detune.linearRampToValueAtTime(base, t0 + (legato ? 0.1 : detache ? 0.04 : 0.06));
+      src.detune.setValueAtTime(legato ? base - (legatoOpt === true ? 10 : 16) : base - (detache ? 5 : 5), t0);
+      src.detune.linearRampToValueAtTime(base, t0 + (legato ? 0.12 : detache ? 0.06 : 0.06));
     }
     if (bank.lfo && end - start > 0.45) {
       // vibrato de quem toca: começa depois do ataque, cresce devagar e varia um pouco de nota para nota
@@ -193,20 +205,24 @@ function sampleVoice(name, freq, start, dur, kind = 'inst', legatoOpt, voiceKey 
     }
     g.gain.setValueAtTime(0.0001, t0);
     if (legatoOpt === true && legato) {
-      g.gain.linearRampToValueAtTime(gv, t0 + 0.075); // entra de dentro do mesmo arco, sem ataque
+      // entra de dentro do mesmo arco, sem ataque, fundindo com a anterior (curva de potência igual, na mesma janela da que sai)
+      const w0 = xfade?.at ?? t0;
+      g.gain.setValueAtTime(0.0001, w0 - 0.001);
+      g.gain.setValueCurveAtTime(Float32Array.from(EQP_IN, (x) => Math.max(0.0001, x * gv)), w0, xfade?.dur ?? 0.13);
+      g.gain.setValueAtTime(gv, w0 + (xfade?.dur ?? 0.13) + 0.001);
     } else if (legatoOpt === false) {
-      g.gain.linearRampToValueAtTime(gv * 1.15, t0 + 0.028); // arco novo: ataque firme que assenta em seguida
-      g.gain.linearRampToValueAtTime(gv, t0 + 0.14);
+      g.gain.linearRampToValueAtTime(gv * 1.08, t0 + 0.05); // arco novo: ataque leve, fundido com o fim da anterior
+      g.gain.linearRampToValueAtTime(gv, t0 + 0.16);
     } else {
       g.gain.linearRampToValueAtTime(gv, t0 + 0.07);
     }
     g.gain.setValueAtTime(gv, Math.max(t0 + 0.14, end - 0.05));
     // fim da nota: com arco novo a seguir, some logo; ligada ou última, deixa a cauda natural
-    g.gain.exponentialRampToValueAtTime(0.0001, end + (legatoOpt === false ? Math.min(bank.release, 0.09) : bank.release));
-    lastVs.set(voiceKey, { ctx: c, g, gv, t0, end, srcs: srcs.map((o) => o.src) });
+    g.gain.exponentialRampToValueAtTime(0.0001, end + (legatoOpt === false ? Math.min(bank.release, 0.16) : bank.release));
+    lastVs.set(voiceKey, { ctx: c, g, gv, t0, end, freq, base, srcs: srcs.map((o) => o.src) });
     startAt = t0;
     offset = skip;
-    g.connect(kindBus(c, kind, true));
+    g.connect(voiceKey === 'main' ? kindBus(c, kind, true) : voiceBus(c, voiceKey, kind));
   } else {
     g.gain.setValueAtTime(gn, start);
     g.gain.setValueAtTime(gn, end);
@@ -223,6 +239,27 @@ function sampleVoice(name, freq, start, dur, kind = 'inst', legatoOpt, voiceKey 
   return true;
 }
 
+// Vozes (partes) de uma peça a várias partes: cada voz passa por um ganho próprio que se liga e desliga ao vivo, sem parar a música.
+const voiceOn = new Map(); // voz → ligada?
+const voiceLevel = new Map(); // voz → volume relativo (para a soma de várias partes não estourar)
+const voiceBuses = new Map(); // voz → { ctx, node }
+function voiceBus(c, key, kind) {
+  let b = voiceBuses.get(key);
+  if (!b || b.ctx !== c) {
+    const node = c.createGain();
+    node.gain.value = voiceOn.get(key) === false ? 0 : voiceLevel.get(key) ?? 1;
+    node.connect(kindBus(c, kind, true));
+    b = { ctx: c, node };
+    voiceBuses.set(key, b);
+  }
+  return b.node;
+}
+export function setVoiceOn(key, on, level) {
+  voiceOn.set(key, !!on);
+  if (level != null) voiceLevel.set(key, level);
+  const b = voiceBuses.get(key);
+  if (b) b.node.gain.setTargetAtTime(on ? voiceLevel.get(key) ?? 1 : 0, b.ctx.currentTime, 0.03);
+}
 const lastVs = new Map(); // última nota de violino agendada em cada voz (para ligar as notas)
 
 // Sala e timbre do violino: um pouco de calor nos graves-médios, brilho áspero domado e reverberação curta.
