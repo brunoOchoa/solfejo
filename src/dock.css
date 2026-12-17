@@ -59,6 +59,9 @@
   }
   .song-grid > .staff-card { display: contents; }
   .song-grid > .staff-card > .graph-host { grid-column: 1; grid-row: 2; position: static; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0; min-width: 0; align-self: center; }
+  /* a moldura do braço acompanha a altura do painel ao lado: mesma altura e mesmo alinhamento */
+  .song-grid:not(:has(.no-board)) > .staff-card > .graph-host { align-self: stretch; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; padding: var(--s-3); box-sizing: border-box; }
+  .song-grid:not(:has(.no-board)) > .staff-card > .graph-host .fb-svg { margin: 0; border: 0; border-radius: 0; background: none; }
   .song-grid > .staff-card > .info-row { grid-column: 1 / -1; grid-row: 3; margin-top: var(--s-4); }
   .song-grid > .staff-card > .staff { grid-column: 1 / -1; grid-row: 4; margin-top: var(--s-3) !important; max-width: none; width: 100%; margin: 0; }
   .song-grid > .inst-side > .result-card { grid-column: 1 / -1; grid-row: 5; margin-top: var(--s-4); }
@@ -67,7 +70,7 @@
 
   /* o painel, em coluna: ocupa a altura toda do braço, com o conteúdo centralizado */
   .inst-grid.song-grid:not(:has(.no-board)) > .inst-side > .live {
-    grid-column: 2; grid-row: 2; position: relative; order: 0; box-shadow: none; background: var(--bg);
+    grid-column: 2; grid-row: 2; position: relative; top: 0; order: 0; box-shadow: none; background: var(--bg);
     grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: auto; min-height: 0; align-content: center; justify-items: center;
     padding: var(--s-5, 24px) var(--s-4) calc(var(--s-5, 24px) + 4px); row-gap: var(--s-2); text-align: center;
   }
