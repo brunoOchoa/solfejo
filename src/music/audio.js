@@ -428,6 +428,14 @@ function toneHit(c, at, { freq, freqEnd = freq, type = 'sine', gain = 1, attack 
   track(o);
 }
 const hat = (c, at, gain, dur, freq = 7500) => noiseHit(c, at, { type: 'highpass', freq, q: 0.7, gain, dur });
+// Bumbo acústico: pancada do pedal na pele (estalo curto e surdo), corpo do tambor com pouca queda de afinação, "pof" de ar na caixa e ressonância da pele de baixo.
+function kick(c, at, v) {
+  noiseHit(c, at, { type: 'bandpass', freq: 2600, q: 0.8, gain: 0.5 * v, dur: 0.008 }); // ataque do batedor
+  noiseHit(c, at, { type: 'lowpass', freq: 380, q: 0.7, gain: 0.7 * v, attack: 0.004, dur: 0.07 }); // pancada de ar/pele
+  toneHit(c, at, { freq: 112, freqEnd: 66, type: 'sine', gain: 0.95 * v, attack: 0.003, dur: 0.2, glide: 0.04 }); // corpo
+  toneHit(c, at, { freq: 190, freqEnd: 120, type: 'triangle', gain: 0.3 * v, attack: 0.002, dur: 0.06, glide: 0.025 }); // harmônicos da pele
+  toneHit(c, at + 0.004, { freq: 58, freqEnd: 54, type: 'sine', gain: 0.4 * v, attack: 0.01, dur: 0.3, glide: 0.1 }); // ressonância grave
+}
 export const CLICK_SOUNDS = [
   { id: 'click', label: 'Clique', level: 1, hint: 'o padrão: um tic curto e agudo',
     accent: (c, at) => noiseHit(c, at, { freq: 6000, q: 1.2, gain: 1, dur: 0.05 }),
@@ -441,10 +449,8 @@ export const CLICK_SOUNDS = [
     accent: (c, at) => { noiseHit(c, at, { freq: 2300, q: 0.6, gain: 1, dur: 0.14 }); toneHit(c, at, { freq: 230, freqEnd: 170, type: 'triangle', gain: 0.8, dur: 0.1 }); },
     beat: (c, at) => { noiseHit(c, at, { freq: 2300, q: 0.6, gain: 0.6, dur: 0.1 }); toneHit(c, at, { freq: 220, freqEnd: 170, type: 'triangle', gain: 0.45, dur: 0.07 }); },
     soft: (c, at) => noiseHit(c, at, { freq: 2600, q: 0.6, gain: 0.25, dur: 0.05 }) },
-  { id: 'kit', level: 0.38, label: 'Bumbo e chimbal', hint: 'bumbo no 1º tempo e chimbal nos outros, como uma bateria',
-    accent: (c, at) => { toneHit(c, at, { freq: 150, freqEnd: 48, gain: 0.9, dur: 0.24, glide: 0.07 }); noiseHit(c, at, { freq: 3500, q: 1, gain: 0.35, dur: 0.012 }); },
-    beat: (c, at) => hat(c, at, 0.7, 0.05),
-    soft: (c, at) => hat(c, at, 0.28, 0.03, 8500) },
+  { id: 'kit', level: 0.42, label: 'Bumbo', hint: 'bumbo de bateria acústica: o 1º tempo é mais forte, os outros mais leves',
+    accent: (c, at) => kick(c, at, 1), beat: (c, at) => kick(c, at, 0.6), soft: (c, at) => kick(c, at, 0.25) },
   { id: 'wood', level: 0.36, label: 'Bloco de madeira', hint: 'dois blocos: agudo no 1º tempo e grave nos outros', pitched: true,
     accent: (c, at) => { toneHit(c, at, { freq: 1900, freqEnd: 1650, gain: 1, dur: 0.07 }); noiseHit(c, at, { freq: 3000, q: 1, gain: 0.3, dur: 0.01 }); },
     beat: (c, at) => { toneHit(c, at, { freq: 1350, freqEnd: 1200, gain: 0.85, dur: 0.07 }); noiseHit(c, at, { freq: 2500, q: 1, gain: 0.25, dur: 0.01 }); },
