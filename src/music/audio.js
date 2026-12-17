@@ -175,18 +175,10 @@ function sampleVoice(name, freq, start, dur, kind = 'inst', legatoOpt, voiceKey 
       prev.g.gain.setValueCurveAtTime(Float32Array.from(EQP_OUT, (x) => Math.max(0.0001, x * prev.gv)), hold, fade); // potência igual: a soma das duas notas não cai no meio da troca
       xfade = { at: hold, dur: fade };
       try { for (const o of prev.srcs) o.stop(start + (slur ? 0.11 : 0.1)); } catch { /* já parou */ }
-      if (slur && prev.freq) {
-        // ligadura: a nota anterior desliza um pouco em direção à nova (como o dedo que troca de nota sem o arco parar)
-        const cents = Math.max(-100, Math.min(100, 1200 * Math.log2(freq / prev.freq) * 0.25));
-        for (const o of prev.srcs) {
-          o.detune.cancelScheduledValues(Math.max(c.currentTime, hold));
-          o.detune.linearRampToValueAtTime(prev.base + cents, start + 0.06);
-        }
-      }
     }
     for (const { src } of srcs) {
-      src.detune.setValueAtTime(legato ? base - (legatoOpt === true ? 10 : 16) : base - (detache ? 5 : 5), t0);
-      src.detune.linearRampToValueAtTime(base, t0 + (legato ? 0.12 : detache ? 0.06 : 0.06));
+      src.detune.setValueAtTime(legatoOpt === true && legato ? base : legato ? base - 6 : base - 5, t0); // ligadura: afinada desde o início, sem deslize
+      src.detune.linearRampToValueAtTime(base, t0 + (legato ? 0.06 : 0.06));
     }
     if (bank.lfo && end - start > 0.45) {
       // vibrato de quem toca: começa depois do ataque, cresce devagar e varia um pouco de nota para nota
