@@ -122,3 +122,14 @@ test('Imagine: 4 partes de 56 compassos, a ligadura de união soma as durações
 test('ligadura de união "~" exige a mesma nota em seguida', () => {
   assert.throws(() => buildSong({ id: 'x', notation: 'C5q~ D5q rh', meter: [4, 4], title: 'x', pt: '' }), /ligada/);
 });
+
+test('arcadas: "^d" e "^u" ficam na nota; Imagine traz as arcadas dos PDFs', () => {
+  const m = parseNotation('C5q^d D5q/2^u E5q F5q', [4, 4]);
+  assert.deepEqual(m[0].items.map((i) => i.bow), ['d', 'u', null, null]);
+  const v1 = SONGS.find((s) => s.id === 'imagine-1');
+  const heads = v1.events.filter((e) => !e.rest || e.tiedCont);
+  assert.equal(heads.filter((e) => e.bow === 'd').length, 30); // ⊓ no violino 1
+  assert.equal(heads.filter((e) => e.bow === 'u').length, 51);
+  assert.equal(v1.events.find((e) => !e.rest).bow, 'd'); // compasso 1: Dó com arco para baixo
+  assert.equal(SONGS.find((s) => s.id === 'imagine-4').events.filter((e) => e.bow).length, 14);
+});

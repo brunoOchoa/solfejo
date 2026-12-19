@@ -64,12 +64,6 @@ const V4 = [
   ...V4_FIM, 'A4h D4h', 'G3h E5h', 'A4h D4h', 'G3w', // 49-56
 ];
 
-export const IMAGINE_VOICES = {
-  1: V1.join(' | '),
-  2: V2.join(' | '),
-  3: V3.join(' | '),
-  4: V4.join(' | '),
-};
 
 // acordes por compasso (cifra do baixo do violino 2): só para mostrar a harmonia; o acompanhamento são os próprios violinos
 const H_VERSO = ['C', 'F', 'C', 'F'];
@@ -82,3 +76,30 @@ export const IMAGINE_HARMONY = [
   ...rep(H_VERSO, 2), ...H_PONTE,
   ...H_FIM, ...H_FIM,
 ];
+
+// ---- arcadas (movimento do arco) lidas dos PDFs --------------------------------------------------------------
+// Uma letra por nota, na ordem da partitura (as duas cabeças de uma nota ligada contam separadas): d = arco para baixo (⊓), u = para cima (V), . = sem marca.
+const BOWS = {
+  1: 'duduu...uudu...uudu...uudu...uudu.....dd...d.u..d....uudu...uudu...uudu...uudu.....dd...d.u..d.......u..ud.u......u....du...uudu...uudu...uudu...uudu.....dd...d.u..d.......u..ud.u......u....d',
+  2: 'd.d..d.......d.......d.......d.......d.......d.......d.......d......d.......d.......d.......d.......d......',
+  3: 'd.......u..u..u..u.du..u..u..u.du..u...u..u.du..u..u..u.du..u..u..u.du..u...u..u.du..u.d.u..u.d.u..u..u...u..u..u..u.du..u..u..u.du..u...u..u.du..u.d.u..u.d.u..u..u..',
+  4: 'd...d...d...d...d...d...d...d......u......d...d...d...d......u......',
+};
+function withBows(notation, marks) {
+  let j = 0;
+  const out = notation.split(/(\s+)/).map((tok) => {
+    const m = /^(\(?)([A-G][#b]?\d[whqest]\.?(?:\/[0-4])?)(\)?)(~?)$/.exec(tok);
+    if (!m) return tok;
+    const mark = marks[j++];
+    return m[1] + m[2] + (mark === 'd' || mark === 'u' ? '^' + mark : '') + m[3] + m[4];
+  }).join('');
+  if (j !== marks.length) throw new Error(`Imagine: ${j} notas e ${marks.length} arcadas`);
+  return out;
+}
+
+export const IMAGINE_VOICES = {
+  1: withBows(V1.join(' | '), BOWS[1]),
+  2: withBows(V2.join(' | '), BOWS[2]),
+  3: withBows(V3.join(' | '), BOWS[3]),
+  4: withBows(V4.join(' | '), BOWS[4]),
+};

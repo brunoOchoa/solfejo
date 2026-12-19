@@ -33,7 +33,9 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
   const perRow = Math.ceil(song.bars / rows); // equilibra: evita uma última linha com um compasso só
   const hasTrip = song.events.some((e) => Math.abs(e.beats - 1 / 3) < 1e-9);
   const tripUp = hasTrip && fingers ? 14 : 0; // com tercinas o "3" fica acima da pauta: os dedos sobem para não bater nele
-  const top = 12 + (fingers ? tripUp : 8); // margem acima da pauta; os dedos ficam a ~24 px da 1ª linha, então o espaço branco acima é pequeno
+  const hasBow = fingers && song.events.some((e) => e.bow);
+  const bowUp = hasBow ? 14 : 0; // as arcadas (⊓ e V) ficam acima dos dedos, como nas partituras
+  const top = 12 + (fingers ? tripUp + bowUp : 8); // margem acima da pauta; os dedos ficam a ~24 px da 1ª linha, então o espaço branco acima é pequeno
   // altura de cada linha: tudo o que pertence a ela (dedos, pauta, nomes, detalhes) cabe dentro, para a janela de duas linhas cortar exatamente entre elas
   const rowH = top + 84 + (names ? 46 + (hasTrip ? 24 : 0) : hasTrip ? 26 : 14) + (details ? 22 : 0); // details: espaço para cents/ms sob cada nota
   const height = rows * rowH + 20;
@@ -119,6 +121,19 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
         t.setAttribute('style', `font:800 14px var(--font-num);fill:${light ? '#2b2622' : '#e8ecf4'};stroke:${light ? '#ffffff' : '#171b26'};stroke-width:3.5px;paint-order:stroke;stroke-linejoin:round`);
         t.textContent = String(evs[i].finger);
         el.querySelector('svg').appendChild(t);
+      }
+      // arcada: ⊓ = arco para baixo, V = para cima; acima da nota (e do dedo), como nas partituras de violino
+      if (fingers && evs[i].bow && !evs[i].rest && cx != null) {
+        const by = stave.getYForLine(0) - 54 - tripUp; // linha de base do símbolo
+        const light = effectiveTheme() === 'light';
+        const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        p.setAttribute('d', evs[i].bow === 'd' ? `M${cx - 4.5},${by} V${by - 8} H${cx + 4.5} V${by}` : `M${cx - 4},${by - 10} L${cx},${by} L${cx + 4},${by - 10}`);
+        p.setAttribute('class', 'bow-mark');
+        p.setAttribute('style', `fill:none;stroke:${light ? '#2b2622' : '#e8ecf4'};stroke-width:2px;stroke-linecap:round;stroke-linejoin:round`);
+        const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+        title.textContent = evs[i].bow === 'd' ? 'arco para baixo' : 'arco para cima';
+        p.appendChild(title);
+        el.querySelector('svg').appendChild(p);
       }
       if (names && !evs[i].rest && cx != null) (rowNames[row] ??= []).push({ x: cx, headY: n.getYs()[0], text: noteName(evs[i].pitch), idx: evs[i].idx });
     });

@@ -14,6 +14,7 @@ const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
  * Lê "A4e B4e C#5e D5e | E5q rq | …": nota = letra + (#|b) + oitava + duração; pausa = r + duração; "|" separa compassos.
  * "z" no lugar de "r" é uma pausa invisível (não aparece na pauta): serve para completar um compasso de anacruse (começo com poucas notas).
  * Ligadura (legato): abre com "(" na primeira nota e fecha com ")" na última: "(G3q A3q B3q)".
+ * Arcada: "^d" (arco para baixo, ⊓) ou "^u" (para cima, V) no fim da nota, depois do dedo: "G4q/3^u". Aparece sobre a nota, junto do dedo.
  * Ligadura de união: "~" no fim da nota ("D5e~") a liga à nota seguinte do mesmo som (inclusive no compasso seguinte): soam como uma só.
  * Retorna os compassos [{ items: [{ pitch, beats, rest, slurStart, slurEnd }] }]. Lança erro se um compasso não fechar com o tamanho do compasso.
  */
@@ -25,12 +26,12 @@ export function parseNotation(text, meter = [4, 4]) {
       const slurEnd = raw.endsWith(')');
       const tie = raw.endsWith('~');
       const tok = raw.replace(/^\(/, '').replace(/\)$/, '').replace(/~$/, '');
-      const m = /^(?:([A-G])([#b]?)(\d)|[rz])([wheqst])(\.?)(?:\/([0-4]))?$/.exec(tok); // “/4” no fim: dedo escrito na partitura
+      const m = /^(?:([A-G])([#b]?)(\d)|[rz])([wheqst])(\.?)(?:\/([0-4]))?(?:\^([du]))?$/.exec(tok); // “/4” no fim: dedo escrito na partitura; “^d”/“^u”: arco para baixo/para cima
       if (!m) throw new Error(`compasso ${b + 1}: “${raw}” não é uma nota nem uma pausa`);
       const beats = DUR[m[4]] * (m[5] ? 1.5 : 1);
       if (tok.startsWith('r') || tok.startsWith('z')) return { rest: true, hidden: tok.startsWith('z'), beats, slurStart, slurEnd };
       const acc = m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0;
-      return { rest: false, beats, pitch: { step: Number(m[3]) * 7 + LETTER[m[1]], acc }, finger: m[6] != null ? Number(m[6]) : null, slurStart, slurEnd, tie };
+      return { rest: false, beats, pitch: { step: Number(m[3]) * 7 + LETTER[m[1]], acc }, finger: m[6] != null ? Number(m[6]) : null, bow: m[7] ?? null, slurStart, slurEnd, tie };
     });
     const total = items.reduce((s, i) => s + i.beats, 0);
     if (Math.abs(total - barBeats) > 1e-9) throw new Error(`compasso ${b + 1}: tem ${total} tempos, o compasso pede ${barBeats}`);
@@ -90,7 +91,7 @@ export function timeline(measures, barBeats, decorate = () => ({})) {
     m.items.forEach((it) => {
       const midi = it.rest ? null : midiOf(it.pitch);
       events.push({
-        idx: events.length, bar, startBeat: t, beats: it.beats, rest: it.rest, hidden: !!it.hidden, pitch: it.pitch ?? null, midi, tie: !!it.tie, ...decorate(it, midi),
+        idx: events.length, bar, startBeat: t, beats: it.beats, rest: it.rest, hidden: !!it.hidden, pitch: it.pitch ?? null, midi, tie: !!it.tie, bow: it.bow ?? null, ...decorate(it, midi),
       });
       if (it.slurStart) openSlur = events.length - 1;
       if (it.slurEnd && openSlur >= 0) { slurs.push([openSlur, events.length - 1]); openSlur = -1; }
