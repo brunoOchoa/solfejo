@@ -206,6 +206,21 @@ const HC_B = [
 const HC_B_H = ['G', 'G', 'D', 'D', 'G', 'G', 'D', 'D', 'G', 'G'];
 const HC_C1 = ['B4e/1 G4s/3 G4s G4e B4e/1', 'A4q./0 re'];
 const HC_C2 = ['B4e/1 G4s/3 G4s G4e^u G4e^u', 'G4q/3 rq']; // a última pausa completa o compasso (com a anacruse do início somam um compasso)
+const HC_NOTATION = ['zq ze D4e/0^u', ...HC_A, ...HC_B, ...HC_C1, ...HC_B, ...HC_C2].join(' | '); // a 1ª barra é a anacruse
+// mão esquerda do piano, compasso a compasso (mesma ordem da melodia)
+const HC_G = 'G2e D3e B2e D3e';
+const HC_D = 'F#2e D3e C3e D3e';
+const HC_LH_A = [
+  'rh', HC_G, HC_G, HC_D, HC_G,
+  HC_G, HC_G, 'A2e D3+F#3e A2e C#3+E3e', 'D3e F#3+A3e D3e re',
+  'G2e B2e D3e re', 'E2e B2e E3e re', 'A2e C#3e E3e re', 'D3e F#3e A3e re',
+  'G3e D3e G3e D3e', 'E3e G3e D3e G3e', 'F#3e D3e F#3e D3e', 'G3e D3e B2e D3e',
+  'G3e D3e G3e D3e', 'E3e G3e D3e G3e', 'F#3e D3e F#3e D3e', 'A3+C4e D3e A3+C4e re',
+  'D3e re D3e re', 'D3e re D3e re',
+];
+const HC_LH_B = [HC_G, HC_G, HC_D, HC_D, HC_G, HC_G, HC_D, HC_D, 'G2+B2e D3e F#2+A2e D3e', 'G2+B2e D3e F#2+A2e D3e'];
+const HC_LH_UP = 'G2e B2e D3e G3e'; // as duas casas começam com o mesmo arpejo
+const HC_LH = [...HC_LH_A, ...HC_LH_B, HC_LH_UP, 'B2+D3+G3q. re', ...HC_LH_B, HC_LH_UP, 'G2e B2+D3e B2+D3e re'].join(' | ');
 
 const DEFS = [
   {
@@ -531,11 +546,11 @@ const DEFS = [
     meter: [2, 4],
     tempo: 96,
     tags: ['1ª posição', 'anacruse', 'semicolcheias', 'legato', 'Sol maior', 'arcadas', 'dinâmica'],
-    notation: [
-      'zq ze D4e/0^u', // anacruse
-      ...HC_A, ...HC_B, ...HC_C1, ...HC_B, ...HC_C2,
-    ].join(' | '),
+    notation: HC_NOTATION,
     harmony: ['D', ...HC_A_H, ...HC_B_H, 'G', 'D', ...HC_B_H, 'G', 'G'],
+    // acompanhamento de piano da edição para violino e piano: a direita dobra a melodia, a esquerda faz o baixo em colcheias (Alberti) e acordes.
+    // Lido de uma imagem: confira com a partitura (os acordes de 2 e 3 notas do compasso 20 e do ff são os mais difíceis de ler)
+    piano: { rh: HC_NOTATION.replace(/[()]/g, '').replace(/\/[0-4]/g, '').replace(/\^[du]/g, '').replace(/\bz/g, 'r'), lh: HC_LH },
   },
   {
     id: 'andante-sol',
