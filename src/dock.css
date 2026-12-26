@@ -97,6 +97,7 @@
 .song-grid .graph-host .pg-msg { display: none; }
 .song-grid .graph-host .pg-readout { min-height: 1.4rem; margin: 0; }
 .song-grid .graph-host .pg-note { font-size: 1.1rem; }
+.bow-panel[hidden] { display: none !important; }
 .bow-panel { display: grid; gap: var(--s-1); justify-items: center; align-content: center; min-width: 0; }
 .bow-legend { display: flex; flex-wrap: wrap; gap: 2px var(--s-4); margin: 0; font-size: .76rem; line-height: 1.35; color: var(--muted); --bow-d: var(--warn); --bow-u: var(--brand-2); }
 .bow-legend[hidden] { display: none; }

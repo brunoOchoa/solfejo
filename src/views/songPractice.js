@@ -22,8 +22,7 @@ import { createTargetBadge } from '../ui/targetBadge.js';
 import { createVolumeControl } from '../ui/volume.js';
 import { createFocusMode } from '../ui/focusMode.js';
 import { createSlider, tempoName } from '../ui/slider.js';
-import { createCameraPanel } from '../ui/cameraPanel.js';
-import { orbitOf, VIOLIN_VIEWS } from '../ui/violin3d.js';
+import { createViolinView, VIEWS, VIEW_HINT } from '../ui/violinView.js';
 import { createMicMeter } from '../ui/micMeter.js';
 import { openAudioPanel } from '../ui/audioPanel.js';
 import { openCalibration } from '../ui/calibration.js';
@@ -39,7 +38,6 @@ import { load, save, recordSession } from '../storage.js';
 import { hit } from '../ui/fx.js';
 import { instrumentField } from './singShared.js';
 import { createPracticeNav } from '../ui/practiceNav.js';
-import { isLite } from '../perf.js';
 import {
   createPracticeBar, createExerciseRows, iconButton, micGroup, staffOnlyButton, kbd, narrow } from '../ui/practiceBar.js';
 
@@ -136,27 +134,8 @@ export function mountSong(root, { defaults, remount }) {
 
   // ---- microfone --------------------------------------------------------------------------------
   const board = createFingerboard({ position: '1' });
-  // arco: dois jeitos de mostrar, cada um com o seu liga/desliga
-  const bowShown = { string: () => cfg.bowString ?? true, marks: () => cfg.bowMarks ?? true };
-  const BOW_OPTS = [
-    ['bowString', 'Arco na corda', bowShown.string, 'O arco cruzando a corda que está sendo tocada'],
-    ['bowMarks', 'Sinais coloridos', bowShown.marks, 'Um sinal ⊓ ou V em cada golpe de arco; o golpe de agora acende'],
-  ];
-  // visão do braço: duas câmeras do mesmo violino, trocadas na hora, sem parar a música
-  const VIEWS = [['above', 'De cima', 'O violino inteiro, visto de cima'], ['eye', 'Do violinista', 'O que você vê com o violino no queixo, olhando para a esquerda']];
-  const boardView = () => (cfg.boardView === 'eye' ? 'eye' : 'above');
-  // câmera da pessoa: cada visão guarda o seu ajuste (três ângulos e zoom); sem ajuste, vale o padrão
-  const camName = () => boardView() + (window.innerWidth <= 760 ? 'Near' : ''); // no celular as duas câmeras ficam mais perto
-  const myCam = () => { const c = cfg.boardCams?.[boardView()]; return c && ['az', 'el', 'roll', 'zoom'].every((k) => Number.isFinite(c[k])) ? c : null; };
-  const setMyCam = (c) => { cfg.boardCams = { ...cfg.boardCams, [boardView()]: c }; camera.setCustom(!!c); };
-  const camera = createCameraPanel({
-    surface: board.el.querySelector('.fb-stack'),
-    get: () => myCam() ?? orbitOf(VIOLIN_VIEWS[camName()]),
-    onTurn: (c) => { setMyCam(c); board.turnView(camName(), c); },
-    onSave: () => persist(),
-    onReset: () => { setMyCam(null); persist(); camera.paint(); board.setView(camName(), { animate: !reduceMotion() && !isLite() }); },
-    onOpen: () => fitRows(),
-  });
+  // violino em 3D: visões, câmera e arco (o arco na corda e os sinais na pauta, cada um com o seu liga/desliga)
+  const violin = createViolinView({ board, cfg, persist, root, marks: true, onChange: () => { paintBow(); buildSettings(); }, onLayout: () => fitRows() });
   let bowing = null; // arcadas da música aberta
   let bowSong = null;
   const bowPlan = () => { const s = song(); if (bowSong !== s) { bowSong = s; bowing = planBowing(s.events, s.barBeats); } return bowing; };
@@ -286,11 +265,7 @@ export function mountSong(root, { defaults, remount }) {
     const open = quick.classList.toggle('open');
     btnQuick.setAttribute('aria-expanded', open);
   } }, '🎼 Opções');
-  const bowPills = () => h('div', { class: 'bow-pills', role: 'group', 'aria-label': 'Mostrar o arco' }, BOW_OPTS.map(([key, label, , title]) =>
-    h('button', { type: 'button', class: 'btn onoff bow-pill', 'data-bow': key, title, onclick: () => toggleBow(key) }, label)));
-  const viewPills = () => h('div', { class: 'seg mini view-pills', role: 'group', 'aria-label': 'Visão do violino' }, VIEWS.map(([id, label, title]) =>
-    h('button', { type: 'button', class: 'seg-btn', 'data-view': id, title, onclick: () => setView(id) }, label)));
-  const boardHost = h('div', { class: 'graph-host' }, board.el, h('div', { class: 'bow-panel' }, viewPills(), camera.el, bowPills()));
+  const boardHost = h('div', { class: 'graph-host' }, board.el, violin.panel);
   const legend = h('p', { class: 'bow-legend' },
     h('span', {}, h('b', { class: 'bow-down', text: '⊓' }), ' arco para baixo'), h('span', {}, h('b', { class: 'bow-up', text: 'V' }), ' arco para cima'),
     h('span', { text: 'mais apagado = sugestão' }));
@@ -338,32 +313,10 @@ export function mountSong(root, { defaults, remount }) {
   }
 
   // ---- arco ----------------------------------------------------------------------------------------
-  /** liga e desliga na hora, sem parar a música */
-  function toggleBow(key) {
-    cfg[key] = !BOW_OPTS.find(([k]) => k === key)[2]();
-    persist();
-    paintBow();
-    buildSettings();
-  }
-  function setView(id) {
-    if (id === boardView()) return;
-    cfg.boardView = id;
-    persist();
-    paintBow();
-    buildSettings();
-  }
-  let bowStringOn = null;
-  let viewOn = null;
-  let camOn = null;
   function paintBow() {
-    boardHost.classList.toggle('no-bow', !bowShown.string());
-    staff.classList.toggle('no-marks', !bowShown.marks());
-    legend.hidden = !bowShown.marks();
-    const cam = camName();
-    if (camOn !== cam) { const first = !camOn; camOn = cam; viewOn = boardView(); camera.paint(); camera.setCustom(!!myCam()); board.setView(cam, { animate: !first && !reduceMotion() && !isLite(), orbit: myCam() }); boardHost.dataset.view = viewOn; }
-    root.querySelectorAll('.view-pills .seg-btn').forEach((b) => { const on = b.dataset.view === viewOn; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
-    if (bowStringOn !== bowShown.string()) { bowStringOn = bowShown.string(); board.setBowVisible(bowStringOn); }
-    root.querySelectorAll('.bow-pill').forEach((b) => { const on = BOW_OPTS.find(([k]) => k === b.dataset.bow)[2](); b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
+    staff.classList.toggle('no-marks', !violin.isOn('bowMarks'));
+    legend.hidden = !violin.isOn('bowMarks');
+    violin.paint();
     fitRows();
   }
   /** Arco na nota idx, com a fração (0–1) já tocada dela. Numa pausa, o braço vai até o começo do golpe seguinte. */
@@ -395,7 +348,6 @@ export function mountSong(root, { defaults, remount }) {
     return svg && vb?.width ? (ctrl.rowH * svg.clientWidth) / vb.width : 0;
   };
   const pageTop = (e) => { let y = 0; for (let n = e; n; n = n.offsetParent) y += n.offsetTop; return y; }; // sem contar a animação de entrada da tela, que desloca tudo por um instante
-  const boardMin = () => (boardView() === 'eye' ? 215 : 200); // altura mínima do violino no computador (na visão do violinista os dedos ficam longe: pede mais)
   let rowsShown = 2;
   function fitRows() {
     const px = ctrl ? rowPx() : 0;
@@ -403,7 +355,7 @@ export function mountSong(root, { defaults, remount }) {
     rowsShown = 2;
     if (!narrow()) {
       const side = window.innerWidth > 960; // até 960 px o braço e o painel ficam um sob o outro
-      const min = boardMin();
+      const min = violin.minHeight();
       const board0 = cfg.showBoard === false ? 0 : min;
       const other = side ? (board0 ? board0 + 20 : liveCard.offsetHeight) + 29 : liveCard.offsetHeight + board0 + 80;
       const free = window.innerHeight - pageTop(staff) - other - (legend.hidden ? 0 : legend.offsetHeight + 12);
@@ -1060,7 +1012,7 @@ export function mountSong(root, { defaults, remount }) {
     paint();
     return f;
   }
-  const bowField = () => { const f = field('Visão do violino e arco', h('div', { class: 'bow-opts' }, viewPills(), bowPills())); f.classList.add('bow-field'); return f; };
+  const bowField = () => { const f = field('Visão do violino e arco', violin.options()); f.classList.add('bow-field'); return f; };
   function buildQuick() {
     rows.set(
       [
@@ -1107,10 +1059,7 @@ export function mountSong(root, { defaults, remount }) {
         row('Mostrar o braço do violino', 'Desligue para ver só a pauta, bem maior, como numa partitura de verdade.', toggle(cfg.showBoard !== false, (v) => update({ showBoard: v }))),
         row('Mostrar o dedo sobre a nota', 'O número do dedo (0 = corda solta), como nos livros de iniciante.', toggle(cfg.songFingers, (v) => update({ songFingers: v }))),
         row('Mostrar o nome das notas', 'Esconda para treinar a leitura sem “colar”.', toggle(cfg.songNames, (v) => update({ songNames: v })))),
-      section('🎻', 'Violino e arco', row('Visão do violino', 'De cima: o violino inteiro. Do violinista: como você vê com o violino no queixo. Em “Ajustar câmera”, ao lado do violino, você gira cada uma do seu jeito.', segmented(VIEWS, boardView(), setView)), ...[['O arco cruzando a corda que está sendo tocada, perto do cavalete.', 0], ['Um sinal ⊓ ou V em cada golpe, com a cor do sentido; o golpe de agora acende. Desligado, ficam só os sinais escritos na partitura.', 1]].map(([hint, i]) => {
-        const [key, label, on] = BOW_OPTS[i];
-        return row(label, hint, toggle(on(), () => toggleBow(key)));
-      }), h('p', { class: 'hint', text: 'Sem arcada escrita na partitura, a direção é uma sugestão calculada. A quantidade de arco é sempre sugestão: siga o seu professor.' })),
+      section('🎻', 'Violino e arco', row('Visão do violino', VIEW_HINT, segmented(VIEWS, violin.view(), violin.setView)), ...[['bowString', 'Arco na corda', 'O arco cruzando a corda que está sendo tocada, perto do cavalete.'], ['bowMarks', 'Sinais coloridos', 'Um sinal ⊓ ou V em cada golpe, com a cor do sentido; o golpe de agora acende. Desligado, ficam só os sinais escritos na partitura.']].map(([key, label, hint]) => row(label, hint, toggle(violin.isOn(key), () => violin.toggleBow(key)))), h('p', { class: 'hint', text: 'Sem arcada escrita na partitura, a direção é uma sugestão calculada. A quantidade de arco é sempre sugestão: siga o seu professor.' })),
       section('🎯', 'Validação',
         row('Tolerância de afinação', 'Quantos cents de erro ainda contam como certo.', segmented([[25, '±25'], [40, '±40'], [50, '±50']], cfg.tol ?? 40, (v) => update({ tol: Number(v) }))),
         row('Rigor do tempo', 'Quão perto do pulso você precisa tocar.', segmented([['easy', 'Leve'], ['normal', 'Normal'], ['hard', 'Exigente']], cfg.rigor, (v) => update({ rigor: v })))),

@@ -21,6 +21,9 @@ import {
 } from '../render/exerciseStaff.js';
 import { createPitchGraph } from '../ui/pitchGraph.js';
 import { createFingerboard } from '../ui/fingerboard.js';
+import { createViolinView, VIEWS, VIEW_HINT } from '../ui/violinView.js';
+import { planBowing, bowPose } from '../music/bowing.js';
+import { placeNote } from '../music/fingering.js';
 import { spellMap } from '../music/fingering.js';
 import { createTargetBadge, createDots } from '../ui/targetBadge.js';
 import { load, save, recordSession } from '../storage.js';
@@ -158,8 +161,9 @@ function mountNotes(root, { remount }) {
   const gPitch = createPitchGraph({ height: 140 });
   const gBoard = createFingerboard({ position: cfg.position });
   const both = [gPitch, gBoard];
+  const violin = createViolinView({ board: gBoard, cfg, persist, root, onChange: () => { paintViolin(); buildSettings(); }, onLayout: () => fitBoard() });
   const graph = {
-    el: h('div', { class: 'graph-host' }, gPitch.el, gBoard.el),
+    el: h('div', { class: 'graph-host' }, gPitch.el, gBoard.el, violin.panel),
     push: (x) => both.forEach((g) => g.push(x)),
     setTargets: (x) => both.forEach((g) => g.setTargets(x)),
     setConfig: (x) => both.forEach((g) => g.setConfig(x)),
@@ -179,6 +183,7 @@ function mountNotes(root, { remount }) {
     const board = cfg.instr === 'violin';
     gBoard.el.hidden = !board;
     gPitch.el.hidden = board;
+    violin.panel.hidden = !board;
     gBoard.setConfig({ position: cfg.position });
   }
   applyGraphView();
@@ -271,6 +276,7 @@ function mountNotes(root, { remount }) {
   function drawMicButton() {
     btnMic.replaceChildren('🎤', h('span', { class: 'mic-lbl', text: mic.active ? ' Mic ligado' : ' Ligar mic' }));
     btnMic.classList.toggle('active', mic.active);
+    graph.el.classList.toggle('mic-off', cfg.instr === 'violin' && !mic.active); // sem microfone não há leitura de afinação para mostrar
     idleOpen();
   }
 
@@ -362,6 +368,48 @@ function mountNotes(root, { remount }) {
     if (kind === 'ok' || kind === 'warn' || kind === 'err') hit(staff, kind, kind === 'ok' ? 'Certo' : kind === 'warn' ? 'Quase' : 'Errou', staffCard);
   }
 
+  // ---- violino em 3D: visão, câmera e arco -------------------------------------------------
+  function paintViolin() {
+    if (cfg.instr !== 'violin') return;
+    violin.paint();
+    fitBoard();
+  }
+  /** no computador, a altura que sobra na janela vai para o violino */
+  function fitBoard() {
+    if (cfg.instr !== 'violin' || run || narrow() || graph.el.hidden) return;
+    const min = violin.minHeight();
+    let top = 0;
+    for (let n = staff; n; n = n.offsetParent) top += n.offsetTop; // sem contar a animação de entrada da tela
+    // até 960 px o violino e o painel ficam um sob o outro: um pouco menor, para os botões caberem na tela
+    const side = window.innerWidth > 960;
+    const free = side ? window.innerHeight - top - staff.offsetHeight - 49 : 0;
+    graph.el.style.setProperty('--fb-h', `${Math.round(Math.max(side ? min : min - 30, Math.min(300, free)))}px`);
+  }
+  let bowKey = '';
+  let bowEvents = [];
+  let bowing = null;
+  /** arcadas da escala: um golpe por nota, alternando para baixo e para cima; a corda é a da digitação mostrada */
+  function bowPlan() {
+    const beats = cfg.mode === 'timed' || run?.mode === 'listen' ? FIGURE_BEATS[cfg.figure] : 1;
+    const key = [ex.targets.join(), cfg.position, beats].join('|');
+    if (key !== bowKey) {
+      bowKey = key;
+      bowEvents = ex.targets.map((m, idx) => ({ idx, startBeat: idx * beats, beats, string: placeNote(m, cfg.position, { flat: noteName(ex.notes[idx]).includes('♭') })?.string ?? 0 }));
+      bowing = planBowing(bowEvents, 4);
+    }
+    return bowing;
+  }
+  /** Arco na nota i, com a fração (0–1) já tocada dela; sem fração, fica parado na corda, pronto para o golpe. */
+  function moveBow(i, frac = null) {
+    if (cfg.instr !== 'violin' || !ex?.targets[i]) return;
+    const plan = bowPlan();
+    const e = bowEvents[i];
+    const still = frac == null;
+    const beat = e.startBeat + Math.max(0, Math.min(1, frac ?? 0)) * e.beats;
+    const pose = bowPose(plan, bowEvents, beat, { still });
+    if (pose) gBoard.setBow({ ...pose, beat, still });
+  }
+
   // ---- exercício -------------------------------------------------------------------------
   function newExercise() {
     stop(true);
@@ -391,6 +439,8 @@ function mountNotes(root, { remount }) {
     setFeedback(['', '']);
     drawChips();
     draw();
+    paintViolin();
+    moveBow(0);
     status.textContent = {
       free: 'Toque a primeira nota: o app espera cada nota e confirma quando estiver certa.',
       open: 'Prática livre: toque a escala do seu jeito, sem metrônomo e sem pressa. No fim você vê o que acertou.',
@@ -533,6 +583,7 @@ function mountNotes(root, { remount }) {
     graph.reset();
     graph.setConfig({ fold: cfg.anyOctave, back: 5000, ahead: 0, tolCents: cfg.tol });
     graph.setTargets([{ t0: -Infinity, t1: Infinity, midi: ex.targets[r.i] }]);
+    moveBow(r.i);
     dots.set(ex.notes.length, r.marks, r.i);
     badge.set({
       name: nameOf(r.i), sub: `nota ${r.i + 1} de ${ex.notes.length} · ${ex.name}`, state: 'sing', label: `${instrIcon()} Toque`,
@@ -687,6 +738,7 @@ function mountNotes(root, { remount }) {
     setRunning(true);
     status.textContent = '';
     draw();
+    moveBow(0);
     loop();
   }
 
@@ -859,6 +911,7 @@ function mountNotes(root, { remount }) {
       const tv = Math.max(0, now - outputLatencyMs() - r.startPerf); // posição ouvida, não a agendada
       const j = Math.min(r.n - 1, Math.floor(tv / r.slot));
       movePlayhead(staff, j, (tv - j * r.slot) / r.slot);
+      moveBow(j, (tv - j * r.slot) / r.slot);
       if (i !== r.shownActive || lastFinal !== r.shownFinal) {
         r.shownActive = i;
         r.shownFinal = lastFinal;
@@ -1020,6 +1073,7 @@ function mountNotes(root, { remount }) {
       name: noteName(ex.notes[0]), sub: 'primeira nota', state: 'sing', label: `${instrIcon()} Toque livremente`,
     });
     draw({ active: 0 });
+    moveBow(0);
     run.timer = setInterval(openTick, 250);
   }
 
@@ -1033,6 +1087,7 @@ function mountNotes(root, { remount }) {
     const labels = al.results.map((x, i) => (i <= lastMatched ? openLabel(x) : null));
     draw({ active: lastMatched + 1 < ex.notes.length ? next : -1, grades, labels });
     graph.setNext(lastMatched + 1 < ex.notes.length ? ex.targets[next] : null); // destaca no braço a próxima nota da escala
+    if (lastMatched + 1 < ex.notes.length) moveBow(next);
     graph.setMarkers(openMarkers(r.onsets, al));
     r.complete = al.results.every((x) => x.status === 'ok' || x.status === 'tune');
     // comentário sobre a última nota tocada
@@ -1174,6 +1229,7 @@ function mountNotes(root, { remount }) {
   const bpmField = field('Andamento', bpmSlider.el);
   const btnCal = h('button', { class: 'btn cal-btn', onclick: () => openCal() });
   const figField = field('Figura (metrônomo)', select(FIGURES, cfg.figure, (v) => update({ figure: v })));
+  const bowField = () => { const f = field('Visão do violino e arco', violin.options()); f.classList.add('bow-field'); return f; };
   function buildQuick() {
     rows.set(
       [
@@ -1186,7 +1242,8 @@ function mountNotes(root, { remount }) {
       field('Direção', select(Object.entries(DIRECTIONS), cfg.direction, (v) => update({ direction: v }))),
       field('Oitavas', select([[1, '1 oitava'], [2, '2 oitavas']], cfg.octaves, (v) => update({ octaves: Number(v) }))),
       figField,
-      ],
+      cfg.instr === 'violin' ? bowField() : null,
+      ].filter(Boolean),
     );
   }
 
@@ -1203,7 +1260,7 @@ function mountNotes(root, { remount }) {
 
   function buildSettings() {
     const p = prof();
-    drawerBody.replaceChildren(
+    fill(drawerBody,
       section('🎼', 'Exercício',
         cfg.instr !== 'violin'
           ? row('O que praticar', 'Acordes (escala harmonizada e progressões) ou notas soltas, uma por vez.', segmented([['chords', 'Acordes'], ['notes', 'Notas soltas']], cfg.content, (v) => update({ content: v })))
@@ -1223,6 +1280,9 @@ function mountNotes(root, { remount }) {
           Array.from({ length: MAX_ACCIDENTALS + 1 }, (_, n) => [n, n === 0 ? 'Só Dó maior / Lá menor' : `Até ${n} alterações`]),
           cfg.maxAcc, (v) => update({ maxAcc: Number(v) }))),
       ),
+      cfg.instr === 'violin' ? section('🎻', 'Violino e arco',
+        row('Visão do violino', VIEW_HINT, segmented(VIEWS, violin.view(), violin.setView)),
+        row('Arco na corda', 'O arco cruzando a corda que está sendo tocada. A direção e a quantidade de arco são sugestão: siga o seu professor.', toggle(violin.isOn('bowString'), () => violin.toggleBow('bowString')))) : null,
       section('🎯', 'Validação',
         row('Tolerância de afinação', 'Quantos cents de erro ainda contam como certo (1 semitom = 100 cents).',
           segmented([[25, '±25'], [40, '±40'], [50, '±50']], cfg.tol, (v) => update({ tol: Number(v) }, false))),
@@ -1274,6 +1334,7 @@ function mountNotes(root, { remount }) {
     btnSkip.hidden = true;
     bpmField.hidden = cfg.mode !== 'timed';
     figField.hidden = cfg.mode !== 'timed';
+    paintViolin();
     btnCal.textContent = `🎯 Calibrar latência (${cfg.offset > 0 ? '+' : ''}${cfg.offset} ms)`;
   }
 
@@ -1282,18 +1343,19 @@ function mountNotes(root, { remount }) {
     // trocar o tipo de escala mantém a tônica (Sol maior → Sol menor); se ela não existir no tipo novo, usa a vizinha
     if (patch.type && cfg.tonic !== 'auto') patch = { ...patch, tonic: String(resolveTonic(Number(cfg.tonic), patch.type)) };
     const modeChanged = patch.mode && patch.mode !== cfg.mode;
+    const wasViolin = cfg.instr === 'violin';
     Object.assign(cfg, patch);
     if (patch.instr || patch.position) applyGraphView();
     if (patch.instr) setInstrument(patch.instr); // o som acompanha o instrumento (dá para trocar em Ajustes › Som)
     mic.detect = prof().mic;
     persist();
-    if ((patch.instr || patch.content) && wantsChords(cfg)) { remount(); return; } // violão/teclado voltam para os acordes
+    if (((patch.instr || patch.content) && wantsChords(cfg)) || wasViolin !== (cfg.instr === 'violin')) { remount(); return; } // violão/teclado voltam para os acordes; o violino tem a sua própria tela
     if (patch.offset !== undefined && profile) saveProfile(profile.key, { offset: patch.offset }); // vale para este aparelho
     if (patch.type !== undefined || patch.tonic !== undefined) buildQuick(); // a lista de tônicas muda com o tipo de escala
     paintTabs();
     buildSettings();
     if (regenerate || modeChanged) newExercise();
-    else if (ex && !run) { drawChips(); draw(finishedOpts()); }
+    else if (ex && !run) { drawChips(); draw(finishedOpts()); paintViolin(); if (patch.position) moveBow(0); }
     if (modeChanged && cfg.mode === 'open') ensureMic();
   }
 
@@ -1303,8 +1365,13 @@ function mountNotes(root, { remount }) {
     if (!ex || run || !w || w === lastW) return;
     lastW = w;
     draw(finishedOpts());
+    fitBoard();
   });
   resizeObs.observe(staff);
+  window.addEventListener('resize', paintViolin);
+  // na primeira abertura os controles de cima ainda podem mudar de altura: refaz a conta quando a página assenta
+  const pageObs = new ResizeObserver(fitBoard);
+  pageObs.observe(document.body);
 
   drawMicButton();
   graph.setMessage('Use fones de ouvido para a referência e o metrônomo não entrarem no microfone.');
@@ -1327,6 +1394,8 @@ function mountNotes(root, { remount }) {
     graph.destroy();
     document.removeEventListener('keydown', onKey);
     resizeObs.disconnect();
+    pageObs.disconnect();
+    window.removeEventListener('resize', paintViolin);
     root.classList.remove('wide');
   };
 }

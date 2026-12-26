@@ -123,7 +123,7 @@ As marcas ⊓ e V da partitura mandam; sem elas, a direção é uma sugestão (p
 é sempre sugestão. São dois visuais, cada um com o seu liga/desliga: *Arco na corda* (`src/ui/violin3d.js`) e *Sinais coloridos*
 (`src/render/songStaff.js`). O microfone não percebe a direção do arco: o desenho mostra o que fazer, não corrige.
 O violino é uma peça só em 3D (`src/ui/violin3d.js`) vista por duas câmeras: *De cima* (padrão, o violino inteiro; no celular, mais perto) e *Do violinista* (com o violino no queixo). Cada uma pode ser girada nos três eixos e aproximada, arrastando o desenho ou em *Ajustar câmera* (`src/ui/cameraPanel.js`); o ajuste fica salvo por visão em `boardCams`. O arco segue `bowPose`, uma função contínua do tempo: arranca e vira macio, passa de uma corda à outra e volta pelo ar nas pausas.
-Na troca, a câmera passeia de uma à outra (`mixView`).
+Na troca, a câmera passeia de uma à outra (`mixView`). O mesmo violino, com a mesma visão e a mesma câmera salvas, aparece em Músicas, Exercícios e Escalas (`src/ui/violinView.js`); nas escalas o arco alterna um golpe por nota, para baixo e para cima.
 Na pauta, cada golpe tem o seu ⊓ ou V junto do dedo: a cor é o sentido, mais apagado é sugestão, e o golpe de agora acende com a ligadura dele.
 
 ## Estrutura
