@@ -349,7 +349,7 @@ export function mountSong(root, { defaults, remount }) {
     boardHost.classList.toggle('no-bow', !bowShown.string());
     staff.classList.toggle('no-marks', !bowShown.marks());
     legend.hidden = !bowShown.marks();
-    const cam = boardView() === 'above' && window.innerWidth <= 760 ? 'aboveNear' : boardView(); // no celular a visão de cima fica mais perto
+    const cam = boardView() + (window.innerWidth <= 760 ? 'Near' : ''); // no celular as duas câmeras ficam mais perto
     if (camOn !== cam) { const first = !camOn; camOn = cam; viewOn = boardView(); board.setView(cam, { animate: !first && !reduceMotion() && !isLite() }); boardHost.dataset.view = viewOn; }
     root.querySelectorAll('.view-pills .seg-btn').forEach((b) => { const on = b.dataset.view === viewOn; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
     if (bowStringOn !== bowShown.string()) { bowStringOn = bowShown.string(); board.setBowVisible(bowStringOn); }
