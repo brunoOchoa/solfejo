@@ -128,3 +128,14 @@
 @media (max-width: 760px) {
   .top .theme-btn { width: 40px; height: 40px; }
 }
+
+/* músicas no celular: as opções do arco ficam em "Opções"; a moldura mostra só o braço, a régua e o texto */
+@media (max-width: 760px) {
+  .bow-panel .bow-pills { display: none; }
+  .bow-field { display: grid; grid-column: 1 / -1; width: 100%; }
+  .bow-field .bow-pills { flex-wrap: nowrap; }
+  .bow-field .bow-pill { flex: 1 1 auto; width: auto; min-height: 40px; }
+  .inst-grid.song-grid .staff-card .graph-host { padding: var(--s-1) var(--s-2); }
+  .bw-svg { max-height: 74px; }
+  .bw-text { font-size: .78rem; }
+}
