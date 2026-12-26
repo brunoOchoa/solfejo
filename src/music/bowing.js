@@ -133,7 +133,7 @@ export function bowPose(plan, events, beat, { still = false } = {}) {
     const a = around(-1);
     const b = around(1);
     const stop = (n) => events[n].startBeat + events[n].beats;
-    const half = (x, y) => Math.min(0.12, 0.25 * Math.min(events[x].beats, events[y].beats));
+    const half = (x, y) => Math.min(0.2, 0.4 * Math.min(events[x].beats, events[y].beats));
     const cross = (x, y) => { const w = half(x, y); return soft((beat - (stop(x) - w)) / (events[y].startBeat - stop(x) + 2 * w)); };
     if (a != null && beat < events[k].startBeat + half(a, k)) pose.string = lerp(at(a), at(k), cross(a, k));
     else if (b != null && beat > stop(k) - half(k, b)) pose.string = lerp(at(k), at(b), cross(k, b));

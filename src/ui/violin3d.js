@@ -255,7 +255,7 @@ export function createViolinScene(which) {
     const near = Math.round(string);
     lit.setAttribute('points', pts([onString(near, 0), onString(near, BRIDGE)]));
     lit.style.opacity = touch.style.opacity = (1 - lift).toFixed(2);
-    const tilt = between([0.34, 0.12, -0.12, -0.34], string); // cada corda pede uma altura do braço direito
+    const tilt = between([0.28, 0.1, -0.1, -0.28], string); // cada corda pede uma altura do braço direito
     const d = [0, Math.cos(tilt), Math.sin(tilt)];
     const up = [-0.35, -Math.sin(tilt) * 0.93, Math.cos(tilt) * 0.93];
     const at = (q, h = 0) => add(add(C, d, (pos - q) * BOW_LEN), up, h + lift * 22); // q: 0 = talão (lado da corda Mi), 1 = ponta
