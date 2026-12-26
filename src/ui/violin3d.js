@@ -2,7 +2,6 @@
 // as cordas são mais separadas e o corpo começa antes do real (o braço acaba logo depois da 1ª posição).
 // Eixos: x da pestana ao cavalete, y da corda Sol (−) à Mi (+), z para cima do tampo.
 import { stringFraction, VIOLIN_STRINGS } from '../music/fingering.js';
-import { bowAt } from '../music/bowing.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 export const sv = (tag, attrs = {}, text = null) => {
@@ -14,9 +13,9 @@ export const sv = (tag, attrs = {}, text = null) => {
 
 /** Câmeras. eye/to: de onde e para onde olha; roll: inclinação da cabeça; keys: pontos que têm de aparecer; size: escala do desenho. */
 export const VIOLIN_VIEWS = {
-  above: { // um pouco acima do ombro: braço grande, deitado
+  above: { // um pouco acima do ombro, de longe: cabem o corpo e um bom pedaço do arco
     eye: [235, -270, 470], to: [125, 0, 0], roll: -0.09, size: 560, pad: [16, 6, 4, 22],
-    keys: [[-20, -30, 0], [0, 32, 0], [246, -40, 0], [246, 40, 14]], nameX: -14, nameSpread: 1.15, marker: 1.1, nameSide: false,
+    keys: [[-44, 0, -10], [0, 32, 0], [262, -54, 0], [262, 54, 0]], nameX: -27, nameSpread: 1.3, marker: 1.25, nameSide: false,
   },
   eye: { // o que se vê com o violino no queixo, olhando para a esquerda
     eye: [400, -70, 330], to: [90, 14, 0], roll: -0.2, size: 330, pad: [20, 60, 8, 60],
@@ -24,12 +23,12 @@ export const VIOLIN_VIEWS = {
   },
 };
 
-const SCALE = 328; // corda inteira: dá a distância real entre os dedos
+const SCALE = 370; // corda inteira: as distâncias entre os dedos têm a proporção real, um pouco ampliadas
 const WIDE = 1.75; // quanto as larguras são exageradas
 const END = 188; // fim do espelho
 const BOW_X = 214;
 const BRIDGE = 242;
-const BOW_LEN = 330;
+const BOW_LEN = 480; // na proporção do corpo, como num arco de verdade
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -38,7 +37,9 @@ const norm = (a) => { const l = Math.hypot(...a); return a.map((v) => v / l); };
 const halfW = (x) => (17 + (5 * x) / 270) * WIDE; // meia largura do espelho
 const boardZ = (x, y) => (7 * x) / 270 - (y / WIDE) ** 2 / 70; // o espelho é curvo
 const strY = (i, x) => (i - 1.5) * (8.8 + (2.8 * x) / BRIDGE) * WIDE * 0.93;
-const strZ = (i, x) => 1.2 + (14 * x) / BRIDGE + [-3.4, -0.2, -0.2, -3.4][i] * (0.35 + (0.65 * x) / BRIDGE);
+/** valor de uma lista numa posição fracionária (entre uma corda e outra) */
+const between = (list, i) => { const a = Math.max(0, Math.min(2, Math.floor(i))); return list[a] + (list[a + 1] - list[a]) * (i - a); };
+const strZ = (i, x) => 1.2 + (14 * x) / BRIDGE + between([-3.4, -0.2, -0.2, -3.4], i) * (0.35 + (0.65 * x) / BRIDGE);
 const onString = (i, x) => [x, strY(i, x), strZ(i, x)];
 
 /** Projeção de uma câmera: { p(ponto) → [x, y, px por mm], box: [x, y, largura, altura] }. */
@@ -75,12 +76,14 @@ export function mixView(a, b, t) {
 }
 let serial = 0;
 
+// abaixo do cavalete o corpo é alongado e as larguras são menores: a proporção fica perto da real mesmo com o braço encurtado
+const real = ([x, y]) => [x > BRIDGE ? BRIDGE + (x - BRIDGE) * 1.35 : x, y * 0.86];
 // Corpo tirado de um violino de frente: três curvas de cada lado, que se encontram em bicos (os cantos da cintura).
 const HALF = [
   [[104, 0], [105, 34], [111, 62], [124, 86], [143, 99], [162, 98], [178, 90], [188, 88], [194, 93]],
   [[194, 93], [198, 80], [208, 74], [222, 71], [236, 73], [247, 82], [252, 96], [252, 108]],
   [[252, 108], [260, 106], [272, 112], [290, 121], [310, 124], [330, 118], [346, 98], [355, 62], [357, 28], [357, 0]],
-];
+].map((c) => c.map(real));
 /** curva suave por todos os pontos de `c`, n passos por trecho */
 function smooth(c, n = 4) {
   const r = [];
@@ -96,10 +99,10 @@ function smooth(c, n = 4) {
 }
 const BODY = (() => { const r = HALF.flatMap((c) => smooth(c)); return [...r, ...r.slice().reverse().map(([x, y]) => [x, -y])]; })();
 /** o mesmo contorno, d mm para dentro (bordas do tampo) */
-const inset = (d) => BODY.map(([x, y]) => [230 + (x - 230) * (1 - d / 127), y * (1 - d / 110)]);
+const inset = (d) => BODY.map(([x, y]) => [250 + (x - 250) * (1 - d / 147), y * (1 - d / 95)]);
 // "efe": curva em S que engorda no meio, com um olho em cada ponta
-const EFE = smooth([[222, 41], [215, 45], [213, 51], [219, 57], [233, 56], [248, 57], [260, 64], [264, 75], [259, 84], [251, 83]], 4);
-const CHIN = smooth([[352, -4], [338, -10], [322, -16], [312, -34], [308, -62], [316, -84], [334, -92], [350, -80], [361, -52], [366, -16], [366, 22], [357, 26], [352, -4]], 4);
+const EFE = smooth([[222, 41], [215, 45], [213, 51], [219, 57], [233, 56], [248, 57], [260, 64], [264, 75], [259, 84], [251, 83]].map(real), 4);
+const CHIN = smooth([[352, -4], [338, -10], [322, -16], [312, -34], [308, -62], [316, -84], [334, -92], [350, -80], [361, -52], [366, -16], [366, 22], [357, 26], [352, -4]].map(real), 4);
 const span = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
 
 /**
@@ -139,7 +142,7 @@ export function createViolinScene(which) {
       const area = q.reduce((t, v, k) => { const w = q[(k + 1) % 4]; return t + v[0] * w[1] - w[0] * v[1]; }, 0);
       return `M${(area < 0 ? q.reverse() : q).map((v) => `${v[0].toFixed(1)},${v[1].toFixed(1)}`).join('L')}Z`;
     }).join('');
-    const grain = [-84, -68, -55, -40, 40, 52, 70, 86].map((y) => `M${S([126, y * 0.8, -23])}L${S([184, y * 0.8, -23])}M${S([270, y, -23])}L${S([336, y * 0.85, -23])}`).join('');
+    const grain = [-74, -60, -48, 46, 60, 76].map((y) => `M${S([126, y * 0.8, -23])}L${S([184, y * 0.8, -23])}M${S([270, y, -23])}L${S([350, y * 0.85, -23])}`).join('');
     el.push(
       poly(on(BODY, -54), { fill: '#35100a' }),
       sv('path', { d: side, fill: '#7a2814', stroke: '#7a2814', 'stroke-width': 0.6 }),
@@ -193,7 +196,7 @@ export function createViolinScene(which) {
     // ---- cavalete claro, estandarte que afina para baixo e queixeira do lado da corda Sol ----
     const top = span(-1, 1, 14).map((k) => [BRIDGE, k * 36, 14 - 5 * k * k]);
     const feet = [[40, -23], [22, -23], [12, -10], [-12, -10], [-22, -23], [-40, -23]];
-    const tail = [[286, 30], [291, 31], [302, 20], [322, 15], [350, 11]];
+    const tail = [[286, 30], [291, 31], [302, 20], [322, 15], [350, 11]].map(([x, y]) => [real([x, 0])[0], y]);
     el.push(
       poly([...top, ...feet.map(([y, z]) => [BRIDGE, y, z])], { fill: '#e0bd84', stroke: '#8a5a28', 'stroke-width': 1.5 }),
       poly([...top, ...top.slice().reverse().map((q) => add(q, [8, 0, 0]))], { fill: '#f7e2b0', stroke: '#8a5a28' }),
@@ -203,7 +206,7 @@ export function createViolinScene(which) {
     // ---- cordas ----
     [0, 1, 2, 3].forEach((i) => {
       const a = [onString(i, 0), onString(i, BRIDGE)];
-      el.push(line(a, { stroke: '#000', 'stroke-width': 3 + (3 - i) * 0.5, opacity: 0.35, transform: 'translate(1,2)' }), line([a[1], [290, (i - 1.5) * 13, 3]], { stroke: '#c9c3bb', 'stroke-width': 1.6, opacity: 0.8 }), line(a, { class: 'v3-string', 'stroke-width': 1.5 + (3 - i) * 0.45 }));
+      el.push(line(a, { stroke: '#000', 'stroke-width': 3 + (3 - i) * 0.5, opacity: 0.35, transform: 'translate(1,2)' }), line([a[1], [real([290, 0])[0], (i - 1.5) * 13, 3]], { stroke: '#c9c3bb', 'stroke-width': 1.6, opacity: 0.8 }), line(a, { class: 'v3-string', 'stroke-width': 1.5 + (3 - i) * 0.45 }));
     });
     names = VIOLIN_STRINGS.names.map((t, i) => { const g = sv('g', {}); g.append(sv('text', { y: 4, class: 'fb-name v3-name', 'text-anchor': 'middle' }, t)); g.at = p([view.nameX, strY(i, 0) * view.nameSpread, 2]); g.setAttribute('transform', nameAt(g)); return g; });
     return [...el, ...names];
@@ -225,49 +228,54 @@ export function createViolinScene(which) {
   const seg = part('polyline', { class: 'v3-seg', mm: 5 });
   const stickA = part('polyline', { stroke: '#5a260c', mm: 5 });
   const stickB = part('polyline', { stroke: '#b8622c', mm: 2.6 });
+  const marks = [0.25, 0.5, 0.75].map(() => part('polyline', { stroke: '#f3ead6', mm: 6.5, 'stroke-linecap': 'butt' })); // fitas no arco (¼, ½, ¾), como as de iniciante: mostram que ele desliza
   const tip = part('polygon', { fill: '#efe6d2', stroke: '#5a260c' });
   const frog = part('polygon', { fill: '#17151d', stroke: '#8c8fa3', 'stroke-width': 1.2 });
   const touch = part('circle', { class: 'v3-touch', mm: 4.4 });
   const arrowA = part('path', { class: 'v3-case', 'stroke-width': 8 });
   const arrowB = part('path', { class: 'v3-arrow', 'stroke-width': 4 });
-  bow.style.display = 'none';
   const lit = sv('polyline', { class: 'v3-lit', fill: 'none' }); // a corda que está tocando
   const moving = sv('g', {});
   moving.append(lit, bow);
   paintWidths();
   let on = false;
-  let has = false;
-  const paint = () => { bow.style.display = on && has ? '' : 'none'; lit.style.display = bow.style.display; };
+  let last = null;
+  // o arco nunca some de estalo: aparece e desaparece aos poucos (dock.css)
+  const paint = () => moving.classList.toggle('off', !on || !last);
   paint();
-  let last = [null, 0, 0];
-  function setBow(s, string, u) {
-    last = [s, string, u];
-    has = !!s;
+  /** pose: { down, pos, string, lift, lo, hi, dir } (bowPose), tudo contínuo */
+  function setBow(pose) {
+    last = pose ?? last;
     paint();
-    if (!s || !on) return;
-    bow.classList.toggle('bow-down', s.down);
-    bow.classList.toggle('bow-up', !s.down);
+    if (!last || !on) return;
+    const { down, pos, string, lift, lo, hi, dir } = last;
+    bow.classList.toggle('bow-down', down);
+    bow.classList.toggle('bow-up', !down);
     const C = onString(string, BOW_X);
-    lit.setAttribute('points', pts([onString(string, 0), onString(string, BRIDGE)]));
-    const tilt = [0.34, 0.12, -0.12, -0.34][string]; // cada corda pede uma altura do braço direito
+    const near = Math.round(string);
+    lit.setAttribute('points', pts([onString(near, 0), onString(near, BRIDGE)]));
+    lit.style.opacity = touch.style.opacity = (1 - lift).toFixed(2);
+    const tilt = between([0.34, 0.12, -0.12, -0.34], string); // cada corda pede uma altura do braço direito
     const d = [0, Math.cos(tilt), Math.sin(tilt)];
     const up = [-0.35, -Math.sin(tilt) * 0.93, Math.cos(tilt) * 0.93];
-    const pos = bowAt(s, u);
-    const at = (q, h = 0) => add(add(C, d, (pos - q) * BOW_LEN), up, h); // q: 0 = talão (lado da corda Mi), 1 = ponta
+    const at = (q, h = 0) => add(add(C, d, (pos - q) * BOW_LEN), up, h + lift * 22); // q: 0 = talão (lado da corda Mi), 1 = ponta
     const set = (e, a) => e.setAttribute('points', pts(a));
-    set(shade, [at(0), at(1)]); set(hair, [at(0), at(1)]); set(seg, [at(s.from), at(s.to)]); set(segCase, [at(s.from), at(s.to)]);
-    const stick = span(-0.06, 1, 14).map((q) => at(q, 17 - 9 * Math.sin(Math.PI * Math.max(0, q))));
+    set(shade, [at(0, lift * -22), at(1, lift * -22)]); set(hair, [at(0), at(1)]); set(seg, [at(lo), at(hi)]); set(segCase, [at(lo), at(hi)]);
+    const wood = (q) => at(q, 17 - 9 * Math.sin(Math.PI * Math.max(0, q)));
+    const stick = span(-0.06, 1, 14).map(wood);
+    marks.forEach((e, n) => { const q = (n + 1) / 4; set(e, [wood(q - 0.008), wood(q + 0.008)]); });
     set(stickA, stick); set(stickB, stick);
     set(tip, [at(1, 17), at(1.015, -1), at(0.985, -1), at(0.965, 15)]);
     set(frog, [at(-0.045, -2), at(0.045, -2), at(0.03, 15), at(-0.04, 17)]);
     const c = p(C);
     touch.setAttribute('cx', c[0].toFixed(1)); touch.setAttribute('cy', c[1].toFixed(1));
     const base = add(C, [30, 0, 8]); // seta do sentido, sobre o cavalete
-    const k = s.down ? 26 : -26;
+    const k = 26 * dir; // na virada do arco a seta encolhe e cresce para o outro lado
+    const head = 13 * Math.min(1, Math.abs(dir) * 1.6);
     const a = p(add(base, d, -k));
     const b = p(add(base, d, k));
     const g = Math.atan2(b[1] - a[1], b[0] - a[0]);
-    const wing = (x) => `${(b[0] - 13 * Math.cos(g + x)).toFixed(1)},${(b[1] - 13 * Math.sin(g + x)).toFixed(1)}`;
+    const wing = (x) => `${(b[0] - head * Math.cos(g + x)).toFixed(1)},${(b[1] - head * Math.sin(g + x)).toFixed(1)}`;
     const path = `M${a[0].toFixed(1)},${a[1].toFixed(1)} L${b[0].toFixed(1)},${b[1].toFixed(1)} M${wing(-0.55)} L${b[0].toFixed(1)},${b[1].toFixed(1)} L${wing(0.55)}`;
     arrowA.setAttribute('d', path); arrowB.setAttribute('d', path);
   }
@@ -281,7 +289,7 @@ export function createViolinScene(which) {
     });
     names = labels;
     paintWidths();
-    setBow(...last);
+    setBow(last);
   }
   return {
     base: el, moving, setBow, setZoom, aim,
@@ -289,6 +297,6 @@ export function createViolinScene(which) {
     get marker() { return view.marker; },
     get nameSide() { return view.nameSide; },
     place(string, cents) { const c = p(onString(string, Math.min(BRIDGE, SCALE * stringFraction(Math.max(0, cents))))); return { x: c[0], y: c[1] }; },
-    showBow(v) { on = !!v; paint(); },
+    showBow(v) { on = !!v; setBow(last); },
   };
 }

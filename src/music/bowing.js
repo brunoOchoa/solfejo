@@ -5,6 +5,7 @@
 //  - nota mais longa gasta mais arco: mínima ou mais = arco inteiro, semínima = meio, colcheia = um quarto, menos = pouco arco.
 const EPS = 1e-6;
 const REST = 0.5; // pausa (em tempos) que dá para tirar o arco da corda e recolocar
+const HURRY = 2; // nota curta que devolve o arco anda no máximo o dobro do normal: mais que isso parece um puxão
 const lengthFor = (beats) => (beats >= 2 - EPS ? 0.95 : beats >= 1.5 - EPS ? 0.75 : beats >= 1 - EPS ? 0.5 : beats >= 0.5 - EPS ? 0.26 : 0.13);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
@@ -50,7 +51,10 @@ export function planBowing(events, barBeats) {
     s.retake = false;
     if (free || (same && room() < q * 0.6)) { // recoloca o arco: golpe grande sai do começo, pequeno fica no meio
       s.retake = i > 0;
-      p = clamp(0.5 - (dir * q) / 2, 0.02, 0.98);
+      const want = clamp(0.5 - (dir * q) / 2, 0.02, 0.98);
+      const reach = i && free ? 0.6 * gapBefore(i) : 1; // pausa curta: não dá tempo de levar o braço longe
+      p = clamp(want, p - reach, p + reach);
+      if (room() < q * 0.6) p = want;
     }
     let len = Math.min(q, room());
     const next = strokes[i + 1];
@@ -58,7 +62,7 @@ export function planBowing(events, barBeats) {
       const need = lengthFor(next.beats) * 0.8;
       const used = s.down ? p + len : 1 - (p - len); // quanto já andou no sentido deste golpe
       // o próximo volta: precisa ter arco para gastar (nota curta depois de longa anda mais, como no exercício "3 + 1")
-      if (next.down !== s.down && used < need) len = Math.min(room(), len + need - used);
+      if (next.down !== s.down && used < need) len = Math.min(room(), len + need - used, q * HURRY);
       // o próximo segue no mesmo sentido: guarda um pouco de arco para ele
       if (next.down === s.down && 1 - used < need) len = Math.max(Math.min(len, 0.1), len - (need - (1 - used)));
     }
@@ -79,5 +83,60 @@ export function describeStroke(s) {
   return { dir: s.down ? 'para baixo' : 'para cima', amount, zone };
 }
 
-/** Onde o arco está quando já passou a fração `u` (0–1) do golpe. */
-export const bowAt = (s, u) => s.from + (s.to - s.from) * clamp(u, 0, 1);
+const RAMP = 0.16; // parte do golpe gasta para ganhar (e para perder) velocidade: o braço não vira de estalo
+/** Onde o arco está quando já passou a fração `u` (0–1) do golpe: arranca macio, anda por igual e chega macio. */
+export function bowAt(s, u) {
+  const x = clamp(u, 0, 1);
+  const v = 1 / (1 - RAMP);
+  const k = x < RAMP ? (v * x * x) / (2 * RAMP) : x > 1 - RAMP ? 1 - (v * (1 - x) ** 2) / (2 * RAMP) : v * (x - RAMP / 2);
+  return s.from + (s.to - s.from) * k;
+}
+const soft = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
+const lerp = (a, b, t) => a + (b - a) * t;
+
+/**
+ * O gesto inteiro como função contínua do tempo (em tempos da música): sem saltos entre golpes, cordas e pausas.
+ * Devolve { i, down, pos, string, lift, lo, hi, dir }: string pode ser fracionária (o braço passando de uma corda à outra);
+ * lift 0–1 = arco fora da corda (volta na pausa); lo/hi = trecho do golpe (do lado do talão ao da ponta); dir de −1 (cima) a 1 (baixo).
+ * still: parado na nota (guiado, antes de começar): já assentado na corda e no golpe dela.
+ */
+export function bowPose(plan, events, beat, { still = false } = {}) {
+  const { strokes, strokeOf } = plan;
+  if (!strokes.length) return null;
+  let i = 0;
+  while (i + 1 < strokes.length && strokes[i + 1].start <= beat + EPS) i++;
+  const s = strokes[i];
+  const next = strokes[i + 1];
+  const end = s.start + s.beats;
+  const sign = (x) => (x.down ? 1 : -1);
+  const pose = { i, down: s.down, pos: bowAt(s, (beat - s.start) / s.beats), string: 0, lift: 0, lo: Math.min(s.from, s.to), hi: Math.max(s.from, s.to), dir: sign(s) };
+  // pausa: o braço leva o arco, no ar, até onde o próximo golpe começa
+  const rest = next ? next.start - end : 0;
+  const air = rest > EPS && beat > end ? soft((beat - end) / rest) : 0;
+  if (air) {
+    pose.pos = lerp(s.to, next.from, air);
+    pose.lift = Math.sin(Math.PI * air) * clamp(Math.abs(next.from - s.to) * 3, 0, 1);
+  }
+  // o trecho e a seta passam de um golpe ao outro no começo do novo
+  const prev = strokes[i - 1];
+  if (prev && !still) {
+    const t = soft((beat - s.start) / Math.min(0.25, s.beats * 0.4));
+    pose.lo = lerp(Math.min(prev.from, prev.to), pose.lo, t); pose.hi = lerp(Math.max(prev.from, prev.to), pose.hi, t); pose.dir = lerp(sign(prev), sign(s), t);
+  }
+  // corda: a troca começa um pouco antes da nota e termina um pouco depois; numa pausa, usa a pausa toda
+  let k = s.notes[0];
+  for (const n of s.notes) if (events[n].startBeat <= beat + EPS) k = n;
+  const at = (n) => events[n].string ?? 0;
+  const around = (d) => { for (let n = k + d; n >= 0 && n < events.length; n += d) if (strokeOf.has(n)) return n; return null; };
+  pose.string = at(k);
+  if (!still) {
+    const a = around(-1);
+    const b = around(1);
+    const stop = (n) => events[n].startBeat + events[n].beats;
+    const half = (x, y) => Math.min(0.12, 0.25 * Math.min(events[x].beats, events[y].beats));
+    const cross = (x, y) => { const w = half(x, y); return soft((beat - (stop(x) - w)) / (events[y].startBeat - stop(x) + 2 * w)); };
+    if (a != null && beat < events[k].startBeat + half(a, k)) pose.string = lerp(at(a), at(k), cross(a, k));
+    else if (b != null && beat > stop(k) - half(k, b)) pose.string = lerp(at(k), at(b), cross(k, b));
+  }
+  return pose;
+}

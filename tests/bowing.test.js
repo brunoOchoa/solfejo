@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planBowing, describeStroke, bowAt } from '../src/music/bowing.js';
+import { planBowing, describeStroke, bowAt, bowPose } from '../src/music/bowing.js';
 import { SONGS, EXERCISES, getSong, getExercise } from '../src/music/songs.js';
 
 const line = (list, { start = 0 } = {}) => {
@@ -57,4 +57,24 @@ test('todo o catálogo: o arco nunca sai do comprimento nem salta sem pausa ou r
 test('posição no meio do golpe', () => {
   assert.ok(Math.abs(bowAt({ from: 0.2, to: 0.8 }, 0.5) - 0.5) < 1e-9);
   assert.equal(bowAt({ from: 0.2, to: 0.8 }, 3), 0.8);
+});
+
+test('todo o catálogo: o gesto do arco é contínuo, em golpes, cordas e pausas', () => {
+  for (const s of [...SONGS.map((x) => getSong(x.id)), ...EXERCISES.map((x) => getExercise(x.id))]) {
+    const plan = planBowing(s.events, s.barBeats);
+    const last = s.events[s.events.length - 1];
+    let a = null;
+    for (let b = 0; b < last.startBeat + last.beats; b += 0.004) {
+      const p = bowPose(plan, s.events, b);
+      if (a) for (const k of ['pos', 'string', 'lift', 'lo', 'hi', 'dir']) assert.ok(Math.abs(p[k] - a[k]) < 0.14, `${s.id} tempo ${b.toFixed(3)}: ${k} ${a[k]} → ${p[k]}`);
+      if (a) assert.ok(Math.abs(p.pos - a.pos) < 0.02, `${s.id} tempo ${b.toFixed(3)}: posição ${a.pos} → ${p.pos}`);
+      a = p;
+    }
+  }
+});
+test('parado na nota, o arco já está na corda e no golpe dela', () => {
+  const ev = line([[1, { string: 0 }], [1, { string: 2 }]]);
+  const plan = planBowing(ev, 4);
+  assert.deepEqual([bowPose(plan, ev, 1, { still: true }).string, bowPose(plan, ev, 1, { still: true }).dir], [2, -1]);
+  assert.ok(Math.abs(bowPose(plan, ev, 1).string - 1) < 1e-6);
 });

@@ -30,7 +30,7 @@ import { awakeSupported, awakeEnabled, setAwakeEnabled } from '../ui/wake.js';
 import {
   activeProfile, practiceNotice, saveProfile, extraTolerance,
 } from '../music/audioProfile.js';
-import { planBowing, describeStroke } from '../music/bowing.js';
+import { planBowing, bowPose, describeStroke } from '../music/bowing.js';
 import { spellMap } from '../music/fingering.js';
 import { pitchClassName } from '../music/theory.js';
 import { load, save, recordSession } from '../storage.js';
@@ -354,15 +354,16 @@ export function mountSong(root, { defaults, remount }) {
     root.querySelectorAll('.bow-pill').forEach((b) => { const on = BOW_OPTS.find(([k]) => k === b.dataset.bow)[2](); b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
     fitRows();
   }
-  /** Arco na nota idx, com a fração (0–1) já tocada dela. Numa pausa, espera no começo do golpe seguinte. */
-  function moveBow(idx, frac = 0) {
+  /** Arco na nota idx, com a fração (0–1) já tocada dela. Numa pausa, o braço vai até o começo do golpe seguinte. */
+  function moveBow(idx, frac = null) {
     const plan = bowPlan();
     const evs = song().events;
     let i = plan.strokeOf.get(idx);
-    let at = evs[idx].startBeat + Math.max(0, Math.min(1, frac)) * evs[idx].beats;
-    if (i == null) { i = plan.strokes.findIndex((s) => s.start >= evs[idx].startBeat); at = -Infinity; }
+    const still = frac == null; // parado na nota: guiado, ou antes de começar
+    const beat = evs[idx].startBeat + Math.max(0, Math.min(1, frac ?? 0)) * evs[idx].beats;
+    const resting = i == null;
+    if (resting) i = plan.strokes.findIndex((s) => s.start >= evs[idx].startBeat);
     const s = plan.strokes[i] ?? null;
-    const u = s ? (at - s.start) / s.beats : 0;
     if (s !== bowTold) {
       bowTold = s;
       const d = s && describeStroke(s);
@@ -370,8 +371,9 @@ export function mountSong(root, { defaults, remount }) {
       bowDir.textContent = s ? `${s.down ? '⊓' : 'V'} ${d.dir}` : '';
       bowAmt.textContent = s ? `${d.amount}, ${d.zone}${plan.written ? '' : ' · sugestão'}` : '';
     }
-    if (bowStringOn) board.setBow(s, evs[at === -Infinity ? s?.notes[0] : idx]?.string ?? 0, u);
-    ctrl?.setStroke(at === -Infinity ? -1 : i);
+    const pose = bowPose(plan, evs, beat, { still });
+    board.setBow(pose && { ...pose, beat, still });
+    ctrl?.setStroke(resting ? -1 : i);
   }
 
   // ---- pauta e braço ------------------------------------------------------------------------------

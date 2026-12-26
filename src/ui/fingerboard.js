@@ -93,7 +93,26 @@ export function createFingerboard({ position = '1' } = {}) {
   let camRaf = 0;
   let zoom = 1; // marcas maiores quando o desenho 3D fica pequeno na tela
   let bowOn = false;
-  let bowArgs = [null, 0, 0];
+  // arco: `aimed` é onde ele deve estar; quando o pedido salta (começar, parar, repetir trecho, nota do guiado),
+  // a diferença some aos poucos, para o braço ir até lá em vez de o arco reaparecer noutro lugar
+  let aimed = null;
+  let shown = null;
+  let gap = null; // { off, t0, ms }
+  let bowRaf = 0;
+  const BOW_KEYS = ['pos', 'string', 'lo', 'hi', 'dir', 'lift'];
+  function paintBow() {
+    cancelAnimationFrame(bowRaf);
+    if (!aimed) return;
+    const t = gap ? Math.min(1, (performance.now() - gap.t0) / gap.ms) : 1;
+    const left = 1 - t * t * (3 - 2 * t);
+    shown = { ...aimed };
+    if (t < 1) {
+      BOW_KEYS.forEach((k) => { shown[k] += gap.off[k] * left; });
+      shown.lift = Math.max(shown.lift, Math.min(1, Math.abs(gap.off.pos) * 2.5) * Math.sin(Math.PI * t));
+      bowRaf = requestAnimationFrame(paintBow);
+    } else gap = null;
+    scene?.setBow(shown);
+  }
 
   const layer = sv('g');
   const cursor = sv('g', { class: 'fb-cursor' });
@@ -228,7 +247,7 @@ export function createFingerboard({ position = '1' } = {}) {
       base.replaceChildren(scene.base);
       svg.insertBefore(scene.moving, layer);
       scene.showBow(bowOn);
-      scene.setBow(...bowArgs);
+      scene.setBow(shown);
     }
     if (scene) { const b = scene.box.map((v) => v.toFixed(1)).join(' '); base.setAttribute('viewBox', b); svg.setAttribute('viewBox', b); }
     measure();
@@ -280,15 +299,25 @@ export function createFingerboard({ position = '1' } = {}) {
       camRaf = requestAnimationFrame(step);
     },
     /** mostra ou esconde o arco sobre a corda (só nas visões em 3D) */
-    setBowVisible(on) { bowOn = !!on; scene?.showBow(bowOn); scene?.setBow(...bowArgs); },
-    /** golpe atual, corda (0 = Sol … 3 = Mi) e fração percorrida */
-    setBow(...a) { bowArgs = a; scene?.setBow(...a); },
+    setBowVisible(on) { bowOn = !!on; scene?.showBow(bowOn); },
+    /** gesto do arco (bowPose), com `beat` e `still` para saber se veio em sequência ou se é um salto */
+    setBow(pose) {
+      if (!pose) return;
+      const d = aimed ? pose.beat - aimed.beat : 0;
+      const jump = aimed && (d < -0.05 || d > 1 || ((pose.still || aimed.still) && (d !== 0 || pose.still !== aimed.still)));
+      if (jump && shown && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const off = Object.fromEntries(BOW_KEYS.map((k) => [k, shown[k] - pose[k]]));
+        gap = { off, t0: performance.now(), ms: 280 + 420 * Math.min(1, Math.abs(off.pos)) };
+      }
+      aimed = pose;
+      paintBow();
+    },
     resetView() {
       vbW = 520;
       svg.setAttribute('viewBox', scene ? scene.box.map((v) => v.toFixed(1)).join(' ') : `${VX0} ${VY0} ${vbW - VX0} ${VH}`);
       capEnd.setAttribute('x', 440);
       sig = '';
     },
-    destroy() { clearInterval(timer); cancelAnimationFrame(camRaf); sizeObs.disconnect(); },
+    destroy() { clearInterval(timer); cancelAnimationFrame(bowRaf); cancelAnimationFrame(camRaf); sizeObs.disconnect(); },
   };
 }
