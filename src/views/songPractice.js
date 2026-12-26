@@ -144,7 +144,7 @@ export function mountSong(root, { defaults, remount }) {
     ['bowMarks', 'Sinais coloridos', bowShown.marks, 'Um sinal ⊓ ou V em cada golpe de arco; o golpe de agora acende'],
   ];
   // visão do braço: duas câmeras do mesmo violino, trocadas na hora, sem parar a música
-  const VIEWS = [['above', 'De cima', 'Violino inclinado, visto um pouco acima do ombro: os dedos ficam maiores'], ['eye', 'Do violinista', 'O que você vê com o violino no queixo, olhando para a esquerda']];
+  const VIEWS = [['above', 'De cima', 'O violino inteiro, visto de cima'], ['eye', 'Do violinista', 'O que você vê com o violino no queixo, olhando para a esquerda']];
   const boardView = () => (cfg.boardView === 'eye' ? 'eye' : 'above');
   let bowing = null; // arcadas da música aberta
   let bowSong = null;
@@ -343,12 +343,14 @@ export function mountSong(root, { defaults, remount }) {
   }
   let bowStringOn = null;
   let viewOn = null;
+  let camOn = null;
   let bowTold = null; // golpe já escrito no texto
   function paintBow() {
     boardHost.classList.toggle('no-bow', !bowShown.string());
     staff.classList.toggle('no-marks', !bowShown.marks());
     legend.hidden = !bowShown.marks();
-    if (viewOn !== boardView()) { const first = !viewOn; viewOn = boardView(); board.setView(viewOn, { animate: !first && !reduceMotion() && !isLite() }); boardHost.dataset.view = viewOn; }
+    const cam = boardView() === 'above' && window.innerWidth <= 760 ? 'aboveNear' : boardView(); // no celular a visão de cima fica mais perto
+    if (camOn !== cam) { const first = !camOn; camOn = cam; viewOn = boardView(); board.setView(cam, { animate: !first && !reduceMotion() && !isLite() }); boardHost.dataset.view = viewOn; }
     root.querySelectorAll('.view-pills .seg-btn').forEach((b) => { const on = b.dataset.view === viewOn; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
     if (bowStringOn !== bowShown.string()) { bowStringOn = bowShown.string(); board.setBowVisible(bowStringOn); }
     root.querySelectorAll('.bow-pill').forEach((b) => { const on = BOW_OPTS.find(([k]) => k === b.dataset.bow)[2](); b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
@@ -390,7 +392,8 @@ export function mountSong(root, { defaults, remount }) {
     const vb = svg?.viewBox?.baseVal;
     return svg && vb?.width ? (ctrl.rowH * svg.clientWidth) / vb.width : 0;
   };
-  const boardMin = () => (boardView() === 'eye' ? 215 : 170); // altura mínima do violino no computador (na visão do violinista os dedos ficam longe: pede mais)
+  const pageTop = (e) => { let y = 0; for (let n = e; n; n = n.offsetParent) y += n.offsetTop; return y; }; // sem contar a animação de entrada da tela, que desloca tudo por um instante
+  const boardMin = () => (boardView() === 'eye' ? 215 : 200); // altura mínima do violino no computador (na visão do violinista os dedos ficam longe: pede mais)
   let rowsShown = 2;
   function fitRows() {
     const px = ctrl ? rowPx() : 0;
@@ -401,7 +404,7 @@ export function mountSong(root, { defaults, remount }) {
       const min = boardMin();
       const board0 = cfg.showBoard === false ? 0 : min;
       const other = side ? (board0 ? board0 + 20 : liveCard.offsetHeight) + 29 : liveCard.offsetHeight + board0 + 80;
-      const free = window.innerHeight - (staff.getBoundingClientRect().top + window.scrollY) - other - (legend.hidden ? 0 : legend.offsetHeight + 12);
+      const free = window.innerHeight - pageTop(staff) - other - (legend.hidden ? 0 : legend.offsetHeight + 12);
       rowsShown = Math.max(2, Math.min(5, Math.floor(free / px)));
       // o que sobra de altura vai para o braço
       boardHost.style.setProperty('--fb-h', `${Math.round(Math.max(min, Math.min(300, min + free - px * Math.min(rowsShown, ctrl.rows))))}px`);
@@ -1102,7 +1105,7 @@ export function mountSong(root, { defaults, remount }) {
         row('Mostrar o braço do violino', 'Desligue para ver só a pauta, bem maior, como numa partitura de verdade.', toggle(cfg.showBoard !== false, (v) => update({ showBoard: v }))),
         row('Mostrar o dedo sobre a nota', 'O número do dedo (0 = corda solta), como nos livros de iniciante.', toggle(cfg.songFingers, (v) => update({ songFingers: v }))),
         row('Mostrar o nome das notas', 'Esconda para treinar a leitura sem “colar”.', toggle(cfg.songNames, (v) => update({ songNames: v })))),
-      section('🎻', 'Violino e arco', row('Visão do violino', 'De cima: dedos maiores. Do violinista: como você vê com o violino no queixo.', segmented(VIEWS, boardView(), setView)), ...[['O arco cruzando a corda que está sendo tocada, perto do cavalete.', 0], ['Um sinal ⊓ ou V em cada golpe, com a cor do sentido; o golpe de agora acende. Desligado, ficam só os sinais escritos na partitura.', 1]].map(([hint, i]) => {
+      section('🎻', 'Violino e arco', row('Visão do violino', 'De cima: o violino inteiro. Do violinista: como você vê com o violino no queixo.', segmented(VIEWS, boardView(), setView)), ...[['O arco cruzando a corda que está sendo tocada, perto do cavalete.', 0], ['Um sinal ⊓ ou V em cada golpe, com a cor do sentido; o golpe de agora acende. Desligado, ficam só os sinais escritos na partitura.', 1]].map(([hint, i]) => {
         const [key, label, on] = BOW_OPTS[i];
         return row(label, hint, toggle(on(), () => toggleBow(key)));
       }), h('p', { class: 'hint', text: 'Sem arcada escrita na partitura, a direção é uma sugestão calculada. A quantidade de arco é sempre sugestão: siga o seu professor.' })),
@@ -1148,7 +1151,7 @@ export function mountSong(root, { defaults, remount }) {
     newView();
   }
 
-  window.addEventListener('resize', fitRows);
+  window.addEventListener('resize', paintBow);
   const resizeObs = new ResizeObserver(() => {
     const w = Math.round(staff.clientWidth);
     if (run || !w || w === lastW) return;
@@ -1178,7 +1181,7 @@ export function mountSong(root, { defaults, remount }) {
     navigator.mediaDevices?.removeEventListener?.('devicechange', onDevChange);
     document.removeEventListener('keydown', onKey);
     resizeObs.disconnect();
-    window.removeEventListener('resize', fitRows);
+    window.removeEventListener('resize', paintBow);
     root.classList.remove('wide');
   };
 }

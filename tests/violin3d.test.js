@@ -31,3 +31,8 @@ test('troca de visão: começa e termina nas câmeras certas e no meio nada espe
     assert.ok(p([242, 30, 0])[0] > p([242, -30, 0])[0]);
   }
 });
+
+test('visão de cima: o violino inteiro cabe, da voluta ao fim do corpo', () => {
+  const { p, box } = projector(VIOLIN_VIEWS.above);
+  for (const q of [[-104, 0, -18], [398, 0, -24], [320, 107, -54], [320, -107, -54]]) { const [x, y] = p(q); assert.ok(x >= 0 && x <= box[2] && y >= 0 && y <= box[3], `${q} → ${x.toFixed()},${y.toFixed()} em ${box.map(Math.round)}`); }
+});

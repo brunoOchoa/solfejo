@@ -13,9 +13,13 @@ export const sv = (tag, attrs = {}, text = null) => {
 
 /** Câmeras. eye/to: de onde e para onde olha; roll: inclinação da cabeça; keys: pontos que têm de aparecer; size: escala do desenho. */
 export const VIOLIN_VIEWS = {
-  above: { // um pouco acima do ombro, de longe: cabem o corpo e um bom pedaço do arco
+  above: { // de cima e de longe: o violino inteiro, da voluta ao fim do corpo
+    eye: [235, -330, 640], to: [150, 0, 0], roll: -0.06, size: 620, pad: [14, 26, 24, 14],
+    keys: [[-104, -14, -14], [-104, 14, -14], [150, 86, -24], [330, 104, -24], [330, -104, -24], [398, 0, -24]], nameX: -27, nameSpread: 1.35, marker: 1.25, nameSide: false,
+  },
+  aboveNear: { // a mesma visão no celular: mais perto, senão os números ficam pequenos demais
     eye: [235, -270, 470], to: [125, 0, 0], roll: -0.09, size: 560, pad: [16, 6, 4, 22],
-    keys: [[-44, 0, -10], [0, 32, 0], [262, -54, 0], [262, 54, 0]], nameX: -27, nameSpread: 1.3, marker: 1.25, nameSide: false,
+    keys: [[-44, 0, -10], [0, 32, 0], [290, -58, 0], [290, 58, 0]], nameX: -27, nameSpread: 1.3, marker: 1.25, nameSide: false,
   },
   eye: { // o que se vê com o violino no queixo, olhando para a esquerda
     eye: [400, -70, 330], to: [90, 14, 0], roll: -0.2, size: 330, pad: [20, 60, 8, 60],
@@ -23,7 +27,7 @@ export const VIOLIN_VIEWS = {
   },
 };
 
-const SCALE = 370; // corda inteira: as distâncias entre os dedos têm a proporção real, um pouco ampliadas
+const SCALE = 420; // corda inteira: as distâncias entre os dedos têm a proporção real, um pouco ampliadas
 const WIDE = 1.75; // quanto as larguras são exageradas
 const END = 188; // fim do espelho
 const BOW_X = 214;
@@ -69,7 +73,7 @@ export function projector(view) {
 /** Câmera no meio do caminho entre duas (t de 0 a 1): a troca de visão é um passeio em volta do mesmo violino. */
 export function mixView(a, b, t) {
   const mix = (x, y) => {
-    if (Array.isArray(x)) return x.map((v, i) => mix(v, y[i]));
+    if (Array.isArray(x)) return Array.from({ length: Math.max(x.length, y.length) }, (_, i) => mix(x[i] ?? x[x.length - 1], y[i] ?? y[y.length - 1])); // as câmeras podem ter números diferentes de pontos
     return typeof x === 'number' ? x + (y - x) * t : t < 0.5 ? x : y;
   };
   return Object.fromEntries(Object.keys(a).map((k) => [k, mix(a[k], b[k])]));
@@ -102,7 +106,7 @@ const BODY = (() => { const r = HALF.flatMap((c) => smooth(c)); return [...r, ..
 const inset = (d) => BODY.map(([x, y]) => [250 + (x - 250) * (1 - d / 147), y * (1 - d / 95)]);
 // "efe": curva em S que engorda no meio, com um olho em cada ponta
 const EFE = smooth([[222, 41], [215, 45], [213, 51], [219, 57], [233, 56], [248, 57], [260, 64], [264, 75], [259, 84], [251, 83]].map(real), 4);
-const CHIN = smooth([[352, -4], [338, -10], [322, -16], [312, -34], [308, -62], [316, -84], [334, -92], [350, -80], [361, -52], [366, -16], [366, 22], [357, 26], [352, -4]].map(real), 4);
+const CHIN = smooth([[352, -4], [338, -10], [322, -16], [312, -34], [308, -62], [316, -84], [334, -92], [350, -80], [361, -52], [366, -16], [366, 22], [357, 26], [352, -4]].map(([x, y]) => real([352 + (x - 352) * 0.85, y * 0.85])), 4);
 const span = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
 
 /**
