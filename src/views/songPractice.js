@@ -1160,6 +1160,9 @@ export function mountSong(root, { defaults, remount }) {
   });
   let lastW = 0;
   resizeObs.observe(staff);
+  // na primeira abertura os controles de cima ainda podem mudar de altura: refaz a conta de linhas quando a página assenta
+  const pageObs = new ResizeObserver(() => { if (!run) fitRows(); });
+  pageObs.observe(document.body);
 
   setInstrument(vbank());
   drawMic();
@@ -1181,6 +1184,7 @@ export function mountSong(root, { defaults, remount }) {
     navigator.mediaDevices?.removeEventListener?.('devicechange', onDevChange);
     document.removeEventListener('keydown', onKey);
     resizeObs.disconnect();
+    pageObs.disconnect();
     window.removeEventListener('resize', paintBow);
     root.classList.remove('wide');
   };
