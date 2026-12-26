@@ -61,14 +61,15 @@
   .song-grid > .staff-card { display: contents; }
   .song-grid > .staff-card > .info-row { display: none; } /* nome e andamento já estão nos controles: o espaço é da pauta */
   .song-grid > .staff-card > .staff.wide.paper { grid-column: 1 / -1; grid-row: 1; max-width: none; width: 100%; margin: 0; }
-  .song-grid > .staff-card > .graph-host { grid-column: 1; grid-row: 2; position: static; min-width: 0; }
-  .song-grid > .inst-side > .result-card { grid-column: 1 / -1; grid-row: 3; }
+  .song-grid > .staff-card > .bow-legend { grid-column: 1 / -1; grid-row: 2; margin: -4px 0; }
+  .song-grid > .staff-card > .graph-host { grid-column: 1; grid-row: 3; position: static; min-width: 0; }
+  .song-grid > .inst-side > .result-card { grid-column: 1 / -1; grid-row: 4; }
   main:has(.song-grid) { padding-bottom: 4px; }
-  .song-grid:has(.no-board) > .inst-side > .live { grid-column: 1 / -1; grid-row: 2; order: 0; position: relative; top: 0; }
+  .song-grid:has(.no-board) > .inst-side > .live { grid-column: 1 / -1; grid-row: 3; order: 0; position: relative; top: 0; }
 
   /* o painel: selo da nota e mensagem lado a lado, resposta numa linha e os botões embaixo, sempre com a mesma altura */
   .inst-grid.song-grid:not(:has(.no-board)) > .inst-side > .live {
-    grid-column: 2; grid-row: 2; position: relative; top: 0; order: 0; box-shadow: none; background: var(--bg);
+    grid-column: 2; grid-row: 3; position: relative; top: 0; order: 0; box-shadow: none; background: var(--bg);
     grid-template-columns: 112px minmax(0, 1fr); grid-template-rows: 1fr auto auto; gap: var(--s-2) var(--s-3); min-height: 168px; padding: var(--s-3) var(--s-3) calc(var(--s-3) + 4px); align-content: stretch;
   }
   .song-grid:not(:has(.no-board)) .live .live-top .target-badge { grid-column: 1; grid-row: 1 / span 2; width: 112px; background: var(--card); }
@@ -97,24 +98,22 @@
 .song-grid .graph-host .pg-readout { min-height: 1.4rem; margin: 0; }
 .song-grid .graph-host .pg-note { font-size: 1.1rem; }
 .bow-panel { display: grid; gap: var(--s-1); justify-items: center; align-content: center; min-width: 0; }
-.bw-svg { display: none; width: 100%; height: auto; }
-.has-ruler .bw-svg { display: block; }
-.bw-text { display: flex; flex-wrap: wrap; justify-content: center; column-gap: var(--s-2); font-size: .84rem; color: var(--muted); min-height: 1.4em; }
+.bw-text { display: flex; flex-wrap: wrap; justify-content: center; text-align: center; column-gap: var(--s-2); font-size: .84rem; color: var(--muted); min-height: 1.4em; }
+.bow-legend { display: flex; flex-wrap: wrap; gap: 2px var(--s-4); margin: 0; font-size: .76rem; line-height: 1.35; color: var(--muted); --bow-d: var(--warn); --bow-u: var(--brand-2); }
+.bow-legend[hidden] { display: none; }
+.bow-legend i { display: inline-block; width: 24px; height: 7px; margin-right: 6px; border: 1.5px solid var(--bow); border-radius: 4px; vertical-align: 1px; }
+.bow-legend i.bow-down { background: var(--bow); }
 .bw-dir { color: var(--bow); }
 .no-bow .bw-text { display: none; }
 .bow-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .bow-panel .bow-pills { justify-content: center; margin-top: var(--s-1); }
 .bow-panel .bow-pill { width: auto; flex: none; font-size: .74rem; padding: 4px 10px; min-height: 28px; }
 .bow-field { display: none; }
-.bw-stick, .fb-bow-stick { fill: none; stroke: #a8683a; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
-.bw-frog, .fb-bow-frog { fill: var(--card-2); stroke: #a8683a; stroke-width: 2; }
-.bw-hair, .fb-bow-hair { stroke: color-mix(in srgb, var(--ink) 45%, #d9c8a4); stroke-width: 4; }
-.bw-tick { stroke: var(--muted); }
-.bw-cap { font: 600 13px var(--font); fill: var(--muted); }
-.bw-seg, .fb-bow-seg { stroke: var(--bow); stroke-width: 8; opacity: .7; }
-.bw-head { fill: none; stroke: var(--bow); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
-.bw-next { stroke: var(--bow); stroke-width: 3; opacity: .5; }
-.bw-dot, .fb-bow-dot { fill: var(--card); stroke: var(--bow); stroke-width: 4; }
+.fb-bow-stick { fill: none; stroke: #a8683a; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.fb-bow-frog { fill: var(--card-2); stroke: #a8683a; stroke-width: 2; }
+.fb-bow-hair { stroke: color-mix(in srgb, var(--ink) 45%, #d9c8a4); stroke-width: 4; }
+.fb-bow-seg { stroke: var(--bow); stroke-width: 8; opacity: .7; }
+.fb-bow-dot { fill: var(--card); stroke: var(--bow); stroke-width: 4; }
 .fb-bow-string { stroke: var(--ink); stroke-width: 2.4; }
 .fb-off { fill: var(--bg); }
 .fb-bridge { fill: #a8683a; }
@@ -124,9 +123,8 @@
 .staff .bow-ribbon rect.bow-up.on { fill: var(--bow); }
 .staff.no-ribbon .bow-ribbon { display: none; }
 @media (min-width: 761px) {
-  .song-grid .staff-card:not(.no-board) .graph-host { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: var(--s-3); align-items: center; }
-  .song-grid .staff-card:not(.no-board) .graph-host.has-ruler { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
-  .inst-grid.song-grid .staff-card .graph-host .fb-svg { max-height: 150px; }
+  .song-grid .staff-card:not(.no-board) .graph-host { display: grid; grid-template-columns: minmax(0, 1fr) 176px; gap: var(--s-3); align-items: center; }
+  .inst-grid.song-grid .staff-card .graph-host .fb-svg { height: var(--fb-h, 170px); max-height: none; }
 }
 
 /* ocultar/mostrar o braço: transição de tela (View Transitions), o painel e a pauta deslizam para o novo lugar sem tremer */

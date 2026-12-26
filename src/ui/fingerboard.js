@@ -25,10 +25,12 @@ const BR_Y = [232, 180, 128, 76]; // ... e no fim do braço
 const xOf = (cents) => X0 + K * stringFraction(cents);
 const yAt = (si, x) => NUT_Y[si] + (BR_Y[si] - NUT_Y[si]) * ((x - X0) / (X1 - X0));
 // Com o arco, o desenho é encurtado (não está em escala): o braço termina logo depois da 1ª posição e o cavalete vem em seguida.
-const END_X = 440; // fim do braço nesse modo
-const BOW_X = 520; // onde o arco cruza as cordas
-const BRIDGE_X = 580;
-const BOW_W = 600;
+const END_X = 430; // fim do braço nesse modo
+const BOW_X = 462; // onde o arco cruza as cordas
+const BRIDGE_X = 500;
+const BOW_W = 512;
+const BOW_VY = 70; // e o quadro é mais justo em cima e embaixo
+const BOW_VH = 170;
 const BOW_LEN = 300; // comprimento desenhado do arco: curto, para o movimento caber no quadro
 const FINGER_DOTS = [2, 4, 5, 7]; // semitons onde costumam ficar os dedos na 1ª posição
 
@@ -175,7 +177,7 @@ export function createFingerboard({ position = '1' } = {}) {
     const want = Math.max(520, Math.min(680, maxX + 90));
     if (want > vbW) {
       vbW = want;
-      svg.setAttribute('viewBox', `${VX0} ${VY0} ${vbW - VX0} ${VH}`);
+      svg.setAttribute('viewBox', `${VX0} ${bowOn ? BOW_VY : VY0} ${vbW - VX0} ${bowOn ? BOW_VH : VH}`);
       capEnd.setAttribute('x', vbW - 20);
     }
   }
@@ -269,7 +271,7 @@ export function createFingerboard({ position = '1' } = {}) {
     setBow(s, string, u) { placeBow(s, string, u); },
     resetView() {
       vbW = bowOn ? BOW_W + VX0 : 520;
-      svg.setAttribute('viewBox', `${VX0} ${VY0} ${vbW - VX0} ${VH}`);
+      svg.setAttribute('viewBox', `${VX0} ${bowOn ? BOW_VY : VY0} ${vbW - VX0} ${bowOn ? BOW_VH : VH}`);
       capEnd.setAttribute('x', 440);
       sig = '';
     },
