@@ -1,6 +1,7 @@
 // Áudio com Web Audio API (sem dependências).
 import { frequencyOf } from './theory.js';
 import { load, save } from '../storage.js';
+import { planBow, heldLevel, sampleOffset, vibratoDepth, prepareSample, softClipCurve } from './bow.js';
 
 let ctx = null;
 let scheduled = [];
@@ -24,7 +25,7 @@ function voice(freq, start, dur, { type = 'triangle', gain = 0.3 } = {}) {
   g.gain.setValueAtTime(0.0001, start);
   g.gain.exponentialRampToValueAtTime(gain, start + 0.008);
   g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
-  osc.connect(g).connect(c.destination);
+  osc.connect(g).connect(masterBus(c));
   osc.start(start);
   osc.stop(start + dur + 0.05);
   scheduled.push(osc);
@@ -73,16 +74,16 @@ const BANKS = {
   },
   // Violino: VSCO 2 Community Edition (Versilian Studios, CC0). Cada nota tem duas intensidades (suave e forte) que se misturam.
   violin: {
-    dir: 'violin-solo', layers: ['p', 'f'], bow: true, release: 0.3, gain: 2.4, hold: true,
+    dir: 'violin-solo', layers: ['p', 'f'], bow: true, gain: 2, hold: true,
     files: range('G3 A3 C4 E4 G4 A4 C5 E5 G5 A5 C6 E6 G6 A6 C7'),
   },
   // Sonatina Symphonic Orchestra (Peter Astman, Creative Commons Sampling Plus 1.0), solo violin 2: uma amostra por semitom
   // (sem esticar notas), com vibrato gravado ou sem vibrato (aí o vibrato é feito aqui, entrando depois do início da nota).
   violinSso: {
-    dir: 'violin-sso-v', bow: true, release: 0.3, gain: 2.4, hold: true, files: SSO_NOTES,
+    dir: 'violin-sso-v', bow: true, gain: 2, hold: true, files: SSO_NOTES,
   },
   violinSsoN: {
-    dir: 'violin-sso-n', bow: true, lfo: true, release: 0.3, gain: 2.4, hold: true, files: SSO_NOTES,
+    dir: 'violin-sso-n', bow: true, lfo: true, gain: 2, hold: true, files: SSO_NOTES,
   },
   guitar: {
     dir: 'guitar', release: 0.18, gain: 1, hold: false,
@@ -109,11 +110,22 @@ export function loadBank(name) {
         if (!res.ok) throw new Error(res.status);
         return c.decodeAudioData(await res.arrayBuffer());
       }));
-      list.push({ midi: midiOfSample(file), bufs });
+      // violino: nivela a gravação, acha onde o som já está formado e deixa o miolo pronto para se repetir em notas longas
+      const prep = bank.bow ? bufs.map((b) => prepareSample(Array.from({ length: b.numberOfChannels }, (_, i) => b.getChannelData(i)), b.sampleRate)) : null;
+      list.push({ midi: midiOfSample(file), bufs, prep });
     } catch {
       /* amostra indisponível: a nota cai para o sintetizador */
     }
-  })).then(() => list.sort((x, y) => x.midi - y.midi));
+  })).then(() => {
+    list.sort((x, y) => x.midi - y.midi);
+    if (!bank.bow || !list.length) return;
+    // iguala o volume entre as notas: cada camada vai para o volume mediano do banco
+    layers.forEach((_, i) => {
+      const lv = list.map((b) => b.prep[i].level).sort((x, y) => x - y);
+      const mid = lv[lv.length >> 1];
+      for (const b of list) b.prep[i].trim = b.prep[i].level > 0 ? Math.min(2, Math.max(0.5, mid / b.prep[i].level)) : 1;
+    });
+  });
   return loading[name];
 }
 export const loadPiano = () => loadBank('piano');
@@ -145,89 +157,99 @@ function sampleVoice(name, freq, start, dur, kind = 'inst', legatoOpt, voiceKey 
   const g = c.createGain();
   const end = start + Math.max(dur, 0.3);
   const gn = bank.gain; // o volume fica no barramento do tipo (kind), assim vale também para notas já agendadas
-  const extra = [];
-  let startAt = start;
-  let offset = 0;
   if (bank.bow) {
-    // Violino: ataque suave de arco, notas ligadas quando coladas (a anterior se dissolve enquanto a nova entra, com
-    // um leve deslize de afinação), afinação e força levemente diferentes a cada nota e sala suave. O vibrato já vem gravado.
-    const gv = gn * (0.94 + Math.random() * 0.1);
-    const base = (Math.random() - 0.5) * 8;
-    const prev = lastVs.get(voiceKey); // cada voz (parte) liga as suas próprias notas
-    // ligadura (legato === true): o arco continua — a nota nova entra sem ataque e a anterior se dissolve nela.
-    // arco novo (legato === false): a anterior para um instante antes e a nova tem ataque de arco, com um leve "mordido" no início.
-    // sem informação (afinador, notas soltas): liga só quando as notas estão coladas.
-    const adjacent = prev && prev.ctx === c && start >= prev.t0 && start - prev.end < 0.25;
-    const legato = legatoOpt === undefined ? adjacent : legatoOpt === true && adjacent;
-    const detache = legatoOpt === false && adjacent;
-    // entra um pouco antes da hora e se funde com a nota anterior: o som nunca "para" entre duas notas seguidas
-    const t0 = Math.max(c.currentTime, start - (legatoOpt === true && legato ? 0.06 : detache ? 0.035 : legato ? 0.05 : 0.02));
-    let xfade = null;
-    const skip = legatoOpt === true && legato ? Math.min(0.09, best.bufs[0].duration * 0.2) : 0; // pula o ruído do ataque gravado
-    if (legato || detache) {
-      // a anterior segura até quase a troca e se dissolve dentro da nova (potência parecida na soma): ligadura = fusão longa e sem ataque;
-      // arco novo = fusão curta com um leve ataque da nova
-      const slur = legatoOpt === true;
-      const hold = Math.max(prev.t0 + 0.15, start - (slur ? 0.05 : 0.025));
-      const fade = slur ? 0.13 : 0.095;
-      prev.g.gain.cancelScheduledValues(prev.t0 + 0.14);
-      prev.g.gain.setValueAtTime(prev.gv, hold - 0.001);
-      prev.g.gain.setValueCurveAtTime(Float32Array.from(EQP_OUT, (x) => Math.max(0.0001, x * prev.gv)), hold, fade); // potência igual: a soma das duas notas não cai no meio da troca
-      xfade = { at: hold, dur: fade };
-      try { for (const o of prev.srcs) o.stop(start + (slur ? 0.11 : 0.1)); } catch { /* já parou */ }
-    }
-    for (const { src } of srcs) {
-      src.detune.setValueAtTime(legatoOpt === true && legato ? base : legato ? base - 6 : base - 5, t0); // ligadura: afinada desde o início, sem deslize
-      src.detune.linearRampToValueAtTime(base, t0 + (legato ? 0.06 : 0.06));
-    }
-    if (bank.lfo && end - start > 0.45) {
-      // vibrato de quem toca: começa depois do ataque, cresce devagar e varia um pouco de nota para nota
-      const lfo = c.createOscillator();
-      const depth = c.createGain();
-      lfo.frequency.value = 5.2 + Math.random() * 0.8;
-      const v0 = start + 0.25;
-      depth.gain.setValueAtTime(0, t0);
-      depth.gain.setValueAtTime(0, v0);
-      depth.gain.linearRampToValueAtTime(14 + Math.random() * 6, v0 + 0.5);
-      lfo.connect(depth);
-      for (const { src } of srcs) depth.connect(src.detune);
-      lfo.start(t0);
-      lfo.stop(end + bank.release + 0.05);
-      extra.push(lfo);
-    }
-    g.gain.setValueAtTime(0.0001, t0);
-    if (legatoOpt === true && legato) {
-      // entra de dentro do mesmo arco, sem ataque, fundindo com a anterior (curva de potência igual, na mesma janela da que sai)
-      const w0 = xfade?.at ?? t0;
-      g.gain.setValueAtTime(0.0001, w0 - 0.001);
-      g.gain.setValueCurveAtTime(Float32Array.from(EQP_IN, (x) => Math.max(0.0001, x * gv)), w0, xfade?.dur ?? 0.13);
-      g.gain.setValueAtTime(gv, w0 + (xfade?.dur ?? 0.13) + 0.001);
-    } else if (legatoOpt === false) {
-      g.gain.linearRampToValueAtTime(gv * 1.08, t0 + 0.05); // arco novo: ataque leve, fundido com o fim da anterior
-      g.gain.linearRampToValueAtTime(gv, t0 + 0.16);
-    } else {
-      g.gain.linearRampToValueAtTime(gv, t0 + 0.07);
-    }
-    g.gain.setValueAtTime(gv, Math.max(t0 + 0.14, end - 0.05));
-    // fim da nota: com arco novo a seguir, some logo; ligada ou última, deixa a cauda natural
-    g.gain.exponentialRampToValueAtTime(0.0001, end + (legatoOpt === false ? Math.min(bank.release, 0.16) : bank.release));
-    lastVs.set(voiceKey, { ctx: c, g, gv, t0, end, freq, base, srcs: srcs.map((o) => o.src) });
-    startAt = t0;
-    offset = skip;
-    g.connect(voiceKey === 'main' ? kindBus(c, kind, true) : voiceBus(c, voiceKey, kind));
-  } else {
-    g.gain.setValueAtTime(gn, start);
-    g.gain.setValueAtTime(gn, end);
-    g.gain.exponentialRampToValueAtTime(0.0001, end + bank.release);
-    g.connect(kindBus(c, kind, false));
+    return bowVoice({ c, bank, srcs, g, prep: best.prep, start, dur, legato: legatoOpt, voiceKey, kind });
   }
+  g.gain.setValueAtTime(gn, start);
+  g.gain.setValueAtTime(gn, end);
+  g.gain.exponentialRampToValueAtTime(0.0001, end + bank.release);
+  g.connect(kindBus(c, kind, false));
   const all = srcs.map((o) => o.src);
   srcs.forEach(({ lg }) => lg.connect(g));
-  for (const src of all) { src.start(startAt, offset); src.stop(end + bank.release + 0.05); }
-  scheduled.push(...all, ...extra);
+  for (const src of all) { src.start(start); src.stop(end + bank.release + 0.05); }
+  scheduled.push(...all);
   all[0].onended = () => {
-    scheduled = scheduled.filter((o) => !all.includes(o) && !extra.includes(o));
+    scheduled = scheduled.filter((o) => !all.includes(o));
   };
+  return true;
+}
+
+/**
+ * Nota de violino. Notas da mesma ligadura dividem uma só arcada (o mesmo ganho de arco e o mesmo vibrato, que não recomeçam);
+ * a cada troca, a anterior se dissolve na nova. Os tempos vêm de planBow (sempre proporcionais à nota).
+ */
+function bowVoice({ c, bank, srcs, g, prep, start, dur, legato, voiceKey, kind }) {
+  const last = lastVs.get(voiceKey); // cada voz (parte) liga as suas próprias notas
+  const prev = last?.ctx === c ? last : null;
+  const plan = planBow({ start, dur, legato, prev, now: c.currentTime });
+  const gv = bank.gain * (0.96 + Math.random() * 0.08);
+  const base = (Math.random() - 0.5) * 8; // afinação levemente diferente a cada nota, como numa mão de verdade
+  const stopAt = plan.end + plan.tau * 7;
+
+  if (plan.xfade) {
+    // a anterior sai do volume em que estiver; cancelar em xfade.at é seguro porque a entrada dela já terminou (inEnd < xfade.at)
+    const { at, dur: len } = plan.xfade;
+    const from = prev.gv * heldLevel(prev, at);
+    prev.g.gain.cancelScheduledValues(at);
+    prev.g.gain.setValueCurveAtTime(Float32Array.from(EQP_OUT, (x) => x * from), at, len);
+    try { for (const o of prev.srcs) o.stop(at + len + 0.02); } catch { /* já parou */ }
+  }
+
+  // a arcada: continua na ligadura; senão começa outra
+  let arc = plan.mode === 'slur' ? prev.arc : null;
+  const extra = [];
+  if (!arc) {
+    const out = c.createGain();
+    out.gain.setValueAtTime(0.93, plan.t0); // o arco "pega" a corda e cresce um pouco
+    out.gain.setTargetAtTime(1, plan.t0, 0.12);
+    out.connect(voiceKey === 'main' ? kindBus(c, kind, true) : voiceBus(c, voiceKey, kind));
+    arc = { out, lfo: null, depth: null };
+    if (bank.lfo) {
+      arc.lfo = c.createOscillator();
+      arc.lfo.frequency.value = 5.2 + Math.random() * 0.8;
+      arc.depth = c.createGain();
+      arc.depth.gain.setValueAtTime(0, plan.t0);
+      arc.lfo.connect(arc.depth);
+      const swell = c.createGain(); // o vibrato de verdade também mexe um pouco no volume
+      swell.gain.value = 0.002;
+      arc.depth.connect(swell).connect(out.gain);
+      arc.lfo.start(plan.t0);
+      extra.push(arc.lfo);
+    }
+  }
+  if (arc.lfo) {
+    // entra depois do ataque e se ajusta ao tamanho de cada nota, sem recomeçar dentro da ligadura
+    const wait = plan.mode === 'slur' ? 0 : Math.min(0.2, plan.dur * 0.3);
+    arc.depth.gain.setTargetAtTime(vibratoDepth(plan.dur) * (0.85 + Math.random() * 0.3), plan.t0 + wait, plan.mode === 'slur' ? 0.1 : 0.18);
+    arc.lfo.stop(stopAt);
+  }
+
+  srcs.forEach(({ src, lg }, i) => {
+    const p = prep[i];
+    lg.gain.value *= p.trim ?? 1;
+    src.detune.value = base;
+    if (arc.depth) arc.depth.connect(src.detune);
+    if (p.loopEnd) { src.loop = true; src.loopStart = p.loopStart; src.loopEnd = p.loopEnd; }
+    lg.connect(g);
+    src.start(plan.t0, sampleOffset(p, plan));
+    src.stop(stopAt);
+  });
+  if (plan.mode === 'slur') {
+    g.gain.value = 0;
+    g.gain.setValueCurveAtTime(Float32Array.from(EQP_IN, (x) => x * gv), plan.xfade.at, plan.xfade.dur); // potência igual à da que sai
+  } else {
+    g.gain.setValueAtTime(0, plan.t0);
+    g.gain.linearRampToValueAtTime(gv * (legato === false ? 1.06 : 1), plan.t0 + plan.attack); // arco novo: leve "mordido"
+    g.gain.linearRampToValueAtTime(gv, plan.inEnd);
+  }
+  g.gain.setTargetAtTime(0, plan.end, plan.tau);
+  g.connect(arc.out);
+
+  const all = srcs.map((o) => o.src);
+  lastVs.set(voiceKey, { ...plan, ctx: c, g, gv, arc, srcs: all });
+  scheduled.push(...all, ...extra);
+  all[0].onended = () => { scheduled = scheduled.filter((o) => !all.includes(o)); };
+  if (extra.length) arc.lfo.onended = () => { scheduled = scheduled.filter((o) => o !== arc.lfo); };
   return true;
 }
 
@@ -254,6 +276,21 @@ export function setVoiceOn(key, on, level) {
 }
 const lastVs = new Map(); // última nota de violino agendada em cada voz (para ligar as notas)
 
+// Saída geral: uma folga de volume (as proporções entre os sons não mudam) e uma curva que arredonda os picos em vez de estourar.
+const HEADROOM = 0.8;
+const CLIP_RANGE = 3;
+let master = null;
+function masterBus(c) {
+  if (master?.ctx === c) return master.input;
+  const input = c.createGain();
+  input.gain.value = HEADROOM / CLIP_RANGE; // a curva recebe −1 a 1 e representa ±CLIP_RANGE
+  const clip = c.createWaveShaper();
+  clip.curve = softClipCurve(CLIP_RANGE);
+  input.connect(clip).connect(c.destination);
+  master = { ctx: c, input };
+  return input;
+}
+
 // Sala e timbre do violino: um pouco de calor nos graves-médios, brilho áspero domado e reverberação curta.
 let vBus = null;
 function violinBus(c) {
@@ -278,8 +315,8 @@ function violinBus(c) {
   const wet = c.createGain();
   wet.gain.value = 0.2;
   input.connect(warm).connect(air);
-  air.connect(c.destination);
-  air.connect(verb).connect(wet).connect(c.destination);
+  air.connect(masterBus(c));
+  air.connect(verb).connect(wet).connect(masterBus(c));
   vBus = { ctx: c, input };
   return input;
 }
@@ -312,7 +349,7 @@ export function scheduleFreq(freq, at, dur = 2.5, { bank = null, gain = 0.3, kin
   g.gain.linearRampToValueAtTime(gain, at + 0.04);
   g.gain.setValueAtTime(gain, at + dur - 0.12);
   g.gain.linearRampToValueAtTime(0.0001, at + dur);
-  osc.connect(g).connect(c.destination);
+  osc.connect(g).connect(masterBus(c));
   osc.start(at);
   osc.stop(at + dur + 0.05);
   scheduled.push(osc);
@@ -323,7 +360,7 @@ export function scheduleFreq(freq, at, dur = 2.5, { bank = null, gain = 0.3, kin
 
 /** Sinal curto e firme (calibração por eco): toca pela saída com volume próprio, para o microfone conseguir ouvir. */
 export function scheduleBeep(at, freq = 1000, dur = 0.09) {
-  voice(freq, at, dur, { type: 'sine', gain: 0.6 });
+  voice(freq, at, dur, { type: 'sine', gain: 0.75 }); // 0,6 na saída, já com a folga geral
 }
 
 /** Agenda uma nota (at em segundos do AudioContext). */
@@ -349,7 +386,7 @@ function kindBus(c, kind, bow) {
   if (!b || b.ctx !== c) {
     const node = c.createGain();
     node.gain.value = getVolume(kind) * trim(kind);
-    node.connect(bow ? violinBus(c) : c.destination);
+    node.connect(bow ? violinBus(c) : masterBus(c));
     b = { ctx: c, node, kind };
     buses.set(key, b);
   }
@@ -520,7 +557,30 @@ export function feedbackTick() {
   voice(880, c.currentTime, 0.06, { type: 'sine', gain: 0.15 });
 }
 
+// ---- Agenda ----------------------------------------------------------------------------------
+// Uma música inteira são centenas de nós de áudio. Em vez de criar todos ao dar play, cada som entra na fila com a sua hora e só
+// é criado alguns segundos antes. A folga é grande de propósito: o navegador atrasa os timers quando a aba vai para o fundo.
+const AHEAD = 4;
+let queue = [];
+let pumpTimer = 0;
+function pump() {
+  const until = getCtx().currentTime + AHEAD;
+  let n = 0;
+  while (n < queue.length && queue[n].at <= until) n++;
+  for (const it of queue.splice(0, n)) it.run();
+  if (!queue.length) { clearInterval(pumpTimer); pumpTimer = 0; }
+}
+/** Enfileira sons: [{ at (segundos do AudioContext), run }]. stopAll() esvazia a fila. */
+export function enqueue(items) {
+  queue = [...queue, ...items].sort((a, b) => a.at - b.at); // em ordem: cada nota de violino precisa conhecer a anterior
+  if (!pumpTimer) pumpTimer = setInterval(pump, 200);
+  pump();
+}
+
 export function stopAll() {
+  queue = [];
+  clearInterval(pumpTimer);
+  pumpTimer = 0;
   for (const o of scheduled) {
     try {
       o.stop();

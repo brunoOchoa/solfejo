@@ -15,7 +15,7 @@ import {
 } from '../music/instrument.js';
 import { HoldTracker } from '../music/smooth.js';
 import {
-  getCtx, scheduleClick, scheduleFreq, stopAll, loadBank, setInstrument, setVoiceOn,
+  getCtx, scheduleClick, scheduleFreq, stopAll, loadBank, setInstrument, setVoiceOn, enqueue,
 } from '../music/audio.js';
 import { createFingerboard } from '../ui/fingerboard.js';
 import { createTargetBadge } from '../ui/targetBadge.js';
@@ -410,10 +410,11 @@ export function mountSong(root, { defaults, remount }) {
     const [b0, b1] = rangeBars();
     const b = beatMs() / 1000;
     const heard = [];
+    const queue = [];
     for (let bar = b0; bar <= b1; bar++) {
       for (let k = 0; k < s.barBeats; k++) {
         const at = t0 + ((bar - b0) * s.barBeats + k) * b;
-        if (withClick) scheduleClick(at, k === 0);
+        if (withClick) queue.push({ at, run: () => scheduleClick(at, k === 0) });
       }
     }
     if (withPiano && s.piano) {
@@ -423,7 +424,7 @@ export function mountSong(root, { defaults, remount }) {
         if (e.bar < b0 || e.bar > b1 || (e.double && cfg.songMode === 'timed')) continue;
         const at = t0 + (e.startBeat - b0 * s.barBeats) * b;
         const gain = (e.hand === 'lh' ? 0.34 : 0.24) / Math.sqrt(e.midis.length);
-        e.midis.forEach((m) => scheduleFreq(midiHz(m), at, e.beats * b * (e.hand === 'lh' ? 1 : 0.95), { bank: 'piano', gain, kind: 'accomp' }));
+        e.midis.forEach((m) => queue.push({ at, run: () => scheduleFreq(midiHz(m), at, e.beats * b * (e.hand === 'lh' ? 1 : 0.95), { bank: 'piano', gain, kind: 'accomp' }) }));
         const from = e.startBeat - b0 * s.barBeats;
         e.midis.forEach((m) => heard.push({ from, to: from + e.beats, midi: m }));
       }
@@ -436,12 +437,13 @@ export function mountSong(root, { defaults, remount }) {
       for (const e of song().voices[n]) {
         if (e.rest || e.bar < b0 || e.bar > b1) continue;
         const at = t0 + (e.startBeat - b0 * s.barBeats) * b;
-        scheduleFreq(midiHz(e.midi), at, e.beats * b * (e.slurNext ? 1.04 : 1), { bank: vbank(), gain: 0.3, kind: 'accomp', legato: !!e.legato, voice: `v${n}` });
+        queue.push({ at, run: () => scheduleFreq(midiHz(e.midi), at, e.beats * b, { bank: vbank(), gain: 0.3, kind: 'accomp', legato: !!e.legato, voice: `v${n}` }) });
         if (!on.has(n)) continue;
         const from = e.startBeat - b0 * s.barBeats;
         heard.push({ from, to: from + e.beats, midi: e.midi });
       }
     }
+    enqueue(queue);
     return heard;
   }
   const accompFlags = () => ({
@@ -453,8 +455,11 @@ export function mountSong(root, { defaults, remount }) {
     // em "Ouvir" de uma peça a várias partes, a sua parte também é uma voz que se liga e desliga ao vivo
     const voice = song().voices && cfg.songMode === 'listen' ? `v${song().voice}` : 'main';
     if (voice !== 'main') setVoiceOn(voice, meOn(), VOICE_LEVEL);
-    // ligadura: nota emendada no mesmo arco (dura um pouco mais, para fundir com a próxima); fora dela, arco novo que se funde com o fim da nota anterior
-    rangeEvents().filter((e) => !e.rest).forEach((e) => scheduleFreq(midiHz(e.midi), t0 + e.startBeat * b, e.beats * b * (e.slurNext ? 1.04 : 1), { bank: vbank(), gain, kind: 'melody', legato: !!e.legato, voice }));
+    // ligadura: a nota continua a mesma arcada; fora dela, arco novo que se funde com o fim da nota anterior
+    enqueue(rangeEvents().filter((e) => !e.rest).map((e) => {
+      const at = t0 + e.startBeat * b;
+      return { at, run: () => scheduleFreq(midiHz(e.midi), at, e.beats * b, { bank: vbank(), gain, kind: 'melody', legato: !!e.legato, voice }) };
+    }));
   }
 
   // ---- iniciar e parar ------------------------------------------------------------------------------------
