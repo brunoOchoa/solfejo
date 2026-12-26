@@ -30,7 +30,7 @@ import { awakeSupported, awakeEnabled, setAwakeEnabled } from '../ui/wake.js';
 import {
   activeProfile, practiceNotice, saveProfile, extraTolerance,
 } from '../music/audioProfile.js';
-import { planBowing, bowPose, describeStroke } from '../music/bowing.js';
+import { planBowing, bowPose } from '../music/bowing.js';
 import { spellMap } from '../music/fingering.js';
 import { pitchClassName } from '../music/theory.js';
 import { load, save, recordSession } from '../storage.js';
@@ -135,9 +135,6 @@ export function mountSong(root, { defaults, remount }) {
   // ---- microfone --------------------------------------------------------------------------------
   const board = createFingerboard({ position: '1' });
   // arco: dois jeitos de mostrar, cada um com o seu liga/desliga
-  const bowDir = h('b', { class: 'bw-dir' });
-  const bowAmt = h('span', { class: 'bw-amt' });
-  const bowText = h('div', { class: 'bw-text' }, bowDir, bowAmt);
   const bowShown = { string: () => cfg.bowString ?? true, marks: () => cfg.bowMarks ?? true };
   const BOW_OPTS = [
     ['bowString', 'Arco na corda', bowShown.string, 'O arco cruzando a corda que está sendo tocada'],
@@ -146,6 +143,15 @@ export function mountSong(root, { defaults, remount }) {
   // visão do braço: duas câmeras do mesmo violino, trocadas na hora, sem parar a música
   const VIEWS = [['above', 'De cima', 'O violino inteiro, visto de cima'], ['eye', 'Do violinista', 'O que você vê com o violino no queixo, olhando para a esquerda']];
   const boardView = () => (cfg.boardView === 'eye' ? 'eye' : 'above');
+  // zoom do violino, guardado para cada visão (100 = normal)
+  const ZOOM_MIN = window.innerWidth <= 760 ? 30 : 50; // no mínimo cabe o curso inteiro do arco (no celular o normal já é mais perto)
+  const zoomKey = () => (boardView() === 'eye' ? 'boardZoomEye' : 'boardZoom');
+  const boardZoom = () => Math.max(ZOOM_MIN, Math.min(180, Number(cfg[zoomKey()]) || 100));
+  const zoomSlider = createSlider({
+    label: 'Zoom do violino', compact: true, min: ZOOM_MIN, max: 180, step: 10, value: boardZoom(),
+    onInput: (v) => { cfg[zoomKey()] = v; paintZoom(); }, onChange: (v) => { cfg[zoomKey()] = v; persist(); paintZoom(); },
+  });
+  const zoomReset = h('button', { type: 'button', class: 'zoom-reset', title: 'Voltar ao zoom normal', onclick: () => { cfg[zoomKey()] = 100; persist(); paintZoom(); zoomSlider.set(100); } });
   let bowing = null; // arcadas da música aberta
   let bowSong = null;
   const bowPlan = () => { const s = song(); if (bowSong !== s) { bowSong = s; bowing = planBowing(s.events, s.barBeats); } return bowing; };
@@ -279,7 +285,7 @@ export function mountSong(root, { defaults, remount }) {
     h('button', { type: 'button', class: 'btn onoff bow-pill', 'data-bow': key, title, onclick: () => toggleBow(key) }, label)));
   const viewPills = () => h('div', { class: 'seg mini view-pills', role: 'group', 'aria-label': 'Visão do violino' }, VIEWS.map(([id, label, title]) =>
     h('button', { type: 'button', class: 'seg-btn', 'data-view': id, title, onclick: () => setView(id) }, label)));
-  const boardHost = h('div', { class: 'graph-host' }, board.el, h('div', { class: 'bow-panel' }, bowText, viewPills(), bowPills()));
+  const boardHost = h('div', { class: 'graph-host' }, board.el, h('div', { class: 'bow-panel' }, viewPills(), h('div', { class: 'zoom-row' }, zoomReset, zoomSlider.el), bowPills()));
   const legend = h('p', { class: 'bow-legend' },
     h('span', {}, h('b', { class: 'bow-down', text: '⊓' }), ' arco para baixo'), h('span', {}, h('b', { class: 'bow-up', text: 'V' }), ' arco para cima'),
     h('span', { text: 'mais apagado = sugestão' }));
@@ -344,13 +350,15 @@ export function mountSong(root, { defaults, remount }) {
   let bowStringOn = null;
   let viewOn = null;
   let camOn = null;
-  let bowTold = null; // golpe já escrito no texto
+  let zoomOn = null;
+  function paintZoom() { if (zoomOn !== boardZoom()) { zoomOn = boardZoom(); board.setViewZoom(zoomOn / 100); paintReset(); } }
+  function paintReset() { zoomReset.textContent = `🔍 ${zoomOn}%`; zoomReset.setAttribute('aria-label', `Zoom ${zoomOn}%. Voltar ao normal`); }
   function paintBow() {
     boardHost.classList.toggle('no-bow', !bowShown.string());
     staff.classList.toggle('no-marks', !bowShown.marks());
     legend.hidden = !bowShown.marks();
     const cam = boardView() + (window.innerWidth <= 760 ? 'Near' : ''); // no celular as duas câmeras ficam mais perto
-    if (camOn !== cam) { const first = !camOn; camOn = cam; viewOn = boardView(); board.setView(cam, { animate: !first && !reduceMotion() && !isLite() }); boardHost.dataset.view = viewOn; }
+    if (camOn !== cam) { const first = !camOn; camOn = cam; viewOn = boardView(); zoomOn = boardZoom(); zoomSlider.set(zoomOn); paintReset(); board.setView(cam, { animate: !first && !reduceMotion() && !isLite(), zoom: zoomOn / 100 }); boardHost.dataset.view = viewOn; }
     root.querySelectorAll('.view-pills .seg-btn').forEach((b) => { const on = b.dataset.view === viewOn; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
     if (bowStringOn !== bowShown.string()) { bowStringOn = bowShown.string(); board.setBowVisible(bowStringOn); }
     root.querySelectorAll('.bow-pill').forEach((b) => { const on = BOW_OPTS.find(([k]) => k === b.dataset.bow)[2](); b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
@@ -365,14 +373,6 @@ export function mountSong(root, { defaults, remount }) {
     const beat = evs[idx].startBeat + Math.max(0, Math.min(1, frac ?? 0)) * evs[idx].beats;
     const resting = i == null;
     if (resting) i = plan.strokes.findIndex((s) => s.start >= evs[idx].startBeat);
-    const s = plan.strokes[i] ?? null;
-    if (s !== bowTold) {
-      bowTold = s;
-      const d = s && describeStroke(s);
-      bowText.className = `bw-text ${s?.down ? 'bow-down' : 'bow-up'}`;
-      bowDir.textContent = s ? `${s.down ? '⊓' : 'V'} ${d.dir}` : '';
-      bowAmt.textContent = s ? `${d.amount}, ${d.zone}${plan.written ? '' : ' · sugestão'}` : '';
-    }
     const pose = bowPose(plan, evs, beat, { still });
     board.setBow(pose && { ...pose, beat, still });
     ctrl?.setStroke(resting ? -1 : i);
@@ -1105,7 +1105,7 @@ export function mountSong(root, { defaults, remount }) {
         row('Mostrar o braço do violino', 'Desligue para ver só a pauta, bem maior, como numa partitura de verdade.', toggle(cfg.showBoard !== false, (v) => update({ showBoard: v }))),
         row('Mostrar o dedo sobre a nota', 'O número do dedo (0 = corda solta), como nos livros de iniciante.', toggle(cfg.songFingers, (v) => update({ songFingers: v }))),
         row('Mostrar o nome das notas', 'Esconda para treinar a leitura sem “colar”.', toggle(cfg.songNames, (v) => update({ songNames: v })))),
-      section('🎻', 'Violino e arco', row('Visão do violino', 'De cima: o violino inteiro. Do violinista: como você vê com o violino no queixo.', segmented(VIEWS, boardView(), setView)), ...[['O arco cruzando a corda que está sendo tocada, perto do cavalete.', 0], ['Um sinal ⊓ ou V em cada golpe, com a cor do sentido; o golpe de agora acende. Desligado, ficam só os sinais escritos na partitura.', 1]].map(([hint, i]) => {
+      section('🎻', 'Violino e arco', row('Visão do violino', 'De cima: o violino inteiro, deitado. Do violinista: como você vê com o violino no queixo.', segmented(VIEWS, boardView(), setView)), ...[['O arco cruzando a corda que está sendo tocada, perto do cavalete.', 0], ['Um sinal ⊓ ou V em cada golpe, com a cor do sentido; o golpe de agora acende. Desligado, ficam só os sinais escritos na partitura.', 1]].map(([hint, i]) => {
         const [key, label, on] = BOW_OPTS[i];
         return row(label, hint, toggle(on(), () => toggleBow(key)));
       }), h('p', { class: 'hint', text: 'Sem arcada escrita na partitura, a direção é uma sugestão calculada. A quantidade de arco é sempre sugestão: siga o seu professor.' })),

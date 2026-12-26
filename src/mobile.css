@@ -140,5 +140,6 @@
   .bow-field .bow-pill { flex: 1 1 auto; width: auto; min-height: 40px; }
   .inst-grid.song-grid .staff-card .graph-host { padding: var(--s-1) 0; }
   .bow-legend { font-size: .7rem; }
-  .bw-text { font-size: .78rem; }
+  .zoom-reset { min-height: 40px; }
+  .zoom-row { max-width: none; padding: 0 var(--s-3); box-sizing: border-box; }
 }

@@ -281,9 +281,9 @@ export function createFingerboard({ position = '1' } = {}) {
       last = null; markers = []; nextMidi = null; sig = '';
     },
     /** visão do braço: 'above' (inclinado de cima), 'eye' (olho do violinista) ou null (plano) */
-    setView(name, { animate = false } = {}) {
+    setView(name, { animate = false, zoom: near = 1 } = {}) {
       cancelAnimationFrame(camRaf);
-      const to = name ? VIOLIN_VIEWS[name] ?? VIOLIN_VIEWS.above : null;
+      const to = name ? { ...(VIOLIN_VIEWS[name] ?? VIOLIN_VIEWS.above), zoom: near } : null;
       flat.style.display = to ? 'none' : '';
       svg.classList.toggle('fb-3d', !!to);
       base.style.display = to ? '' : 'none';
@@ -297,6 +297,13 @@ export function createFingerboard({ position = '1' } = {}) {
         if (t < 1) camRaf = requestAnimationFrame(step); else sig = ''; // no fim, os nomes vão para o lado certo
       };
       camRaf = requestAnimationFrame(step);
+    },
+    /** aproxima ou afasta o violino na visão de agora (1 = normal) */
+    setViewZoom(z) {
+      if (!camera) return;
+      cancelAnimationFrame(camRaf);
+      useCamera({ ...camera, zoom: z });
+      moveNotes();
     },
     /** mostra ou esconde o arco sobre a corda (só nas visões em 3D) */
     setBowVisible(on) { bowOn = !!on; scene?.showBow(bowOn); },

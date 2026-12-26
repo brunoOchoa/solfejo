@@ -23,7 +23,7 @@ test('perspectiva: na visão do violinista o cavalete está mais perto que a pes
 
 test('troca de visão: começa e termina nas câmeras certas e no meio nada espelha nem some', () => {
   const { above, eye } = VIOLIN_VIEWS;
-  assert.deepEqual(mixView(above, eye, 0), above);
+  assert.deepEqual(mixView(above, eye, 0), { ...above, zoom: 1 });
   assert.deepEqual(projector(mixView(above, eye, 1)).box.map(Math.round), projector(eye).box.map(Math.round));
   for (let t = 0.1; t < 1; t += 0.1) {
     const { p, box } = projector(mixView(above, eye, t));
@@ -36,3 +36,21 @@ test('visão de cima: o violino inteiro cabe, da voluta ao fim do corpo', () => 
   const { p, box } = projector(VIOLIN_VIEWS.above);
   for (const q of [[-136, 0, -22], [-74, 73, -14], [398, 0, -24], [320, 107, -54], [320, -107, -54]]) { const [x, y] = p(q); assert.ok(x >= 0 && x <= box[2] && y >= 0 && y <= box[3], `${q} → ${x.toFixed()},${y.toFixed()} em ${box.map(Math.round)}`); }
 });
+
+test('visão de cima: no meio do golpe o arco inteiro cabe; com menos zoom, cabe também nas pontas', () => {
+  const inside = (zoom, y, v = 'above') => { const { p, box } = projector({ ...VIOLIN_VIEWS[v], zoom }); const [a, b] = p([214, y, 15]); return a >= 0 && a <= box[2] && b >= 0 && b <= box[3]; };
+  assert.ok(inside(1, 230) && inside(1, -230));
+  assert.ok(inside(0.5, 440) && inside(0.5, -440));
+  assert.ok(inside(0.3, 440, 'aboveNear') && inside(0.3, -440, 'aboveNear'));
+});
+
+for (const [name, view] of Object.entries(VIOLIN_VIEWS)) {
+  test(`${name}: com zoom o quadro não muda e os dedos e o arco continuam à vista`, () => {
+    const plain = projector(view);
+    for (const zoom of [0.5, 1.4, 1.8]) {
+      const { p, box } = projector({ ...view, zoom });
+      assert.deepEqual(box, plain.box);
+      for (const x of [30, 214]) { const [a, b] = p([x, 0, 3]); assert.ok(a > 0 && a < box[2] && b > 0 && b < box[3], `zoom ${zoom}, x ${x} → ${a | 0},${b | 0} em ${box.map(Math.round)}`); }
+    }
+  });
+}
