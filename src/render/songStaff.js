@@ -16,9 +16,9 @@ const codeOf = (beats) => (CODE.find(([b]) => Math.abs(b - beats) < 1e-9) ?? [0,
 
 /**
  * Desenha a música em `el`. Retorna o controle: setActive(idx), setGrades(mapa idx → nota), clear(), rowOf(idx).
- * opts: names (nome sob a nota), fingers (dedo sobre a nota).
+ * opts: names (nome sob a nota), fingers (dedo sobre a nota), bowing (planBowing: faixa colorida sob cada arcada).
  */
-export function renderSong(el, song, { names = true, fingers = true, big = false, details = false } = {}) {
+export function renderSong(el, song, { names = true, fingers = true, big = false, details = false, bowing = null } = {}) {
   el.innerHTML = '';
   const keySig = vexKeySignature(song.keyN);
   const [num, den] = song.meter;
@@ -37,7 +37,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
   const bowUp = hasBow ? 14 : 0; // as arcadas (⊓ e V) ficam acima dos dedos, como nas partituras
   const top = 12 + (fingers ? tripUp + bowUp : 8); // margem acima da pauta; os dedos ficam a ~24 px da 1ª linha, então o espaço branco acima é pequeno
   // altura de cada linha: tudo o que pertence a ela (dedos, pauta, nomes, detalhes) cabe dentro, para a janela de duas linhas cortar exatamente entre elas
-  const rowH = top + 84 + (names ? 46 + (hasTrip ? 24 : 0) : hasTrip ? 26 : 14) + (details ? 22 : 0); // details: espaço para cents/ms sob cada nota
+  const rowH = top + 84 + (names ? 46 + (hasTrip ? 24 : 0) : hasTrip ? 26 : 14) + (bowing ? (names ? 6 : 22) : 0) + (details ? 22 : 0); // bowing: faixa das arcadas; details: espaço para cents/ms sob cada nota
   const height = rows * rowH + 20;
 
   const renderer = new Renderer(el, Renderer.Backends.SVG);
@@ -51,6 +51,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
 
   let noteStart0 = null;
   const rowNames = []; // por linha: nomes das notas para a linha fixa
+  const lowY = []; // por linha: cabeça de nota mais baixa (a faixa das arcadas fica abaixo dela quando não há nomes)
   const nameY = new Map(); // idx → y da linha de nomes (os detalhes de cents/ms ficam abaixo)
   song.measures.forEach((m, b) => {
     const row = Math.floor(b / perRow);
@@ -135,6 +136,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
         p.appendChild(title);
         el.querySelector('svg').appendChild(p);
       }
+      if (!evs[i].rest) lowY[row] = Math.max(lowY[row] ?? 0, n.getYs()[0]);
       if (names && !evs[i].rest && cx != null) (rowNames[row] ??= []).push({ x: cx, headY: n.getYs()[0], text: noteName(evs[i].pitch), idx: evs[i].idx });
     });
     rowBox.set(row, { top: stave.getYForLine(0) - 16, bottom: stave.getYForLine(4) + 16, end: x + w - 6 });
@@ -183,6 +185,27 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
     const base = drawNameRow(el.querySelector('svg'), items, rowBox.get(r).bottom - 16 + (hasTrip ? 22 : 0)); // com tercinas o "3" fica sob a barra: os nomes descem um pouco
     items.forEach((i) => nameY.set(i.idx, base));
   });
+
+  // faixa das arcadas: uma barra por golpe, do começo ao fim da ligadura. Para baixo é cheia; para cima, vazada (não depende só da cor)
+  const strokeEls = new Map();
+  const ribbonY = (r) => (names && rowNames[r]?.length ? nameY.get(rowNames[r][0].idx) + 6 : Math.max(rowBox.get(r).bottom + 8, (lowY[r] ?? 0) + 14));
+  if (bowing) {
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.setAttribute('class', 'bow-ribbon');
+    bowing.strokes.forEach((s, i) => {
+      const byRow = new Map(); // a ligadura pode passar de uma linha para a outra
+      s.notes.forEach((idx) => { const r = rowOfIdx.get(idx); const x = xOf.get(idx); if (x != null) byRow.set(r, [...(byRow.get(r) ?? []), x]); });
+      strokeEls.set(i, [...byRow].map(([r, xs]) => {
+        const b = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        const x0 = Math.min(...xs) - 9;
+        b.setAttribute('x', x0); b.setAttribute('y', ribbonY(r)); b.setAttribute('width', Math.max(...xs) + 9 - x0); b.setAttribute('height', 4.5); b.setAttribute('rx', 2.25);
+        b.setAttribute('class', s.down ? 'bow-down' : 'bow-up');
+        g.appendChild(b);
+        return b;
+      }));
+    });
+    el.querySelector('svg').appendChild(g);
+  }
 
   el.style.removeProperty('width');
   const svg = el.querySelector('svg');
@@ -238,6 +261,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
   let active = -1;
   let grades = {};
   let detailG = null;
+  let strokeNow = -1;
   const colorOf = (idx) => (grades[idx] ? GRADE_COLOR[grades[idx]] : null);
   return {
     setActive(idx, wait = false) {
@@ -246,6 +270,13 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
       if (prev >= 0) paint(prev, colorOf(prev));
       if (idx >= 0) paint(idx, colorOf(idx));
       if (idx >= 0) place(idx, 0, true, wait); else ph.style.display = 'none';
+    },
+    /** acende a arcada atual na faixa */
+    setStroke(i) {
+      if (i === strokeNow) return;
+      strokeEls.get(strokeNow)?.forEach((b) => b.classList.remove('on'));
+      strokeEls.get(i)?.forEach((b) => b.classList.add('on'));
+      strokeNow = i;
     },
     /** posição por tempo: a nota idx e a fração (0–1) já percorrida dela; a barra desliza até a próxima nota */
     /** aparece aos poucos (0–1) durante a contagem */
@@ -284,7 +315,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
         try { bb = g.getBBox(); hb = g.querySelector(':scope > .vf-notehead')?.getBBox() ?? bb; } catch { return; }
         const cx = hb.x + hb.width / 2;
         const headY = staveNoteOf.get(Number(k))?.getYs?.()[0] ?? (hb.y + hb.height / 2);
-        const low = nameY.has(Number(k)) ? nameY.get(Number(k)) + 4 : headY + 14; // abaixo da linha de nomes, se houver
+        const low = (bowing ? 8 : 0) + (nameY.has(Number(k)) ? nameY.get(Number(k)) + 4 : bowing ? ribbonY(rowOfIdx.get(Number(k))) : headY + 14); // abaixo da linha de nomes, se houver
         const y = low + 10;
         if (d.cents == null) { txt(cx, y, '—', GRADE_COLOR.none); return; }
         const a = Math.abs(d.cents);

@@ -4,6 +4,7 @@
 import { h } from '../dom.js';
 import { pitchClassName } from '../music/theory.js';
 import { VIOLIN_STRINGS, placeNote, stringFraction } from '../music/fingering.js';
+import { bowAt } from '../music/bowing.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const sv = (tag, attrs = {}, text = null) => {
@@ -23,6 +24,12 @@ const NUT_Y = [190, 164, 138, 112]; // Sol, Ré, Lá, Mi na pestana (26 px entre
 const BR_Y = [232, 180, 128, 76]; // ... e no fim do braço
 const xOf = (cents) => X0 + K * stringFraction(cents);
 const yAt = (si, x) => NUT_Y[si] + (BR_Y[si] - NUT_Y[si]) * ((x - X0) / (X1 - X0));
+// Com o arco, o desenho é encurtado (não está em escala): o braço termina logo depois da 1ª posição e o cavalete vem em seguida.
+const END_X = 440; // fim do braço nesse modo
+const BOW_X = 520; // onde o arco cruza as cordas
+const BRIDGE_X = 580;
+const BOW_W = 600;
+const BOW_LEN = 300; // comprimento desenhado do arco: curto, para o movimento caber no quadro
 const FINGER_DOTS = [2, 4, 5, 7]; // semitons onde costumam ficar os dedos na 1ª posição
 
 /** midi (pode ser fracionário) → { x, y, string, finger } na posição pedida, ou null se estiver abaixo do Sol grave. flat: escrita com bemol. */
@@ -88,6 +95,42 @@ export function createFingerboard({ position = '1' } = {}) {
   const capEnd = sv('text', { x: 440, y: 262, class: 'fb-cap', 'text-anchor': 'end' }, 'rumo ao cavalete →');
   svg.append(capEnd);
 
+  // ---- arco sobre a corda (opcional): o desenho segue até o cavalete e o arco cruza a corda da nota ----
+  // Visto de cima com a pestana à esquerda, a mão do arco fica do lado da corda Mi (no alto): o talão é a ponta de cima.
+  const bowG = sv('g', { class: 'fb-bow' });
+  bowG.style.display = 'none';
+  const lit = sv('line', { class: 'fb-bow-string', x1: X0, x2: BRIDGE_X });
+  const stick = sv('g');
+  const bowSeg = sv('line', { x1: 0, x2: 0, class: 'fb-bow-seg' });
+  stick.append(
+    sv('line', { x1: 0, y1: 0, x2: 0, y2: BOW_LEN, class: 'fb-bow-hair' }),
+    sv('path', { d: `M14,-6 Q7,${BOW_LEN / 2} 13,${BOW_LEN} L2,${BOW_LEN + 5}`, class: 'fb-bow-stick' }),
+    sv('rect', { x: -5, y: -28, width: 25, height: 30, rx: 4, class: 'fb-bow-frog' }),
+    bowSeg,
+  );
+  const touch = sv('circle', { cx: BOW_X, r: 8, class: 'fb-bow-dot' });
+  bowG.append(
+    sv('rect', { x: END_X, y: 0, width: 400, height: 400, class: 'fb-off' }), // cobre o resto do braço
+    ...[0, 1, 2, 3].map((i) => sv('line', { x1: END_X, y1: yAt(i, END_X), x2: BRIDGE_X, y2: yAt(i, BRIDGE_X), class: 'fb-string', 'stroke-width': 1 + (3 - i) * 0.25 })),
+    sv('rect', { x: BRIDGE_X - 4, y: yAt(3, BRIDGE_X) - 14, width: 8, height: yAt(0, BRIDGE_X) - yAt(3, BRIDGE_X) + 28, rx: 4, class: 'fb-bridge' }),
+    lit, stick, touch,
+  );
+  svg.append(bowG);
+  let bowOn = false;
+  let bowStroke = null;
+  function placeBow(s, string, u) {
+    bowStroke = s;
+    for (const x of [lit, stick, touch]) x.style.display = s ? '' : 'none';
+    if (!s) return;
+    const y = yAt(string, BOW_X);
+    bowG.setAttribute('class', `fb-bow ${s.down ? 'bow-down' : 'bow-up'}`);
+    lit.setAttribute('y1', NUT_Y[string]); lit.setAttribute('y2', yAt(string, BRIDGE_X));
+    touch.setAttribute('cy', y);
+    bowSeg.setAttribute('y1', s.from * BOW_LEN); bowSeg.setAttribute('y2', s.to * BOW_LEN);
+    // cada corda pede uma inclinação do braço direito: o arco gira um pouco de uma para outra
+    stick.setAttribute('transform', `translate(${BOW_X},${y}) rotate(${(string - 1.5) * 3}) translate(0,${(-bowAt(s, u) * BOW_LEN).toFixed(1)})`);
+  }
+
   const layer = sv('g');
   const cursor = sv('g', { class: 'fb-cursor' });
   const ring = sv('circle', { r: 12, class: 'fb-cring' });
@@ -126,6 +169,7 @@ export function createFingerboard({ position = '1' } = {}) {
 
   let vbW = 520;
   function fit(midis) {
+    if (bowOn) return; // com o arco o enquadramento é fixo (1ª posição)
     let maxX = 0;
     midis.forEach((m) => { const sp = spotOf(m); if (sp) maxX = Math.max(maxX, sp.x); });
     const want = Math.max(520, Math.min(680, maxX + 90));
@@ -219,9 +263,13 @@ export function createFingerboard({ position = '1' } = {}) {
     reset() {
       last = null; markers = []; nextMidi = null; sig = '';
     },
+    /** mostra ou esconde o arco sobre a corda */
+    setBowVisible(on) { bowOn = !!on; bowG.style.display = on ? '' : 'none'; capEnd.style.display = on ? 'none' : ''; if (!bowStroke) placeBow(null); this.resetView(); },
+    /** golpe atual, corda (0 = Sol … 3 = Mi) e fração percorrida */
+    setBow(s, string, u) { placeBow(s, string, u); },
     resetView() {
-      vbW = 520;
-      svg.setAttribute('viewBox', `${VX0} ${VY0} ${520 - VX0} ${VH}`);
+      vbW = bowOn ? BOW_W + VX0 : 520;
+      svg.setAttribute('viewBox', `${VX0} ${VY0} ${vbW - VX0} ${VH}`);
       capEnd.setAttribute('x', 440);
       sig = '';
     },

@@ -30,6 +30,8 @@ import { awakeSupported, awakeEnabled, setAwakeEnabled } from '../ui/wake.js';
 import {
   activeProfile, practiceNotice, saveProfile, extraTolerance,
 } from '../music/audioProfile.js';
+import { planBowing } from '../music/bowing.js';
+import { createBowRuler } from '../ui/bowRuler.js';
 import { spellMap } from '../music/fingering.js';
 import { pitchClassName } from '../music/theory.js';
 import { load, save, recordSession } from '../storage.js';
@@ -132,6 +134,17 @@ export function mountSong(root, { defaults, remount }) {
 
   // ---- microfone --------------------------------------------------------------------------------
   const board = createFingerboard({ position: '1' });
+  // arco: três jeitos de mostrar, cada um com o seu liga/desliga. No celular o arco na corda começa desligado (o braço ficaria pequeno)
+  const ruler = createBowRuler();
+  const bowShown = { ruler: () => cfg.bowRuler ?? true, string: () => cfg.bowString ?? !narrow(), ribbon: () => cfg.bowRibbon ?? true };
+  const BOW_OPTS = [
+    ['bowRuler', 'Régua', bowShown.ruler, 'Régua do arco: quanto usar, do talão à ponta'],
+    ['bowString', 'Na corda', bowShown.string, 'O arco cruzando a corda que está sendo tocada'],
+    ['bowRibbon', 'Faixa na pauta', bowShown.ribbon, 'Barra sob as notas de cada arcada: cheia para baixo, vazada para cima'],
+  ];
+  let bowing = null; // arcadas da música aberta
+  let bowSong = null;
+  const bowPlan = () => { const s = song(); if (bowSong !== s) { bowSong = s; bowing = planBowing(s.events, s.barBeats); } return bowing; };
   const detector = new NoteDetector();
   /**
    * Notas que a partitura espera na hora t (ajuda da partitura no detector): no guiado, a da vez; tocando junto, a do momento
@@ -194,6 +207,7 @@ export function mountSong(root, { defaults, remount }) {
   function drawMic() {
     btnMic.replaceChildren('🎤', h('span', { class: 'mic-lbl', text: mic.active ? ' Mic ligado' : ' Ligar mic' }));
     btnMic.classList.toggle('active', mic.active);
+    boardHost.classList.toggle('mic-off', !mic.active); // sem microfone não há leitura de afinação para mostrar
   }
   function openAudio() {
     audioPanel = openAudioPanel({
@@ -257,7 +271,9 @@ export function mountSong(root, { defaults, remount }) {
     const open = quick.classList.toggle('open');
     btnQuick.setAttribute('aria-expanded', open);
   } }, '🎼 Opções');
-  const boardHost = h('div', { class: 'graph-host' }, board.el);
+  const bowPills = () => h('div', { class: 'bow-pills', role: 'group', 'aria-label': 'Mostrar o arco' }, BOW_OPTS.map(([key, label, , title]) =>
+    h('button', { type: 'button', class: 'btn onoff bow-pill', 'data-bow': key, title, onclick: () => toggleBow(key) }, label)));
+  const boardHost = h('div', { class: 'graph-host' }, board.el, h('div', { class: 'bow-panel' }, ruler.svg, ruler.text, bowPills()));
   const staffCard = h('section', { class: 'card staff-card song-card' }, chips, staff, boardHost);
   const liveCard = h('section', { class: 'card live' },
     h('div', { class: 'live-top' }, badge.el, h('div', { class: 'live-info' }, status)),
@@ -301,35 +317,75 @@ export function mountSong(root, { defaults, remount }) {
     if (kind === 'ok' || kind === 'warn' || kind === 'err') hit(staff, kind, kind === 'ok' ? 'Certo' : kind === 'warn' ? 'Quase' : 'Errou', staffCard);
   }
 
+  // ---- arco ----------------------------------------------------------------------------------------
+  /** liga e desliga na hora, sem parar a música */
+  function toggleBow(key) {
+    cfg[key] = !BOW_OPTS.find(([k]) => k === key)[2]();
+    persist();
+    paintBow();
+    buildSettings();
+  }
+  let bowStringOn = null;
+  function paintBow() {
+    boardHost.classList.toggle('has-ruler', bowShown.ruler());
+    boardHost.classList.toggle('no-bow', !bowShown.ruler() && !bowShown.string());
+    staff.classList.toggle('no-ribbon', !bowShown.ribbon());
+    if (bowStringOn !== bowShown.string()) { bowStringOn = bowShown.string(); board.setBowVisible(bowStringOn); }
+    root.querySelectorAll('.bow-pill').forEach((b) => { const on = BOW_OPTS.find(([k]) => k === b.dataset.bow)[2](); b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
+    fitRows();
+  }
+  /** Arco na nota idx, com a fração (0–1) já tocada dela. Numa pausa, espera no começo do golpe seguinte. */
+  function moveBow(idx, frac = 0) {
+    const plan = bowPlan();
+    const evs = song().events;
+    let i = plan.strokeOf.get(idx);
+    let at = evs[idx].startBeat + Math.max(0, Math.min(1, frac)) * evs[idx].beats;
+    if (i == null) { i = plan.strokes.findIndex((s) => s.start >= evs[idx].startBeat); at = -Infinity; }
+    const s = plan.strokes[i] ?? null;
+    const u = s ? (at - s.start) / s.beats : 0;
+    ruler.set(s, plan.strokes[i + 1] ?? null, u, !plan.written);
+    if (bowStringOn) board.setBow(s, evs[at === -Infinity ? s?.notes[0] : idx]?.string ?? 0, u);
+    ctrl?.setStroke(at === -Infinity ? -1 : i);
+  }
+
   // ---- pauta e braço ------------------------------------------------------------------------------
   function drawStaff() {
-    ctrl = renderSong(staff, song(), { names: cfg.songNames || !!finished, fingers: cfg.songFingers, big: cfg.showBoard === false, details: cfg.songMode === 'timed' });
+    ctrl = renderSong(staff, song(), { names: cfg.songNames || !!finished, fingers: cfg.songFingers, big: cfg.showBoard === false, details: cfg.songMode === 'timed', bowing: bowPlan() });
     ctrl.setGrades(grades);
     ctrl.setDetails(details);
     ctrl.setActive(activeIdx);
-    fitTwoRows();
+    fitRows();
   }
-  /** a janela da pauta mostra exatamente duas linhas: a atual e a próxima (nunca corta uma no meio) */
+  /** a janela da pauta mostra linhas inteiras (nunca corta uma no meio): duas, ou mais quando a tela tem altura para elas e o painel de baixo */
   const rowPx = () => {
     const svg = staff.querySelector('svg');
     const vb = svg?.viewBox?.baseVal;
     return svg && vb?.width ? (ctrl.rowH * svg.clientWidth) / vb.width : 0;
   };
-  function fitTwoRows() {
-    const px = rowPx();
-    if (!px || ctrl.rows <= 2) { staff.style.removeProperty('max-height'); return; }
-    staff.style.maxHeight = `${Math.round(px * 2)}px`;
+  let rowsShown = 2;
+  function fitRows() {
+    const px = ctrl ? rowPx() : 0;
+    if (!px) { staff.style.removeProperty('max-height'); return; }
+    rowsShown = 2;
+    if (!narrow()) {
+      const free = window.innerHeight - (staff.getBoundingClientRect().top + window.scrollY) - liveCard.offsetHeight - (window.innerWidth > 960 ? 29 : boardHost.offsetHeight + 60); // até 960 px o braço e o painel ficam um sob o outro
+      rowsShown = Math.max(2, Math.min(5, Math.floor(free / px)));
+    }
+    staff.style.maxHeight = ctrl.rows <= rowsShown ? 'none' : `${Math.round(px * rowsShown)}px`;
   }
   /** barra de posição em tempo real: acha o evento (pausas inclusive) do tempo `beat` e a fração percorrida */
   function movePlayhead(evs, beat) {
     if (!ctrl) return;
     let cur = evs[0];
     for (const e of evs) { if (e.startBeat <= Math.max(0, beat) + 1e-6) cur = e; else break; }
-    if (cur) ctrl.setPlayhead(cur.idx, (Math.max(0, beat) - cur.startBeat) / cur.beats);
+    if (!cur) return;
+    const frac = (Math.max(0, beat) - cur.startBeat) / cur.beats;
+    ctrl.setPlayhead(cur.idx, frac);
+    moveBow(cur.idx, frac);
   }
   function followStaff(idx) {
     const px = rowPx();
-    if (px && ctrl.rows > 2) {
+    if (px && ctrl.rows > rowsShown) {
       // a linha da nota vai para o topo e a seguinte aparece logo abaixo
       const want = Math.round(ctrl.rowOf(idx) * px);
       if (Math.abs(staff.scrollTop - want) > 4) staff.scrollTo({ top: want, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -346,7 +402,7 @@ export function mountSong(root, { defaults, remount }) {
     if (idx === activeIdx) return;
     activeIdx = idx;
     ctrl?.setActive(idx);
-    if (idx >= 0) { followStaff(idx); showBoardFor(idx); }
+    if (idx >= 0) { followStaff(idx); showBoardFor(idx); if (run?.mode !== 'listen' && run?.mode !== 'timed') moveBow(idx); } else ctrl?.setStroke(-1);
   }
   /** O braço mostra as notas do compasso atual e do próximo (a da vez pulsa). */
   function showBoardFor(idx) {
@@ -367,6 +423,7 @@ export function mountSong(root, { defaults, remount }) {
     });
     const first = rangeEvents().find((e) => !e.rest);
     showBoardFor(first ? first.idx : 0);
+    if (first) { moveBow(first.idx); ctrl?.setStroke(-1); }
     if (first) board.setTargets([{ t0: -Infinity, t1: Infinity, midi: first.midi }]);
   }
 
@@ -963,6 +1020,7 @@ export function mountSong(root, { defaults, remount }) {
     paint();
     return f;
   }
+  const bowField = () => { const f = field('Mostrar o arco', bowPills()); f.classList.add('bow-field'); return f; };
   function buildQuick() {
     rows.set(
       [
@@ -981,7 +1039,7 @@ export function mountSong(root, { defaults, remount }) {
       field('Acompanhamento', exMode ? select(ACCOMP_EX, accomp(), (v) => update({ songAccomp: v })) : select(hasPiano() ? ACCOMP : ACCOMP_NOPIANO, accomp(), (v) => update({ songAccomp: v }))),
       tempoField,
       ],
-      [rangeField(),
+      [rangeField(), bowField(),
         field('Violino guia', h('button', {
           type: 'button', class: `btn onoff${guideOn(cfg) ? ' active' : ''}`, 'aria-pressed': String(guideOn(cfg)), text: guideOn(cfg) ? 'Ligado' : 'Desligado',
           onclick: (e) => {
@@ -993,6 +1051,7 @@ export function mountSong(root, { defaults, remount }) {
         }))],
     );
   }
+  const paintQuick = () => { buildQuick(); paintBow(); };
   const section = (icon, title, ...kids) => h('section', { class: 'set-sec' }, h('h3', {}, h('span', { class: 'set-ic', text: icon }), title), ...kids);
   const row = (label, hint, control) => h('div', { class: 'set-row' }, h('div', { class: 'set-txt' }, h('b', { text: label }), hint ? h('small', { text: hint }) : null), control);
   const toggle = (on, fn) => h('button', {
@@ -1008,6 +1067,10 @@ export function mountSong(root, { defaults, remount }) {
         row('Mostrar o braço do violino', 'Desligue para ver só a pauta, bem maior, como numa partitura de verdade.', toggle(cfg.showBoard !== false, (v) => update({ showBoard: v }))),
         row('Mostrar o dedo sobre a nota', 'O número do dedo (0 = corda solta), como nos livros de iniciante.', toggle(cfg.songFingers, (v) => update({ songFingers: v }))),
         row('Mostrar o nome das notas', 'Esconda para treinar a leitura sem “colar”.', toggle(cfg.songNames, (v) => update({ songNames: v })))),
+      section('🎻', 'Arco', ...[['Quanto arco usar e em que parte dele, do talão à ponta.', 0], ['O arco cruzando a corda que está sendo tocada, perto do cavalete.', 1], ['Uma barra sob as notas de cada arcada: cheia para baixo, vazada para cima.', 2]].map(([hint, i]) => {
+        const [key, label, on] = BOW_OPTS[i];
+        return row(label, hint, toggle(on(), () => toggleBow(key)));
+      }), h('p', { class: 'hint', text: 'Sem arcada escrita na partitura, a direção é uma sugestão calculada. A quantidade de arco é sempre sugestão: siga o seu professor.' })),
       section('🎯', 'Validação',
         row('Tolerância de afinação', 'Quantos cents de erro ainda contam como certo.', segmented([[25, '±25'], [40, '±40'], [50, '±50']], cfg.tol ?? 40, (v) => update({ tol: Number(v) }))),
         row('Rigor do tempo', 'Quão perto do pulso você precisa tocar.', segmented([['easy', 'Leve'], ['normal', 'Normal'], ['hard', 'Exigente']], cfg.rigor, (v) => update({ rigor: v })))),
@@ -1043,13 +1106,14 @@ export function mountSong(root, { defaults, remount }) {
     Object.assign(cfg, patch);
     persist();
     if (patch.offset !== undefined && profile) saveProfile(profile.key, { offset: patch.offset });
-    if (idKey in patch || 'songRange' in patch || 'songVolume' in patch || 'songVoices' in patch || 'songMode' in patch) buildQuick();
+    if (idKey in patch || 'songRange' in patch || 'songVolume' in patch || 'songVoices' in patch || 'songMode' in patch) paintQuick();
     paintTabs();
     buildSettings();
     if ('songTempo' in patch && patch.songTempo === 0) tempoSlider.set?.(tempo());
     newView();
   }
 
+  window.addEventListener('resize', fitRows);
   const resizeObs = new ResizeObserver(() => {
     const w = Math.round(staff.clientWidth);
     if (run || !w || w === lastW) return;
@@ -1061,7 +1125,7 @@ export function mountSong(root, { defaults, remount }) {
 
   setInstrument(vbank());
   drawMic();
-  buildQuick();
+  paintQuick();
   paintTabs();
   buildSettings();
   newView();
@@ -1079,6 +1143,7 @@ export function mountSong(root, { defaults, remount }) {
     navigator.mediaDevices?.removeEventListener?.('devicechange', onDevChange);
     document.removeEventListener('keydown', onKey);
     resizeObs.disconnect();
+    window.removeEventListener('resize', fitRows);
     root.classList.remove('wide');
   };
 }
