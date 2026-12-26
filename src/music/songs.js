@@ -184,6 +184,29 @@ const AN_BARS = [
 const ANDANTINO_PIANO = { rh: AN_BARS.map((b) => b.rh).join(' | '), lh: AN_BARS.map((b) => b.lh).join(' | ') };
 
 // ---- catálogo ------------------------------------------------------------------------------------------------
+// Hunters' Chorus (Weber): compassos reaproveitados (a 1ª parte, a parte repetida e as duas casas finais, escritas por extenso)
+const HC_GABC = '(G4s A4s/0 B4s/1 C5s/2)';
+const HC_BAGA = '(B4s/1 A4s/0 G4s/3 A4s/0)';
+const HC_A = [
+  `G4q/3^d ${HC_GABC}`, 'D5q/3 B4e/1 B4e', '(A4e/0 D5e/3) A4e D5e', '(B4s/1 C5s/2 B4s A4s/0) G4e/3^u D4e/0^u',
+  `G4q/3^d ${HC_GABC}`, 'D5q/3 B4e/1 B4e', '(A4e/0 D5e/3) C#5e/2 E5e/0', 'D5q/3 re A4e/0^u',
+  'B4q/1 B4e B4e', 'G4q/3 G4e G4e', 'C5q/2 C5e C5e', 'A4q/0^u re A4e^u',
+  'B4q/1 B4e B4e', 'C5q/2 B4e/1 B4e', `A4q/0 ${HC_BAGA}`, 'B4q/1 G4e/3^u G4e^u',
+  'B4q/1 B4e B4e', '(D5e/3 C5e/2) B4e/1 B4e', `${HC_BAGA} B4e/1^u A4e/0^u`, 'G4q/3 re D4e^u',
+  'D4e/0 D4s D4s D4e/0 D4s D4s', 'D4e/0 D4s D4s D4e/0 D4s D4s',
+];
+const HC_A_H = ['G', 'G', 'D', 'D', 'G', 'G', 'D', 'D', 'G', 'G', 'D', 'D', 'G', 'G', 'D', 'G', 'G', 'G', 'D', 'G', 'G', 'D'];
+const HC_B = [
+  'G4q/3^d D4e/0 B4e/1', 'G4q/3^u D4e/0 B4e/1',
+  '(D5s/3^d C5s/2) A4e/0 (D5s^d C5s) A4e', '(D5s/3^d C5s/2) A4e/0 (D5s^d C5s) A4e',
+  'G4q/3 D4e/0 B4e/1', 'G4q/3 D4e/0 B4e/1',
+  '(D5s/3 C5s/2) A4e/0 (D5s C5s) A4e', '(D5s/3 C5s/2) A4e/0 (D5s C5s) A4e',
+  'B4e/1 G4s/3 B4s/1 D5q/3', 'B4e/1 G4s/3 B4s/1 D5q/3',
+];
+const HC_B_H = ['G', 'G', 'D', 'D', 'G', 'G', 'D', 'D', 'G', 'G'];
+const HC_C1 = ['B4e/1 G4s/3 G4s G4e B4e/1', 'A4q./0 re'];
+const HC_C2 = ['B4e/1 G4s/3 G4s G4e^u G4e^u', 'G4q/3 rq']; // a última pausa completa o compasso (com a anacruse do início somam um compasso)
+
 const DEFS = [
   {
     id: 'song-of-the-wind',
@@ -496,6 +519,23 @@ const DEFS = [
       '(B4e C5e D5e E5e) D5q D5q | G5h D5h | C5q B4q (A4q. G4e) | G4h. rq',
     ].join(' | '),
     harmony: ['G', 'G', 'D', 'D', 'G', 'G', 'D', 'G', 'G', 'D', 'D', 'D', 'Em', 'Em', 'D', 'D', 'G', 'G', 'D', 'D', 'G', 'G', 'D', 'G'],
+  },
+  {
+    id: 'hunters-chorus',
+    volume: 2,
+    title: "Hunters' Chorus",
+    pt: 'Coro dos Caçadores (Weber)',
+    origin: 'C. M. von Weber, O Franco-Atirador (domínio público); melodia, dedos e arcadas transcritos de uma partitura para violino, confira com ela. A repetição está escrita por extenso (1ª e 2ª casas); acentos e staccato da partitura não aparecem',
+    level: 3,
+    keyN: 1, // Sol maior: 1 sustenido
+    meter: [2, 4],
+    tempo: 96,
+    tags: ['1ª posição', 'anacruse', 'semicolcheias', 'legato', 'Sol maior', 'arcadas', 'dinâmica'],
+    notation: [
+      'zq ze D4e/0^u', // anacruse
+      ...HC_A, ...HC_B, ...HC_C1, ...HC_B, ...HC_C2,
+    ].join(' | '),
+    harmony: ['D', ...HC_A_H, ...HC_B_H, 'G', 'D', ...HC_B_H, 'G', 'G'],
   },
   {
     id: 'andante-sol',
