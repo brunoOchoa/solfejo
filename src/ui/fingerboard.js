@@ -4,15 +4,7 @@
 import { h } from '../dom.js';
 import { pitchClassName } from '../music/theory.js';
 import { VIOLIN_STRINGS, placeNote, stringFraction } from '../music/fingering.js';
-import { bowAt } from '../music/bowing.js';
-
-const NS = 'http://www.w3.org/2000/svg';
-const sv = (tag, attrs = {}, text = null) => {
-  const e = document.createElementNS(NS, tag);
-  Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v));
-  if (text != null) e.textContent = text;
-  return e;
-};
+import { sv, createViolinScene } from './violin3d.js';
 
 const X0 = 60; // pestana
 const X1 = 640; // fim do braço (a corda continua até o cavalete, fora do desenho)
@@ -24,14 +16,6 @@ const NUT_Y = [190, 164, 138, 112]; // Sol, Ré, Lá, Mi na pestana (26 px entre
 const BR_Y = [232, 180, 128, 76]; // ... e no fim do braço
 const xOf = (cents) => X0 + K * stringFraction(cents);
 const yAt = (si, x) => NUT_Y[si] + (BR_Y[si] - NUT_Y[si]) * ((x - X0) / (X1 - X0));
-// Com o arco, o desenho é encurtado (não está em escala): o braço termina logo depois da 1ª posição e o cavalete vem em seguida.
-const END_X = 430; // fim do braço nesse modo
-const BOW_X = 462; // onde o arco cruza as cordas
-const BRIDGE_X = 500;
-const BOW_W = 512;
-const BOW_VY = 70; // e o quadro é mais justo em cima e embaixo
-const BOW_VH = 170;
-const BOW_LEN = 300; // comprimento desenhado do arco: curto, para o movimento caber no quadro
 const FINGER_DOTS = [2, 4, 5, 7]; // semitons onde costumam ficar os dedos na 1ª posição
 
 /** midi (pode ser fracionário) → { x, y, string, finger } na posição pedida, ou null se estiver abaixo do Sol grave. flat: escrita com bemol. */
@@ -54,7 +38,10 @@ export function createFingerboard({ position = '1' } = {}) {
   let nextMidi = null;
   let names = new Map(); // nome de cada nota como está na pauta (MIDI → nome); sem isso valeria sempre o nome com sustenido
   const nameOf = (m) => names.get(Math.round(m)) ?? pitchClassName(m);
-  const spotOf = (m) => spot(m, cfg.position, nameOf(m).includes('♭')); // o dedo segue a grafia da pauta (Mi♭ = 4º dedo, Ré♯ = 3º)
+  const spotOf = (m) => { // o dedo segue a grafia da pauta (Mi♭ = 4º dedo, Ré♯ = 3º)
+    const sp = spot(m, cfg.position, nameOf(m).includes('♭'));
+    return sp && scene ? { ...sp, ...scene.place(sp.string, (m - VIOLIN_STRINGS.midis[sp.string]) * 100) } : sp;
+  };
   let scale = []; // notas da escala mostradas no braço o tempo todo (guiado e metrônomo)
   let liveAct = [];
   let scaleNow = new Set(); // notas que já têm nome desenhado (escala ou fantasmas)
@@ -70,10 +57,14 @@ export function createFingerboard({ position = '1' } = {}) {
   const svg = sv('svg', {
     viewBox: `${VX0} ${VY0} ${520 - VX0} ${VH}`, class: 'fb-svg', role: 'img', 'aria-label': 'Braço do violino com a nota-alvo e o ponto onde você está tocando',
   });
-  const el = h('div', { class: 'pgraph fb' }, h('div', { class: 'pg-readout' }, noteEl, centsEl), svg, msg);
+  const base = sv('svg', { class: 'fb-base', 'aria-hidden': 'true' }); // o violino em 3D fica parado numa camada própria: só o arco e as notas são redesenhados
+  base.style.display = 'none';
+  const el = h('div', { class: 'pgraph fb' }, h('div', { class: 'pg-readout' }, noteEl, centsEl), h('div', { class: 'fb-stack' }, base, svg), msg);
 
   // ---- camada fixa: braço, cordas, marcas ----
-  svg.append(
+  const flat = sv('g');
+  svg.append(flat);
+  flat.append(
     sv('polygon', { points: '60,92 640,50 640,258 60,208', class: 'fb-board' }),
     sv('rect', { x: 52, y: 88, width: 8, height: 124, rx: 2, class: 'fb-nut' }),
   );
@@ -83,55 +74,24 @@ export function createFingerboard({ position = '1' } = {}) {
       const big = FINGER_DOTS.includes(s);
       return sv('circle', { cx: x, cy: yAt(i, x), r: big ? 3 : 1.6, class: big ? 'fb-tick big' : 'fb-tick' });
     });
-    svg.append(...dots);
+    flat.append(...dots);
   }
   VIOLIN_STRINGS.names.forEach((name, i) => {
-    svg.append(
+    flat.append(
       sv('line', {
         x1: X0, y1: NUT_Y[i], x2: X1, y2: BR_Y[i], class: 'fb-string', 'stroke-width': 1 + (3 - i) * 0.25,
       }),
       sv('text', { x: 28, y: NUT_Y[i] + 4, class: 'fb-name', 'text-anchor': 'middle' }, name),
     );
   });
-  svg.append(sv('text', { x: 56, y: 232, class: 'fb-cap', 'text-anchor': 'middle' }, 'pestana'));
+  flat.append(sv('text', { x: 56, y: 232, class: 'fb-cap', 'text-anchor': 'middle' }, 'pestana'));
   const capEnd = sv('text', { x: 440, y: 262, class: 'fb-cap', 'text-anchor': 'end' }, 'rumo ao cavalete →');
-  svg.append(capEnd);
+  flat.append(capEnd);
 
-  // ---- arco sobre a corda (opcional): o desenho segue até o cavalete e o arco cruza a corda da nota ----
-  // Visto de cima com a pestana à esquerda, a mão do arco fica do lado da corda Mi (no alto): o talão é a ponta de cima.
-  const bowG = sv('g', { class: 'fb-bow' });
-  bowG.style.display = 'none';
-  const lit = sv('line', { class: 'fb-bow-string', x1: X0, x2: BRIDGE_X });
-  const stick = sv('g');
-  const bowSeg = sv('line', { x1: 0, x2: 0, class: 'fb-bow-seg' });
-  stick.append(
-    sv('line', { x1: 0, y1: 0, x2: 0, y2: BOW_LEN, class: 'fb-bow-hair' }),
-    sv('path', { d: `M14,-6 Q7,${BOW_LEN / 2} 13,${BOW_LEN} L2,${BOW_LEN + 5}`, class: 'fb-bow-stick' }),
-    sv('rect', { x: -5, y: -28, width: 25, height: 30, rx: 4, class: 'fb-bow-frog' }),
-    bowSeg,
-  );
-  const touch = sv('circle', { cx: BOW_X, r: 8, class: 'fb-bow-dot' });
-  bowG.append(
-    sv('rect', { x: END_X, y: 0, width: 400, height: 400, class: 'fb-off' }), // cobre o resto do braço
-    ...[0, 1, 2, 3].map((i) => sv('line', { x1: END_X, y1: yAt(i, END_X), x2: BRIDGE_X, y2: yAt(i, BRIDGE_X), class: 'fb-string', 'stroke-width': 1 + (3 - i) * 0.25 })),
-    sv('rect', { x: BRIDGE_X - 4, y: yAt(3, BRIDGE_X) - 14, width: 8, height: yAt(0, BRIDGE_X) - yAt(3, BRIDGE_X) + 28, rx: 4, class: 'fb-bridge' }),
-    lit, stick, touch,
-  );
-  svg.append(bowG);
+  let scene = null; // violino em 3D no lugar do braço plano (setView)
+  let zoom = 1; // marcas maiores quando o desenho 3D fica pequeno na tela
   let bowOn = false;
-  let bowStroke = null;
-  function placeBow(s, string, u) {
-    bowStroke = s;
-    for (const x of [lit, stick, touch]) x.style.display = s ? '' : 'none';
-    if (!s) return;
-    const y = yAt(string, BOW_X);
-    bowG.setAttribute('class', `fb-bow ${s.down ? 'bow-down' : 'bow-up'}`);
-    lit.setAttribute('y1', NUT_Y[string]); lit.setAttribute('y2', yAt(string, BRIDGE_X));
-    touch.setAttribute('cy', y);
-    bowSeg.setAttribute('y1', s.from * BOW_LEN); bowSeg.setAttribute('y2', s.to * BOW_LEN);
-    // cada corda pede uma inclinação do braço direito: o arco gira um pouco de uma para outra
-    stick.setAttribute('transform', `translate(${BOW_X},${y}) rotate(${(string - 1.5) * 3}) translate(0,${(-bowAt(s, u) * BOW_LEN).toFixed(1)})`);
-  }
+  let bowArgs = [null, 0, 0];
 
   const layer = sv('g');
   const cursor = sv('g', { class: 'fb-cursor' });
@@ -145,18 +105,20 @@ export function createFingerboard({ position = '1' } = {}) {
   const ghost = (midi, { cls, label = true, r = 9 }) => {
     const sp = spotOf(midi);
     if (!sp) return;
-    const g = sv('g', { class: cls });
+    const g = sv('g', { class: cls, transform: `translate(${sp.x.toFixed(1)},${sp.y.toFixed(1)}) scale(${zoom.toFixed(2)})` });
     const key = Math.round(midi);
-    g.append(sv('circle', { cx: sp.x, cy: sp.y, r, class: 'fb-gc' }));
-    g.append(sv('text', {
-      x: sp.x, y: sp.y + 4, class: 'fb-finger', 'text-anchor': 'middle',
-    }, sp.finger));
+    g.append(sv('circle', { r, class: 'fb-gc' }), sv('text', { y: 4, class: 'fb-finger', 'text-anchor': 'middle' }, sp.finger));
     // o nome aparece uma vez só: não na corda solta (o nome da corda está à esquerda) e não repetido no alvo/próxima, que ficam sobre a escala
     const dup = !cls.includes('fb-ghost') && scaleNow.has(key);
-    if (label && sp.finger !== 0 && !dup) {
+    const target = cls.includes('fb-target');
+    const hot = hotNow.has(key) && (scene ? target : cls.includes('fb-ghost'));
+    // no 3D as cordas ficam juntas: só a nota da vez leva nome, e por cima de tudo
+    if (label && sp.finger !== 0 && (scene ? target : !dup)) {
       // o círculo do alvo pulsa (cresce ~16%) e tem contorno grosso: o nome sobe mais, para ficar acima dele e não coberto
       const gap = cls.includes('fb-target') ? Math.ceil(r * 0.2) + 9 : cls.includes('fb-next') ? 8 : 5;
-      g.append(sv('text', { x: sp.x, y: sp.y - r - gap, class: `fb-note${hotNow.has(key) && cls.includes('fb-ghost') ? ' hot' : ''}`, 'text-anchor': 'middle' }, nameOf(midi)));
+      // na visão do violinista as cordas sobem na tela: o nome vai ao lado, para não cobrir o dedo de trás
+      const at = scene?.nameSide ? { x: 19, y: 4, 'text-anchor': 'start' } : { y: -r - gap, 'text-anchor': 'middle' };
+      g.append(sv('text', { ...at, class: `fb-note${hot ? ' hot' : ''}` }, nameOf(midi)));
     }
     layer.append(g);
     return g;
@@ -171,13 +133,13 @@ export function createFingerboard({ position = '1' } = {}) {
 
   let vbW = 520;
   function fit(midis) {
-    if (bowOn) return; // com o arco o enquadramento é fixo (1ª posição)
+    if (scene) return; // no 3D o enquadramento é fixo
     let maxX = 0;
     midis.forEach((m) => { const sp = spotOf(m); if (sp) maxX = Math.max(maxX, sp.x); });
     const want = Math.max(520, Math.min(680, maxX + 90));
     if (want > vbW) {
       vbW = want;
-      svg.setAttribute('viewBox', `${VX0} ${bowOn ? BOW_VY : VY0} ${vbW - VX0} ${bowOn ? BOW_VH : VH}`);
+      svg.setAttribute('viewBox', `${VX0} ${VY0} ${vbW - VX0} ${VH}`);
       capEnd.setAttribute('x', vbW - 20);
     }
   }
@@ -218,7 +180,7 @@ export function createFingerboard({ position = '1' } = {}) {
     const sp = fresh ? spotOf(last.midi) : null;
     if (sp) {
       cursor.style.opacity = '1';
-      cursor.style.transform = `translate(${sp.x}px, ${sp.y}px)`;
+      cursor.style.transform = `translate(${sp.x}px, ${sp.y}px) scale(${zoom})`;
       // cor: compara com o alvo mais próximo (alvo atual ou nota da escala)
       const pool = cfg.nearest ? all : act.map((t) => t.midi);
       let best = null;
@@ -246,6 +208,18 @@ export function createFingerboard({ position = '1' } = {}) {
     }
   }
 
+  /** no 3D, números e letras crescem quando o desenho está pequeno na tela (celular) */
+  function measure() {
+    const r = svg.getBoundingClientRect();
+    const px = scene && r.width ? Math.min(r.width / scene.box[2], r.height / scene.box[3]) : 1;
+    const k = Math.max(1, Math.min(1.5, 0.85 / px));
+    const z = scene ? scene.marker * k : 1;
+    scene?.setZoom(k);
+    if (Math.abs(z - zoom) > 0.01) { zoom = z; sig = ''; }
+  }
+  const sizeObs = new ResizeObserver(measure);
+  sizeObs.observe(svg);
+
   const timer = setInterval(render, 50);
   render();
 
@@ -265,16 +239,28 @@ export function createFingerboard({ position = '1' } = {}) {
     reset() {
       last = null; markers = []; nextMidi = null; sig = '';
     },
-    /** mostra ou esconde o arco sobre a corda */
-    setBowVisible(on) { bowOn = !!on; bowG.style.display = on ? '' : 'none'; capEnd.style.display = on ? 'none' : ''; if (!bowStroke) placeBow(null); this.resetView(); },
+    /** visão do braço: 'above' (inclinado de cima), 'eye' (olho do violinista) ou null (plano) */
+    setView(name) {
+      scene?.moving.remove();
+      scene = name ? createViolinScene(name) : null;
+      flat.style.display = scene ? 'none' : '';
+      svg.classList.toggle('fb-3d', !!scene);
+      base.style.display = scene ? '' : 'none';
+      base.replaceChildren(...(scene ? [scene.base] : []));
+      if (scene) { svg.insertBefore(scene.moving, layer); base.setAttribute('viewBox', scene.box.map((v) => Math.round(v)).join(' ')); scene.showBow(bowOn); scene.setBow(...bowArgs); }
+      this.resetView();
+      measure();
+    },
+    /** mostra ou esconde o arco sobre a corda (só nas visões em 3D) */
+    setBowVisible(on) { bowOn = !!on; scene?.showBow(bowOn); scene?.setBow(...bowArgs); },
     /** golpe atual, corda (0 = Sol … 3 = Mi) e fração percorrida */
-    setBow(s, string, u) { placeBow(s, string, u); },
+    setBow(...a) { bowArgs = a; scene?.setBow(...a); },
     resetView() {
-      vbW = bowOn ? BOW_W + VX0 : 520;
-      svg.setAttribute('viewBox', `${VX0} ${bowOn ? BOW_VY : VY0} ${vbW - VX0} ${bowOn ? BOW_VH : VH}`);
+      vbW = 520;
+      svg.setAttribute('viewBox', scene ? scene.box.map((v) => Math.round(v)).join(' ') : `${VX0} ${VY0} ${vbW - VX0} ${VH}`);
       capEnd.setAttribute('x', 440);
       sig = '';
     },
-    destroy() { clearInterval(timer); },
+    destroy() { clearInterval(timer); sizeObs.disconnect(); },
   };
 }

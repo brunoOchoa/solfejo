@@ -142,6 +142,9 @@ export function mountSong(root, { defaults, remount }) {
     ['bowString', 'Arco na corda', bowShown.string, 'O arco cruzando a corda que está sendo tocada'],
     ['bowRibbon', 'Faixa na pauta', bowShown.ribbon, 'Barra sob as notas de cada arcada: cheia para baixo, vazada para cima'],
   ];
+  // visão do braço: duas câmeras do mesmo violino, trocadas na hora, sem parar a música
+  const VIEWS = [['above', 'De cima', 'Violino inclinado, visto um pouco acima do ombro: os dedos ficam maiores'], ['eye', 'Do violinista', 'O que você vê com o violino no queixo, olhando para a esquerda']];
+  const boardView = () => (cfg.boardView === 'eye' ? 'eye' : 'above');
   let bowing = null; // arcadas da música aberta
   let bowSong = null;
   const bowPlan = () => { const s = song(); if (bowSong !== s) { bowSong = s; bowing = planBowing(s.events, s.barBeats); } return bowing; };
@@ -273,7 +276,9 @@ export function mountSong(root, { defaults, remount }) {
   } }, '🎼 Opções');
   const bowPills = () => h('div', { class: 'bow-pills', role: 'group', 'aria-label': 'Mostrar o arco' }, BOW_OPTS.map(([key, label, , title]) =>
     h('button', { type: 'button', class: 'btn onoff bow-pill', 'data-bow': key, title, onclick: () => toggleBow(key) }, label)));
-  const boardHost = h('div', { class: 'graph-host' }, board.el, h('div', { class: 'bow-panel' }, bowText, bowPills()));
+  const viewPills = () => h('div', { class: 'seg mini view-pills', role: 'group', 'aria-label': 'Visão do violino' }, VIEWS.map(([id, label, title]) =>
+    h('button', { type: 'button', class: 'seg-btn', 'data-view': id, title, onclick: () => setView(id) }, label)));
+  const boardHost = h('div', { class: 'graph-host' }, board.el, h('div', { class: 'bow-panel' }, bowText, viewPills(), bowPills()));
   const legend = h('p', { class: 'bow-legend' },
     h('span', {}, h('i', { class: 'bow-down' }), '⊓ arco para baixo'), h('span', {}, h('i', { class: 'bow-up' }), 'V arco para cima'),
     h('span', { text: '1 barra = 1 golpe de arco (as notas dela saem juntas)' }));
@@ -328,12 +333,22 @@ export function mountSong(root, { defaults, remount }) {
     paintBow();
     buildSettings();
   }
+  function setView(id) {
+    if (id === boardView()) return;
+    cfg.boardView = id;
+    persist();
+    paintBow();
+    buildSettings();
+  }
   let bowStringOn = null;
+  let viewOn = null;
   let bowTold = null; // golpe já escrito no texto
   function paintBow() {
     boardHost.classList.toggle('no-bow', !bowShown.string());
     staff.classList.toggle('no-ribbon', !bowShown.ribbon());
     legend.hidden = !bowShown.ribbon();
+    if (viewOn !== boardView()) { viewOn = boardView(); board.setView(viewOn); boardHost.dataset.view = viewOn; }
+    root.querySelectorAll('.view-pills .seg-btn').forEach((b) => { const on = b.dataset.view === viewOn; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
     if (bowStringOn !== bowShown.string()) { bowStringOn = bowShown.string(); board.setBowVisible(bowStringOn); }
     root.querySelectorAll('.bow-pill').forEach((b) => { const on = BOW_OPTS.find(([k]) => k === b.dataset.bow)[2](); b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
     fitRows();
@@ -372,7 +387,7 @@ export function mountSong(root, { defaults, remount }) {
     const vb = svg?.viewBox?.baseVal;
     return svg && vb?.width ? (ctrl.rowH * svg.clientWidth) / vb.width : 0;
   };
-  const BOARD_MIN = 170; // altura mínima do desenho do braço no computador
+  const boardMin = () => (boardView() === 'eye' ? 215 : 170); // altura mínima do violino no computador (na visão do violinista os dedos ficam longe: pede mais)
   let rowsShown = 2;
   function fitRows() {
     const px = ctrl ? rowPx() : 0;
@@ -380,12 +395,13 @@ export function mountSong(root, { defaults, remount }) {
     rowsShown = 2;
     if (!narrow()) {
       const side = window.innerWidth > 960; // até 960 px o braço e o painel ficam um sob o outro
-      const board0 = cfg.showBoard === false ? 0 : BOARD_MIN;
+      const min = boardMin();
+      const board0 = cfg.showBoard === false ? 0 : min;
       const other = side ? (board0 ? board0 + 20 : liveCard.offsetHeight) + 29 : liveCard.offsetHeight + board0 + 80;
       const free = window.innerHeight - (staff.getBoundingClientRect().top + window.scrollY) - other - (legend.hidden ? 0 : legend.offsetHeight + 12);
       rowsShown = Math.max(2, Math.min(5, Math.floor(free / px)));
       // o que sobra de altura vai para o braço
-      boardHost.style.setProperty('--fb-h', `${Math.round(Math.max(BOARD_MIN, Math.min(270, BOARD_MIN + free - px * Math.min(rowsShown, ctrl.rows))))}px`);
+      boardHost.style.setProperty('--fb-h', `${Math.round(Math.max(min, Math.min(300, min + free - px * Math.min(rowsShown, ctrl.rows))))}px`);
     }
     staff.style.maxHeight = ctrl.rows <= rowsShown ? 'none' : `${Math.round(px * rowsShown)}px`;
   }
@@ -1036,7 +1052,7 @@ export function mountSong(root, { defaults, remount }) {
     paint();
     return f;
   }
-  const bowField = () => { const f = field('Mostrar o arco', bowPills()); f.classList.add('bow-field'); return f; };
+  const bowField = () => { const f = field('Visão do violino e arco', h('div', { class: 'bow-opts' }, viewPills(), bowPills())); f.classList.add('bow-field'); return f; };
   function buildQuick() {
     rows.set(
       [
@@ -1083,7 +1099,7 @@ export function mountSong(root, { defaults, remount }) {
         row('Mostrar o braço do violino', 'Desligue para ver só a pauta, bem maior, como numa partitura de verdade.', toggle(cfg.showBoard !== false, (v) => update({ showBoard: v }))),
         row('Mostrar o dedo sobre a nota', 'O número do dedo (0 = corda solta), como nos livros de iniciante.', toggle(cfg.songFingers, (v) => update({ songFingers: v }))),
         row('Mostrar o nome das notas', 'Esconda para treinar a leitura sem “colar”.', toggle(cfg.songNames, (v) => update({ songNames: v })))),
-      section('🎻', 'Arco', ...[['O arco cruzando a corda que está sendo tocada, perto do cavalete.', 0], ['Uma barra sob as notas de cada arcada: cheia para baixo, vazada para cima.', 1]].map(([hint, i]) => {
+      section('🎻', 'Violino e arco', row('Visão do violino', 'De cima: dedos maiores. Do violinista: como você vê com o violino no queixo.', segmented(VIEWS, boardView(), setView)), ...[['O arco cruzando a corda que está sendo tocada, perto do cavalete.', 0], ['Uma barra sob as notas de cada arcada: cheia para baixo, vazada para cima.', 1]].map(([hint, i]) => {
         const [key, label, on] = BOW_OPTS[i];
         return row(label, hint, toggle(on(), () => toggleBow(key)));
       }), h('p', { class: 'hint', text: 'Sem arcada escrita na partitura, a direção é uma sugestão calculada. A quantidade de arco é sempre sugestão: siga o seu professor.' })),

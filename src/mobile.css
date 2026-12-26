@@ -131,7 +131,10 @@
 
 /* músicas no celular: as opções do arco ficam em "Opções"; a moldura mostra só o braço com o arco e o texto */
 @media (max-width: 760px) {
-  .bow-panel .bow-pills { display: none; }
+  .bow-panel .bow-pills, .bow-panel .view-pills { display: none; }
+  .song-grid .staff-card .graph-host .fb-3d { height: 160px; }
+  .song-grid .staff-card .graph-host[data-view='eye'] .fb-3d { height: 190px; }
+  .bow-field .view-pills .seg-btn { flex: 1; min-height: 40px; }
   .bow-field { display: grid; grid-column: 1 / -1; width: 100%; }
   .bow-field .bow-pills { flex-wrap: nowrap; }
   .bow-field .bow-pill { flex: 1 1 auto; width: auto; min-height: 40px; }
