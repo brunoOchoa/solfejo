@@ -14,16 +14,16 @@ export const sv = (tag, attrs = {}, text = null) => {
 /** Câmeras. eye/to: de onde e para onde olha; roll: inclinação da cabeça; keys: pontos que têm de aparecer; size: escala do desenho. */
 export const VIOLIN_VIEWS = {
   above: { // de cima e de longe: o violino inteiro, da voluta ao fim do corpo
-    eye: [235, -330, 640], to: [150, 0, 0], roll: -0.06, size: 620, pad: [14, 26, 24, 14],
-    keys: [[-104, -14, -14], [-104, 14, -14], [150, 86, -24], [330, 104, -24], [330, -104, -24], [398, 0, -24]], nameX: -27, nameSpread: 1.35, marker: 1.25, nameSide: false,
+    eye: [235, -330, 640], to: [150, 0, 0], roll: -0.06, size: 620, pad: [6, 26, 24, 14],
+    keys: [[-138, -14, -22], [-138, 14, -22], [-74, 74, -14], [150, 86, -24], [330, 104, -24], [330, -104, -24], [398, 0, -24]], nameX: 168, marker: 1.25, nameSide: false,
   },
   aboveNear: { // a mesma visão no celular: mais perto, senão os números ficam pequenos demais
     eye: [235, -270, 470], to: [125, 0, 0], roll: -0.09, size: 560, pad: [16, 6, 4, 22],
-    keys: [[-44, 0, -10], [0, 32, 0], [290, -58, 0], [290, 58, 0]], nameX: -27, nameSpread: 1.3, marker: 1.25, nameSide: false,
+    keys: [[-44, 0, -10], [0, 32, 0], [290, -58, 0], [290, 58, 0]], nameX: 168, marker: 1.25, nameSide: false,
   },
   eye: { // o que se vê com o violino no queixo, olhando para a esquerda
     eye: [400, -70, 330], to: [90, 14, 0], roll: -0.2, size: 330, pad: [20, 60, 8, 60],
-    keys: [[-16, -26, 0], [-10, 30, 0], [250, -40, -10], [250, 40, 14]], nameX: -15, nameSpread: 1.8, marker: 0.95, nameSide: true,
+    keys: [[-16, -26, 0], [-10, 30, 0], [250, -40, -10], [250, 40, 14]], nameX: 168, marker: 0.95, nameSide: true,
   },
 };
 
@@ -125,6 +125,7 @@ export function createViolinScene(which) {
   const defs = sv('defs');
   const gradient = (id, tag, at, stops) => { const g = sv(tag, { id: `${wood}-${id}`, ...at }); g.append(...stops.map(([o, c, a = 1]) => sv('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }))); defs.append(g); };
   gradient('top', 'radialGradient', { cx: 0.48, cy: 0.42, r: 0.62 }, [[0, '#d9602f'], [0.5, '#bb4523'], [0.82, '#8f2c17'], [1, '#5e190d']]);
+  gradient('head', 'radialGradient', { cx: 0.5, cy: 0.45, r: 0.7 }, [[0, '#cf5a30'], [0.6, '#aa3e20'], [1, '#742310']]);
   gradient('peg', 'radialGradient', { cx: 0.38, cy: 0.3, r: 0.8 }, [[0, '#b09a86'], [0.5, '#75604f'], [1, '#3b2d24']]);
   gradient('ebony', 'radialGradient', { cx: 0.4, cy: 0.3, r: 0.9 }, [[0, '#6a5a50'], [0.45, '#352b27'], [1, '#171210']]);
   const fill = (id) => `url(#${wood}-${id})`;
@@ -164,22 +165,61 @@ export function createViolinScene(which) {
       const ink = { fill: '#1d0905', stroke: '#1d0905', 'stroke-width': 0.8, 'stroke-linejoin': 'round' };
       el.push(poly(on([...edge(1), ...edge(-1).reverse()], -22), ink), poly(on(eye(c[0], 4), -22), ink), poly(on(eye(c[c.length - 1], 4.8), -22), ink));
     });
-    // ---- cravelhal, cravelhas de cabeça redonda, voluta e braço ----
+    // ---- cabeça: voluta, caixa das cravelhas (aberta, com as cordas dentro) e quatro cravelhas alternadas ----
+    const hz = (x) => -4 + x * 0.13; // a cabeça cai para trás
+    const both = (half, dz = 0) => [...half.map(([x, y]) => [x, y, hz(x) + dz]), ...half.slice().reverse().map(([x, y]) => [x, -y, hz(x) + dz])];
+    const edge = { stroke: '#3a1208', 'stroke-width': 1.3, 'stroke-linejoin': 'round' };
+    const boxHalf = smooth([[-2, 23], [-14, 24], [-34, 26], [-56, 24], [-74, 19], [-88, 15]], 3);
+    const slot = smooth([[-9, 10], [-30, 12.5], [-56, 11.5], [-76, 8], [-82, 4]], 3);
+    const curl = smooth([[-80, 26], [-86, 21.5], [-98, 19], [-116, 16.5], [-130, 13], [-136, 10]], 3);
+    const disc = (x, y, rx, ry, z) => span(0, 19, 19).map((k) => [x + rx * Math.cos(k * 0.3307), y + ry * Math.sin(k * 0.3307), hz(x) + z]);
     el.push(
-      poly([[-6, -halfW(0) * 0.86, -4], [-6, halfW(0) * 0.86, -4], [-40, 23, -10], [-80, 13, -16], [-80, -13, -16], [-40, -23, -10]], { fill: '#8a2f18', stroke: '#3a1509', 'stroke-width': 1.5, 'stroke-linejoin': 'round' }),
-      poly([[-10, -halfW(0) * 0.45, -3], [-10, halfW(0) * 0.45, -3], [-68, 6, -13], [-68, -6, -13]], { fill: '#1f0a06' }),
+      poly(both(curl, -13), { fill: '#4a160a', ...edge }),
+      poly(both(boxHalf, -15), { fill: '#5a1c0d', ...edge }),
     );
-    [[-20, 1], [-32, -1], [-46, 1], [-58, -1]].forEach(([x, s]) => {
-      const c = p([x, s * 50, -10]);
+    // rolinhos da voluta, um de cada lado
+    [-1, 1].forEach((s) => el.push(
+      poly([[-120, s * 12, hz(-120) - 5], [-118, s * 30, hz(-118) - 5], [-98, s * 30, hz(-98) - 5], [-96, s * 14, hz(-96) - 5]], { fill: '#8c2f17', ...edge }),
+      poly(disc(-108, s * 31, 10.5, 5, -5), { fill: '#b9492a', ...edge }),
+      poly(disc(-108, s * 32, 5, 2.4, -4), { fill: '#7a2511', stroke: '#3a1208', 'stroke-width': 0.8 }),
+    ));
+    el.push(
+      poly(both(boxHalf), { fill: fill('head'), ...edge }),
+      poly(both(slot, 0.5), { fill: '#1c0a06', stroke: '#5a1c0d', 'stroke-width': 1.2 }),
+    );
+    const PEGS = [[-22, -1], [-58, -1], [-74, 1], [-38, 1]]; // Sol, Ré, Lá, Mi
+    PEGS.forEach(([x, s], i) => {
+      const at = (y, z = -3) => [x, s * y, hz(x) + z];
+      const w = (v) => mm([x, 0, 0], v);
+      const wound = s * [5, 2.5, 2.5, 5][i];
       el.push(
-        line([[x, s * -16, -10], [x, s * 42, -10]], { stroke: '#4a3a30', 'stroke-width': mm([x, 0, 0], 4) }),
-        line([[x, s * 36, -10], [x, s * 38, -10]], { stroke: '#8d7766', 'stroke-width': mm([x, 0, 0], 7), 'stroke-linecap': 'butt' }),
-        sv('ellipse', { cx: c[0].toFixed(1), cy: c[1].toFixed(1), rx: (c[2] * 9.5).toFixed(1), ry: (c[2] * 8).toFixed(1), fill: fill('peg'), stroke: '#2c211a', 'stroke-width': 1 }),
+        line([at(-29), at(47)], { stroke: '#4d3c30', 'stroke-width': w(6.4), 'stroke-linecap': 'butt' }),
+        line([at(-28.5, -2), at(46, -2)], { stroke: '#8f7a68', 'stroke-width': w(2.2), 'stroke-linecap': 'butt' }),
+        line([[x, wound - 2.6, hz(x)], [x, wound + 2.6, hz(x)]], { stroke: '#b5aca0', 'stroke-width': w(6.6), 'stroke-linecap': 'butt' }),
+        line([onString(i, 0), [x + 2, wound, hz(x) + 1]], { stroke: '#cfcac2', 'stroke-width': 1.4 }),
       );
     });
-    // voluta: o rolo no meio e uma orelha enrolada de cada lado
-    el.push(poly([[-76, -13, -14], [-76, 13, -14], [-104, 10, -18], [-104, -10, -18]], { fill: '#a63c20', stroke: '#3a1509', 'stroke-width': 1.5 }));
-    [-1, 1].forEach((s) => { const c = p([-92, s * 15, -16]); const at = { cx: c[0].toFixed(1), cy: c[1].toFixed(1) }; el.push(sv('circle', { ...at, r: (c[2] * 9).toFixed(1), fill: '#a63c20', stroke: '#3a1509', 'stroke-width': 1.5 }), sv('circle', { ...at, r: (c[2] * 4).toFixed(1), fill: '#6b1f10', stroke: '#3a1509' })); });
+    // paredes da caixa por cima das hastes: elas entram de um lado e saem do outro
+    [-1, 1].forEach((s) => el.push(
+      poly([...boxHalf.map(([x, y]) => [x, s * y, hz(x) + 1]), ...slot.slice().reverse().map(([x, y]) => [x, s * Math.max(y, 7), hz(x) + 1])], { fill: fill('head'), stroke: '#5a1c0d', 'stroke-width': 0.8, 'stroke-linejoin': 'round' }),
+    ));
+    PEGS.forEach(([x, s]) => {
+      const w = (v) => mm([x, 0, 0], v);
+      const ring = (y, len, v, c) => line([[x, s * y, hz(x) - 3], [x, s * (y + len), hz(x) - 3]], { stroke: c, 'stroke-width': w(v), 'stroke-linecap': 'butt' });
+      el.push(
+        ring(35, 3, 10, '#6d5a4b'), ring(42, 5, 9, '#5c4a3d'),
+        poly(disc(x, s * 59, 12.5, 14, -5), { fill: '#2c211a' }),
+        poly(disc(x, s * 59, 12.5, 14, -2), { fill: fill('peg'), stroke: '#33271f', 'stroke-width': 1 }),
+        poly(disc(x, s * 60, 8, 9.5, -1.5), { fill: '#fff', opacity: 0.07 }),
+      );
+    });
+    // voluta: base que abre em dois bicos e sobe afinando, com os dois frisos do rolo
+    el.push(
+      poly(both(curl, 1), { fill: fill('head'), ...edge }),
+      ...[-1, 1].map((s) => line(curl.map(([x, y]) => [x, s * y * 0.42, hz(x) + 1.5]), { stroke: '#6b1f0e', 'stroke-width': mm([-100, 0, 0], 1.6) })),
+      line([[-88, 0, hz(-88) + 2], [-132, 0, hz(-132) + 2]], { stroke: '#f0875a', 'stroke-width': mm([-100, 0, 0], 3), opacity: 0.5 }),
+      ...[-1, 1].map((s) => line([[-84, s * 17, hz(-84) + 1.5], [-100, s * 13.5, hz(-100) + 1.5], [-126, s * 10, hz(-126) + 1.5]], { stroke: '#f0875a', 'stroke-width': mm([-100, 0, 0], 1.6), opacity: 0.35 })),
+    );
     const e0 = boardZ(0, halfW(0));
     const e1 = boardZ(END, halfW(END));
     el.push(
@@ -212,7 +252,7 @@ export function createViolinScene(which) {
       const a = [onString(i, 0), onString(i, BRIDGE)];
       el.push(line(a, { stroke: '#000', 'stroke-width': 3 + (3 - i) * 0.5, opacity: 0.35, transform: 'translate(1,2)' }), line([a[1], [real([290, 0])[0], (i - 1.5) * 13, 3]], { stroke: '#c9c3bb', 'stroke-width': 1.6, opacity: 0.8 }), line(a, { class: 'v3-string', 'stroke-width': 1.5 + (3 - i) * 0.45 }));
     });
-    names = VIOLIN_STRINGS.names.map((t, i) => { const g = sv('g', {}); g.append(sv('text', { y: 4, class: 'fb-name v3-name', 'text-anchor': 'middle' }, t)); g.at = p([view.nameX, strY(i, 0) * view.nameSpread, 2]); g.setAttribute('transform', nameAt(g)); return g; });
+    names = VIOLIN_STRINGS.names.map((t, i) => { const g = sv('g', {}); g.append(sv('text', { y: 4, class: 'fb-name v3-name', 'text-anchor': 'middle' }, t)); g.at = p([view.nameX, strY(i, view.nameX), 8]); g.setAttribute('transform', nameAt(g)); return g; });
     return [...el, ...names];
   }
   const parts = draw();
@@ -238,7 +278,7 @@ export function createViolinScene(which) {
   const touch = part('circle', { class: 'v3-touch', mm: 4.4 });
   const arrowA = part('path', { class: 'v3-case', 'stroke-width': 8 });
   const arrowB = part('path', { class: 'v3-arrow', 'stroke-width': 4 });
-  const lit = sv('polyline', { class: 'v3-lit', fill: 'none' }); // a corda que está tocando
+  const lit = sv('path', { class: 'v3-lit', fill: 'none' }); // a corda que está tocando
   const moving = sv('g', {});
   moving.append(lit, bow);
   paintWidths();
@@ -257,7 +297,8 @@ export function createViolinScene(which) {
     bow.classList.toggle('bow-up', !down);
     const C = onString(string, BOW_X);
     const near = Math.round(string);
-    lit.setAttribute('points', pts([onString(near, 0), onString(near, BRIDGE)]));
+    const l = (x) => S(onString(near, x));
+    lit.setAttribute('d', `M${l(0)}L${l(view.nameX - 14)}M${l(view.nameX + 14)}L${l(BRIDGE)}`); // com um vão para o nome da corda
     lit.style.opacity = touch.style.opacity = (1 - lift).toFixed(2);
     const tilt = between([0.28, 0.1, -0.1, -0.28], string); // cada corda pede uma altura do braço direito
     const d = [0, Math.cos(tilt), Math.sin(tilt)];
