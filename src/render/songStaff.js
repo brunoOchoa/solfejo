@@ -16,7 +16,7 @@ const codeOf = (beats) => (CODE.find(([b]) => Math.abs(b - beats) < 1e-9) ?? [0,
 
 /**
  * Desenha a música em `el`. Retorna o controle: setActive(idx), setGrades(mapa idx → nota), clear(), rowOf(idx).
- * opts: names (nome sob a nota), fingers (dedo sobre a nota), bowing (planBowing: faixa colorida sob cada arcada).
+ * opts: names (nome sob a nota), fingers (dedo sobre a nota), bowing (planBowing: um sinal ⊓ ou V por golpe de arco).
  */
 export function renderSong(el, song, { names = true, fingers = true, big = false, details = false, bowing = null } = {}) {
   el.innerHTML = '';
@@ -33,11 +33,22 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
   const perRow = Math.ceil(song.bars / rows); // equilibra: evita uma última linha com um compasso só
   const hasTrip = song.events.some((e) => Math.abs(e.beats - 1 / 3) < 1e-9);
   const tripUp = hasTrip && fingers ? 14 : 0; // com tercinas o "3" fica acima da pauta: os dedos sobem para não bater nele
-  const hasBow = fingers && song.events.some((e) => e.bow);
-  const bowUp = hasBow ? 14 : 0; // as arcadas (⊓ e V) ficam acima dos dedos, como nas partituras
-  const top = 12 + (fingers ? tripUp + bowUp : 8); // margem acima da pauta; os dedos ficam a ~24 px da 1ª linha, então o espaço branco acima é pequeno
-  // altura de cada linha: tudo o que pertence a ela (dedos, pauta, nomes, detalhes) cabe dentro, para a janela de duas linhas cortar exatamente entre elas
-  const rowH = top + 84 + (names ? 46 + (hasTrip ? 24 : 0) : hasTrip ? 26 : 14) + (bowing ? (names ? 6 : 22) : 0) + (details ? 22 : 0); // bowing: faixa das arcadas; details: espaço para cents/ms sob cada nota
+  // sinais do arco: um por golpe, colado no dedo da 1ª nota dele. Sem o plano das arcadas (tela Escrever), só os que estão escritos
+  const markOf = new Map(); // idx → { down, i: golpe, sug: não está na partitura }
+  if (bowing) bowing.strokes.forEach((s, i) => markOf.set(s.notes[0], { down: s.down, i, sug: !song.events[s.notes[0]].bow }));
+  else if (fingers) song.events.forEach((e) => { if (e.bow && !e.rest) markOf.set(e.idx, { down: e.bow === 'd', i: -1, sug: false }); });
+  // altura de cada linha: só o que a música usa. Os dedos sobem com as notas agudas e os nomes descem com as graves (5 px por grau)
+  const degreeOf = (e) => { const [n, o] = vexKey(e.pitch).split('/'); return Number(o) * 7 + 'cdefgab'.indexOf(n[0].toLowerCase()); };
+  const heads = song.events.filter((e) => !e.rest && !e.hidden);
+  const degrees = heads.map(degreeOf);
+  const nameGap = (idx) => ((song.slurs ?? []).some(([a, z]) => idx >= a && idx <= z) ? 28 : 20); // nome sob nota grave: mais longe só se houver ligadura no meio
+  const over = (Math.max(38, ...degrees) - 38) * 5; // acima da 5ª linha (Fá)
+  const under = (gap) => Math.max(0, ...heads.map((e) => Math.max(0, 30 - degreeOf(e)) * 5 + gap(e.idx))); // abaixo da 1ª linha (Mi)
+  const fingerUp = Math.max(26, Math.min(40, over + 20)) + tripUp;
+  const headroom = Math.max(over + 8, fingers || markOf.size ? fingerUp : 0) + (fingers ? 11 : 0) + (markOf.size ? 11 : 0);
+  const top = Math.max(4, headroom + 6 - 40); // o VexFlow já deixa 40 px acima da 1ª linha
+  const footroom = names ? Math.max(36 + (hasTrip ? 22 : 0), under(nameGap)) + 7 : Math.max(hasTrip ? 30 : 26, under(() => 14));
+  const rowH = top + 80 + footroom + (details ? 22 : 0); // details: espaço para cents/ms sob cada nota
   const height = rows * rowH + 20;
 
   const renderer = new Renderer(el, Renderer.Backends.SVG);
@@ -50,8 +61,8 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
   const rowBox = new Map(); // linha → { top, bottom, end } para a barra de posição
 
   let noteStart0 = null;
+  const strokeEls = new Map(); // golpe → sinal e ligadura dele (acendem juntos)
   const rowNames = []; // por linha: nomes das notas para a linha fixa
-  const lowY = []; // por linha: cabeça de nota mais baixa (a faixa das arcadas fica abaixo dela quando não há nomes)
   const nameY = new Map(); // idx → y da linha de nomes (os detalhes de cents/ms ficam abaixo)
   song.measures.forEach((m, b) => {
     const row = Math.floor(b / perRow);
@@ -110,11 +121,12 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
       if (cx != null && Number.isFinite(cx)) xOf.set(evs[i].idx, cx);
       // dedo: numa altura fixa acima da pauta (não acompanha a nota, para não bater na ligadura); só sobe quando a nota é aguda, para ficar acima
       // das linhas suplementares dela em vez de ficar riscado por elas. Letra maior, em negrito, com um contorno da cor do fundo.
-      if (fingers && !evs[i].rest && !evs[i].hidden && cx != null && evs[i].finger != null) {
-        const line0 = stave.getYForLine(0);
-        let headY = line0;
-        try { headY = n.getYs()[0]; } catch { /* sem posição: usa a altura fixa */ }
-        const fy = Math.max(line0 - 40, Math.min(line0 - 26, headY - 20)) - tripUp;
+      const line0 = stave.getYForLine(0);
+      let headY = line0;
+      try { headY = n.getYs()[0]; } catch { /* sem posição: usa a altura fixa */ }
+      const fy = Math.max(line0 - 40, Math.min(line0 - 26, headY - 20)) - tripUp;
+      const hasFinger = fingers && !evs[i].rest && !evs[i].hidden && evs[i].finger != null;
+      if (hasFinger && cx != null) {
         const light = effectiveTheme() === 'light';
         const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
         t.setAttribute('x', cx); t.setAttribute('y', fy);
@@ -123,21 +135,20 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
         t.textContent = String(evs[i].finger);
         el.querySelector('svg').appendChild(t);
       }
-      // arcada: ⊓ = arco para baixo, V = para cima; acima da nota (e do dedo), como nas partituras de violino
-      if (fingers && evs[i].bow && !evs[i].rest && cx != null) {
-        const by = stave.getYForLine(0) - 54 - tripUp; // linha de base do símbolo
-        const light = effectiveTheme() === 'light';
+      // sinal do arco: ⊓ = para baixo, V = para cima; logo acima do dedo, como nas partituras de violino
+      const mark = markOf.get(evs[i].idx);
+      if (mark && cx != null) {
+        const by = fy - (hasFinger ? 14 : 0); // linha de base do sinal
         const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        p.setAttribute('d', evs[i].bow === 'd' ? `M${cx - 4.5},${by} V${by - 8} H${cx + 4.5} V${by}` : `M${cx - 4},${by - 10} L${cx},${by} L${cx + 4},${by - 10}`);
-        p.setAttribute('class', 'bow-mark');
-        p.setAttribute('style', `fill:none;stroke:${light ? '#2b2622' : '#e8ecf4'};stroke-width:2px;stroke-linecap:round;stroke-linejoin:round`);
+        p.setAttribute('d', mark.down ? `M${cx - 3.5},${by} V${by - 6} H${cx + 3.5} V${by}` : `M${cx - 3},${by - 7} L${cx},${by} L${cx + 3},${by - 7}`);
+        p.setAttribute('class', `bow-mark ${mark.down ? 'bow-down' : 'bow-up'}${mark.sug ? ' sug' : ''}`);
         const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
-        title.textContent = evs[i].bow === 'd' ? 'arco para baixo' : 'arco para cima';
+        title.textContent = `arco para ${mark.down ? 'baixo' : 'cima'}${mark.sug ? ' (sugestão)' : ''}`;
         p.appendChild(title);
         el.querySelector('svg').appendChild(p);
+        strokeEls.set(mark.i, [p]);
       }
-      if (!evs[i].rest) lowY[row] = Math.max(lowY[row] ?? 0, n.getYs()[0]);
-      if (names && !evs[i].rest && cx != null) (rowNames[row] ??= []).push({ x: cx, headY: n.getYs()[0], text: noteName(evs[i].pitch), idx: evs[i].idx });
+      if (names && !evs[i].rest && cx != null) (rowNames[row] ??= []).push({ x: cx, headY: n.getYs()[0], text: noteName(evs[i].pitch), idx: evs[i].idx, gap: nameGap(evs[i].idx) });
     });
     rowBox.set(row, { top: stave.getYForLine(0) - 16, bottom: stave.getYForLine(4) + 16, end: x + w - 6 });
     // ligaduras (legato) que começam e terminam neste compasso; o arco fica do lado oposto às hastes
@@ -158,6 +169,8 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
       const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
       path.setAttribute('d', d);
       path.setAttribute('class', 'slur');
+      const stroke = bowing?.strokeOf.get(a);
+      if (stroke != null) { path.classList.add(bowing.strokes[stroke].down ? 'bow-down' : 'bow-up'); strokeEls.get(stroke)?.push(path); }
       el.querySelector('svg').appendChild(path);
     });
   });
@@ -185,27 +198,6 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
     const base = drawNameRow(el.querySelector('svg'), items, rowBox.get(r).bottom - 16 + (hasTrip ? 22 : 0)); // com tercinas o "3" fica sob a barra: os nomes descem um pouco
     items.forEach((i) => nameY.set(i.idx, base));
   });
-
-  // faixa das arcadas: uma barra por golpe, do começo ao fim da ligadura. Para baixo é cheia; para cima, vazada (não depende só da cor)
-  const strokeEls = new Map();
-  const ribbonY = (r) => (names && rowNames[r]?.length ? nameY.get(rowNames[r][0].idx) + 6 : Math.max(rowBox.get(r).bottom + 8, (lowY[r] ?? 0) + 14));
-  if (bowing) {
-    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    g.setAttribute('class', 'bow-ribbon');
-    bowing.strokes.forEach((s, i) => {
-      const byRow = new Map(); // a ligadura pode passar de uma linha para a outra
-      s.notes.forEach((idx) => { const r = rowOfIdx.get(idx); const x = xOf.get(idx); if (x != null) byRow.set(r, [...(byRow.get(r) ?? []), x]); });
-      strokeEls.set(i, [...byRow].map(([r, xs]) => {
-        const b = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-        const x0 = Math.min(...xs) - 9;
-        b.setAttribute('x', x0); b.setAttribute('y', ribbonY(r)); b.setAttribute('width', Math.max(...xs) + 9 - x0); b.setAttribute('height', 4.5); b.setAttribute('rx', 2.25);
-        b.setAttribute('class', s.down ? 'bow-down' : 'bow-up');
-        g.appendChild(b);
-        return b;
-      }));
-    });
-    el.querySelector('svg').appendChild(g);
-  }
 
   el.style.removeProperty('width');
   const svg = el.querySelector('svg');
@@ -271,7 +263,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
       if (idx >= 0) paint(idx, colorOf(idx));
       if (idx >= 0) place(idx, 0, true, wait); else ph.style.display = 'none';
     },
-    /** acende a arcada atual na faixa */
+    /** acende o sinal (e a ligadura) do golpe atual */
     setStroke(i) {
       if (i === strokeNow) return;
       strokeEls.get(strokeNow)?.forEach((b) => b.classList.remove('on'));
@@ -315,7 +307,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
         try { bb = g.getBBox(); hb = g.querySelector(':scope > .vf-notehead')?.getBBox() ?? bb; } catch { return; }
         const cx = hb.x + hb.width / 2;
         const headY = staveNoteOf.get(Number(k))?.getYs?.()[0] ?? (hb.y + hb.height / 2);
-        const low = (bowing ? 8 : 0) + (nameY.has(Number(k)) ? nameY.get(Number(k)) + 4 : bowing ? ribbonY(rowOfIdx.get(Number(k))) : headY + 14); // abaixo da linha de nomes, se houver
+        const low = (nameY.has(Number(k)) ? nameY.get(Number(k)) + 4 : headY + 14); // abaixo da linha de nomes, se houver
         const y = low + 10;
         if (d.cents == null) { txt(cx, y, '—', GRADE_COLOR.none); return; }
         const a = Math.abs(d.cents);

@@ -37,6 +37,7 @@ import { load, save, recordSession } from '../storage.js';
 import { hit } from '../ui/fx.js';
 import { instrumentField } from './singShared.js';
 import { createPracticeNav } from '../ui/practiceNav.js';
+import { isLite } from '../perf.js';
 import {
   createPracticeBar, createExerciseRows, iconButton, micGroup, staffOnlyButton, kbd, narrow } from '../ui/practiceBar.js';
 
@@ -137,10 +138,10 @@ export function mountSong(root, { defaults, remount }) {
   const bowDir = h('b', { class: 'bw-dir' });
   const bowAmt = h('span', { class: 'bw-amt' });
   const bowText = h('div', { class: 'bw-text' }, bowDir, bowAmt);
-  const bowShown = { string: () => cfg.bowString ?? true, ribbon: () => cfg.bowRibbon ?? true };
+  const bowShown = { string: () => cfg.bowString ?? true, marks: () => cfg.bowMarks ?? true };
   const BOW_OPTS = [
     ['bowString', 'Arco na corda', bowShown.string, 'O arco cruzando a corda que está sendo tocada'],
-    ['bowRibbon', 'Faixa na pauta', bowShown.ribbon, 'Barra sob as notas de cada arcada: cheia para baixo, vazada para cima'],
+    ['bowMarks', 'Sinais coloridos', bowShown.marks, 'Um sinal ⊓ ou V em cada golpe de arco; o golpe de agora acende'],
   ];
   // visão do braço: duas câmeras do mesmo violino, trocadas na hora, sem parar a música
   const VIEWS = [['above', 'De cima', 'Violino inclinado, visto um pouco acima do ombro: os dedos ficam maiores'], ['eye', 'Do violinista', 'O que você vê com o violino no queixo, olhando para a esquerda']];
@@ -280,8 +281,8 @@ export function mountSong(root, { defaults, remount }) {
     h('button', { type: 'button', class: 'seg-btn', 'data-view': id, title, onclick: () => setView(id) }, label)));
   const boardHost = h('div', { class: 'graph-host' }, board.el, h('div', { class: 'bow-panel' }, bowText, viewPills(), bowPills()));
   const legend = h('p', { class: 'bow-legend' },
-    h('span', {}, h('i', { class: 'bow-down' }), '⊓ arco para baixo'), h('span', {}, h('i', { class: 'bow-up' }), 'V arco para cima'),
-    h('span', { text: '1 barra = 1 golpe de arco (as notas dela saem juntas)' }));
+    h('span', {}, h('b', { class: 'bow-down', text: '⊓' }), ' arco para baixo'), h('span', {}, h('b', { class: 'bow-up', text: 'V' }), ' arco para cima'),
+    h('span', { text: 'mais apagado = sugestão' }));
   const staffCard = h('section', { class: 'card staff-card song-card' }, chips, staff, legend, boardHost);
   const liveCard = h('section', { class: 'card live' },
     h('div', { class: 'live-top' }, badge.el, h('div', { class: 'live-info' }, status)),
@@ -345,9 +346,9 @@ export function mountSong(root, { defaults, remount }) {
   let bowTold = null; // golpe já escrito no texto
   function paintBow() {
     boardHost.classList.toggle('no-bow', !bowShown.string());
-    staff.classList.toggle('no-ribbon', !bowShown.ribbon());
-    legend.hidden = !bowShown.ribbon();
-    if (viewOn !== boardView()) { viewOn = boardView(); board.setView(viewOn); boardHost.dataset.view = viewOn; }
+    staff.classList.toggle('no-marks', !bowShown.marks());
+    legend.hidden = !bowShown.marks();
+    if (viewOn !== boardView()) { const first = !viewOn; viewOn = boardView(); board.setView(viewOn, { animate: !first && !reduceMotion() && !isLite() }); boardHost.dataset.view = viewOn; }
     root.querySelectorAll('.view-pills .seg-btn').forEach((b) => { const on = b.dataset.view === viewOn; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
     if (bowStringOn !== bowShown.string()) { bowStringOn = bowShown.string(); board.setBowVisible(bowStringOn); }
     root.querySelectorAll('.bow-pill').forEach((b) => { const on = BOW_OPTS.find(([k]) => k === b.dataset.bow)[2](); b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
@@ -1099,7 +1100,7 @@ export function mountSong(root, { defaults, remount }) {
         row('Mostrar o braço do violino', 'Desligue para ver só a pauta, bem maior, como numa partitura de verdade.', toggle(cfg.showBoard !== false, (v) => update({ showBoard: v }))),
         row('Mostrar o dedo sobre a nota', 'O número do dedo (0 = corda solta), como nos livros de iniciante.', toggle(cfg.songFingers, (v) => update({ songFingers: v }))),
         row('Mostrar o nome das notas', 'Esconda para treinar a leitura sem “colar”.', toggle(cfg.songNames, (v) => update({ songNames: v })))),
-      section('🎻', 'Violino e arco', row('Visão do violino', 'De cima: dedos maiores. Do violinista: como você vê com o violino no queixo.', segmented(VIEWS, boardView(), setView)), ...[['O arco cruzando a corda que está sendo tocada, perto do cavalete.', 0], ['Uma barra sob as notas de cada arcada: cheia para baixo, vazada para cima.', 1]].map(([hint, i]) => {
+      section('🎻', 'Violino e arco', row('Visão do violino', 'De cima: dedos maiores. Do violinista: como você vê com o violino no queixo.', segmented(VIEWS, boardView(), setView)), ...[['O arco cruzando a corda que está sendo tocada, perto do cavalete.', 0], ['Um sinal ⊓ ou V em cada golpe, com a cor do sentido; o golpe de agora acende. Desligado, ficam só os sinais escritos na partitura.', 1]].map(([hint, i]) => {
         const [key, label, on] = BOW_OPTS[i];
         return row(label, hint, toggle(on(), () => toggleBow(key)));
       }), h('p', { class: 'hint', text: 'Sem arcada escrita na partitura, a direção é uma sugestão calculada. A quantidade de arco é sempre sugestão: siga o seu professor.' })),

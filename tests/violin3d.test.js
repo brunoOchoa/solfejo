@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { projector, VIOLIN_VIEWS } from '../src/ui/violin3d.js';
+import { projector, mixView, VIOLIN_VIEWS } from '../src/ui/violin3d.js';
 
 for (const [name, view] of Object.entries(VIOLIN_VIEWS)) {
   const { p, box } = projector(view);
@@ -19,4 +19,15 @@ for (const [name, view] of Object.entries(VIOLIN_VIEWS)) {
 test('perspectiva: na visão do violinista o cavalete está mais perto que a pestana', () => {
   const { p } = projector(VIOLIN_VIEWS.eye);
   assert.ok(p([242, 0, 0])[2] > p([0, 0, 0])[2] * 1.3);
+});
+
+test('troca de visão: começa e termina nas câmeras certas e no meio nada espelha nem some', () => {
+  const { above, eye } = VIOLIN_VIEWS;
+  assert.deepEqual(mixView(above, eye, 0), above);
+  assert.deepEqual(projector(mixView(above, eye, 1)).box.map(Math.round), projector(eye).box.map(Math.round));
+  for (let t = 0.1; t < 1; t += 0.1) {
+    const { p, box } = projector(mixView(above, eye, t));
+    assert.ok(box.every(Number.isFinite) && box[2] > 100 && box[3] > 100);
+    assert.ok(p([242, 30, 0])[0] > p([242, -30, 0])[0]);
+  }
 });

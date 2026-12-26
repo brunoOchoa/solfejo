@@ -120,9 +120,10 @@ estouro; com uma pasta, grava os WAV para ouvir.
 
 **Movimento do arco** (Músicas e Exercícios): `src/music/bowing.js` junta as notas em arcadas e calcula direção, quantidade e região do arco.
 As marcas ⊓ e V da partitura mandam; sem elas, a direção é uma sugestão (primeiro tempo para baixo, anacruse para cima, depois alterna). A quantidade
-é sempre sugestão. São dois visuais, cada um com o seu liga/desliga: *Arco na corda* (`src/ui/violin3d.js`) e *Faixa na pauta*
+é sempre sugestão. São dois visuais, cada um com o seu liga/desliga: *Arco na corda* (`src/ui/violin3d.js`) e *Sinais coloridos*
 (`src/render/songStaff.js`). O microfone não percebe a direção do arco: o desenho mostra o que fazer, não corrige.
-O violino é uma peça só em 3D (`src/ui/violin3d.js`) vista por duas câmeras: *De cima* (padrão, dedos maiores) e *Do violinista* (com o violino no queixo).
+O violino é uma peça só em 3D (`src/ui/violin3d.js`) vista por duas câmeras: *De cima* (padrão, dedos maiores) e *Do violinista* (com o violino no queixo). Na troca, a câmera passeia de uma à outra (`mixView`).
+Na pauta, cada golpe tem o seu ⊓ ou V junto do dedo: a cor é o sentido, mais apagado é sugestão, e o golpe de agora acende com a ligadura dele.
 
 ## Estrutura
 

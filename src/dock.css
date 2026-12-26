@@ -101,8 +101,7 @@
 .bw-text { display: flex; flex-wrap: wrap; justify-content: center; text-align: center; column-gap: var(--s-2); font-size: .84rem; color: var(--muted); min-height: 1.4em; }
 .bow-legend { display: flex; flex-wrap: wrap; gap: 2px var(--s-4); margin: 0; font-size: .76rem; line-height: 1.35; color: var(--muted); --bow-d: var(--warn); --bow-u: var(--brand-2); }
 .bow-legend[hidden] { display: none; }
-.bow-legend i { display: inline-block; width: 24px; height: 7px; margin-right: 6px; border: 1.5px solid var(--bow); border-radius: 4px; vertical-align: 1px; }
-.bow-legend i.bow-down { background: var(--bow); }
+.bow-legend b { color: var(--bow); }
 .bw-dir { color: var(--bow); }
 .no-bow .bw-text { display: none; }
 .bow-pills { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -120,15 +119,22 @@
 .fb-base { position: absolute; inset: 0; width: 100%; height: 100%; will-change: transform; }
 .fb-3d { position: relative; background: none !important; }
 .v3-name { font-size: 13px; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
+/* contorno do trecho do arco e da seta: separa a cor deles da madeira nos temas escuros e claros */
+.v3-case { stroke: #14090a; opacity: .75; }
+[data-theme='light'] .v3-case { stroke: #fff; opacity: .95; }
 .v3-seg, .v3-arrow { stroke: var(--bow); }
 .v3-touch { fill: #0b0d1a !important; stroke: var(--bow); stroke-width: 4; }
 .view-pills .seg-btn { font-size: .74rem; padding: 4px 9px; min-height: 28px; white-space: nowrap; }
 .bow-opts { display: grid; gap: 6px; }
-.staff .bow-ribbon rect { fill: var(--bow); stroke: var(--bow); stroke-width: 1.3; opacity: .7; }
-.staff .bow-ribbon rect.bow-up { fill: transparent; }
-.staff .bow-ribbon rect.on { opacity: 1; stroke-width: 3; }
-.staff .bow-ribbon rect.bow-up.on { fill: var(--bow); }
-.staff.no-ribbon .bow-ribbon { display: none; }
+/* sinais do arco na pauta: a cor é o sentido, mais apagado é sugestão, e o golpe de agora cresce e acende a ligadura dele */
+.staff svg .bow-mark { fill: none; stroke: var(--bow); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transform-box: fill-box; transform-origin: 50% 100%; transition: transform .12s ease-out; }
+.staff svg .bow-mark.sug { opacity: .6; }
+.staff svg .bow-mark.on { opacity: 1; stroke-width: 2.2; transform: scale(1.35); }
+.staff:not(.no-marks) svg .slur.on { fill: var(--bow) !important; stroke: var(--bow) !important; }
+.staff.no-marks svg .bow-mark, .staff:not(.song-staff) svg .bow-mark { stroke: var(--text); }
+.staff.no-marks svg .bow-mark.sug { display: none; }
+.staff.no-marks svg .bow-mark.on { stroke-width: 1.8; transform: none; }
+@media (prefers-reduced-motion: reduce) { .staff svg .bow-mark { transition: none; } }
 @media (min-width: 761px) {
   .song-grid .staff-card:not(.no-board) .graph-host { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: var(--s-3); align-items: center; }
   .inst-grid.song-grid .staff-card .graph-host .fb-svg { height: var(--fb-h, 170px); max-height: none; }
