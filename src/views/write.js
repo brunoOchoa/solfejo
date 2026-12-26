@@ -3,7 +3,7 @@ import { COUNT_BEATS } from '../count.js';
 import { h, select, isFormTarget } from '../dom.js';
 import { Mic } from '../music/mic.js';
 import { INSTRUMENT_PROFILES } from '../music/instrument.js';
-import { getCtx, scheduleClick, scheduleFreq, stopAll, outputLatencyMs, loadBank } from '../music/audio.js';
+import { getCtx, scheduleClick, scheduleFreq, stopAll, outputLatencyMs, loadBank, enqueue } from '../music/audio.js';
 import { transcribe, toNotation } from '../music/transcribe.js';
 import { shiftPitch, toRest, toNote, shorter, longer, moveToNextBar, addBar, removeLastBar } from '../music/scoreEdit.js';
 import { buildSong } from '../music/songs.js';
@@ -269,7 +269,10 @@ export function mountWrite(root) {
     if (!song || run) { btnPlay.textContent = '▶ Ouvir'; return; }
     const b = beatMs() / 1000;
     const t0 = c.currentTime + 0.35;
-    song.events.forEach((e) => { if (!e.rest) scheduleFreq(midiHz(e.midi), t0 + e.startBeat * b, e.beats * b * 0.97, { bank, gain: 0.4, kind: 'inst' }); });
+    enqueue(song.events.filter((e) => !e.rest).map((e) => {
+      const run = (t, d) => scheduleFreq(midiHz(e.midi), t, d, { bank, gain: 0.4, kind: 'inst' });
+      return { at: t0 + e.startBeat * b, dur: e.beats * b * 0.97, voice: 'main', run };
+    }));
     const total = song.bars * song.barBeats;
     play = { raf: 0, end: t0 + total * b + 0.3 };
     btnPlay.textContent = '■ Parar';

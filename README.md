@@ -112,6 +112,12 @@ instrumento, coloque as amostras em outra pasta e registre em `src/music/audio.j
 
 Créditos: Salamander Grand Piano, de Alexander Holm, licença CC-BY 3.0. Violino (`public/samples/violin-solo`): VSCO 2 Community Edition, de Versilian Studios, domínio público (CC0). Violino SSO (`violin-sso-v` e `violin-sso-n`): Sonatina Symphonic Orchestra, licença Creative Commons Sampling Plus 1.0. Violão de nylon (`public/samples/guitar`): coleção tonejs-instruments, de Nicholas Brosowsky, licença CC-BY 3.0. Ao trocar o instrumento na aba Praticar, o som acompanha (dá para mudar em Ajustes › Som).
 
+**Som do violino.** Cada nota ligada continua a mesma arcada (sem ataque novo, com o vibrato seguindo) e se funde na anterior;
+arco novo tem um ataque curto. Os tempos são sempre proporcionais à nota (`src/music/bow.js`), para não haver corte em passagens
+rápidas, e as amostras são niveladas ao carregar. As músicas são agendadas aos poucos (`enqueue`) e mudam de andamento sem parar (`retime`), e a saída arredonda os picos em
+vez de estourar. `node scripts/violinEval.mjs [pasta]` renderiza músicas num Chrome e acusa notas com buraco, notas curtas fracas ou
+estouro; com uma pasta, grava os WAV para ouvir.
+
 ## Estrutura
 
 ```
