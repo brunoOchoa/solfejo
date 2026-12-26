@@ -5,6 +5,7 @@ import { planBow, heldLevel, sampleOffset, vibratoDepth, prepareSample, softClip
 
 let ctx = null;
 let scheduled = [];
+const startsAt = new WeakMap(); // nó → hora em que começa a soar (para desmarcar só o que ainda não começou)
 
 export function getCtx() {
   if (!ctx) {
@@ -168,6 +169,7 @@ function sampleVoice(name, freq, start, dur, kind = 'inst', legatoOpt, voiceKey 
   srcs.forEach(({ lg }) => lg.connect(g));
   for (const src of all) { src.start(start); src.stop(end + bank.release + 0.05); }
   scheduled.push(...all);
+  for (const o of all) startsAt.set(o, start);
   all[0].onended = () => {
     scheduled = scheduled.filter((o) => !all.includes(o));
   };
@@ -246,8 +248,11 @@ function bowVoice({ c, bank, srcs, g, prep, start, dur, legato, voiceKey, kind }
   g.connect(arc.out);
 
   const all = srcs.map((o) => o.src);
-  lastVs.set(voiceKey, { ...plan, ctx: c, g, gv, arc, srcs: all });
+  const rec = { ...plan, ctx: c, g, gv, arc, srcs: all };
+  lastVs.set(voiceKey, rec);
+  history.set(voiceKey, [...(prev ? history.get(voiceKey) ?? [] : []).filter((n) => n.end > c.currentTime - 1), rec]);
   scheduled.push(...all, ...extra);
+  for (const o of [...all, ...extra]) startsAt.set(o, plan.t0);
   all[0].onended = () => { scheduled = scheduled.filter((o) => !all.includes(o)); };
   if (extra.length) arc.lfo.onended = () => { scheduled = scheduled.filter((o) => o !== arc.lfo); };
   return true;
@@ -275,6 +280,7 @@ export function setVoiceOn(key, on, level) {
   if (b) b.node.gain.setTargetAtTime(on ? voiceLevel.get(key) ?? 1 : 0, b.ctx.currentTime, 0.03);
 }
 const lastVs = new Map(); // última nota de violino agendada em cada voz (para ligar as notas)
+const history = new Map(); // voz → notas recentes e já agendadas, em ordem (para mudar o andamento com a música tocando)
 
 // Saída geral: uma folga de volume (as proporções entre os sons não mudam) e uma curva que arredonda os picos em vez de estourar.
 const HEADROOM = 0.8;
@@ -430,7 +436,8 @@ function noiseBuffer(c) {
   }
   return noiseBuf;
 }
-function track(node) {
+function track(node, at) {
+  startsAt.set(node, at);
   scheduled.push(node);
   node.onended = () => { scheduled = scheduled.filter((o) => o !== node); };
 }
@@ -447,7 +454,7 @@ function noiseHit(c, at, { type = 'bandpass', freq, q = 1, gain = 1, attack = 0.
   src.connect(f).connect(g).connect(kindBus(c, 'click', false));
   src.start(at, Math.random() * 0.4);
   src.stop(at + dur + 0.03);
-  track(src);
+  track(src, at);
 }
 /** Golpe com altura (bloco, clave, bumbo, sino…): senoide/onda com queda de afinação opcional. */
 function toneHit(c, at, { freq, freqEnd = freq, type = 'sine', gain = 1, attack = 0.001, dur = 0.08, glide = 0.03 }) {
@@ -462,7 +469,7 @@ function toneHit(c, at, { freq, freqEnd = freq, type = 'sine', gain = 1, attack 
   o.connect(g).connect(kindBus(c, 'click', false));
   o.start(at);
   o.stop(at + dur + 0.03);
-  track(o);
+  track(o, at);
 }
 const hat = (c, at, gain, dur, freq = 7500) => noiseHit(c, at, { type: 'highpass', freq, q: 0.7, gain, dur });
 // Bumbo acústico: pancada do pedal na pele (estalo curto e surdo), corpo do tambor com pouca queda de afinação, "pof" de ar na caixa e ressonância da pele de baixo.
@@ -562,23 +569,65 @@ export function feedbackTick() {
 // é criado alguns segundos antes. A folga é grande de propósito: o navegador atrasa os timers quando a aba vai para o fundo.
 const AHEAD = 4;
 let queue = [];
+let fired = []; // já criados, mas que ainda podem ser refeitos se o andamento mudar
 let pumpTimer = 0;
 function pump() {
-  const until = getCtx().currentTime + AHEAD;
+  const now = getCtx().currentTime;
+  const until = now + AHEAD;
   let n = 0;
   while (n < queue.length && queue[n].at <= until) n++;
-  for (const it of queue.splice(0, n)) it.run();
+  const due = queue.splice(0, n);
+  for (const it of due) it.run(it.at, it.dur);
+  fired = [...fired.filter((it) => it.at > now - 1), ...due];
   if (!queue.length) { clearInterval(pumpTimer); pumpTimer = 0; }
 }
-/** Enfileira sons: [{ at (segundos do AudioContext), run }]. stopAll() esvazia a fila. */
+/**
+ * Enfileira sons: [{ at (segundos do AudioContext), dur, voice (voz do violino, se for uma), run(at, dur) }].
+ * stopAll() esvazia a fila; retime() muda o andamento do que falta.
+ */
 export function enqueue(items) {
   queue = [...queue, ...items].sort((a, b) => a.at - b.at); // em ordem: cada nota de violino precisa conhecer a anterior
   if (!pumpTimer) pumpTimer = setInterval(pump, 200);
   pump();
 }
 
+/**
+ * Muda o andamento da música enfileirada sem parar: a partir de `at`, todo intervalo passa a durar `ratio` vezes o que durava.
+ * A nota de violino que está soando não é atacada de novo, só ganha um fim novo; o que ainda não começou é refeito.
+ */
+export function retime(at, ratio) {
+  const map = (t) => at + (t - at) * ratio;
+  const after = new Map(); // voz → início da nota que está soando: só as seguintes são refeitas
+  const cancel = (nodes) => { for (const o of nodes) { try { o.stop(at); } catch { /* já parou */ } } };
+  for (const [key, notes] of history) {
+    const isOn = (n) => (n.xfade?.at ?? n.t0) <= at;
+    const cur = notes.findLast(isOn);
+    after.set(key, cur ? cur.start : -Infinity);
+    for (const n of notes) if (!isOn(n)) cancel(n.arc === cur?.arc || !n.arc.lfo ? n.srcs : [...n.srcs, n.arc.lfo]);
+    history.set(key, notes.filter(isOn));
+    if (!cur) { lastVs.delete(key); continue; }
+    lastVs.set(key, cur);
+    if (cur.end <= at) continue; // já estava em silêncio
+    const from = Math.max(at, cur.inEnd + 0.001); // nunca no meio da entrada da nota
+    cur.end = Math.max(from + 0.002, map(cur.end));
+    cur.g.gain.cancelScheduledValues(from); // desfaz o fim antigo e a troca com a próxima
+    cur.g.gain.setTargetAtTime(0, cur.end, cur.tau);
+    cur.arc.depth?.gain.cancelScheduledValues(Math.max(at, cur.t0 + 0.25));
+    const stopAt = cur.end + cur.tau * 7;
+    try { for (const o of cur.srcs) o.stop(stopAt); cur.arc.lfo?.stop(stopAt); } catch { /* já parou */ }
+  }
+  const bowed = new Set([...history.values()].flat().flatMap((n) => [...n.srcs, n.arc.lfo]));
+  cancel(scheduled.filter((o) => !bowed.has(o) && startsAt.get(o) >= at)); // piano e cliques que já soam terminam sozinhos
+  const redo = fired.filter((it) => (after.has(it.voice) ? it.at > after.get(it.voice) + 1e-6 : it.at >= at));
+  fired = fired.filter((it) => !redo.includes(it));
+  const later = [...redo, ...queue].map((it) => ({ ...it, at: Math.max(at, map(it.at)), dur: it.dur * ratio }));
+  queue = [];
+  enqueue(later);
+}
+
 export function stopAll() {
   queue = [];
+  fired = [];
   clearInterval(pumpTimer);
   pumpTimer = 0;
   for (const o of scheduled) {
@@ -590,6 +639,7 @@ export function stopAll() {
   }
   scheduled = [];
   lastVs.clear();
+  history.clear();
 }
 
 /** Latência de saída estimada em ms (para compensar a leitura de batidas). */

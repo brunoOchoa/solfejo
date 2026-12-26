@@ -15,7 +15,7 @@ import {
 } from '../music/instrument.js';
 import { HoldTracker } from '../music/smooth.js';
 import {
-  getCtx, scheduleClick, scheduleFreq, stopAll, loadBank, setInstrument, setVoiceOn, enqueue,
+  getCtx, scheduleClick, scheduleFreq, stopAll, loadBank, setInstrument, setVoiceOn, enqueue, retime,
 } from '../music/audio.js';
 import { createFingerboard } from '../ui/fingerboard.js';
 import { createTargetBadge } from '../ui/targetBadge.js';
@@ -414,7 +414,7 @@ export function mountSong(root, { defaults, remount }) {
     for (let bar = b0; bar <= b1; bar++) {
       for (let k = 0; k < s.barBeats; k++) {
         const at = t0 + ((bar - b0) * s.barBeats + k) * b;
-        if (withClick) queue.push({ at, run: () => scheduleClick(at, k === 0) });
+        if (withClick) queue.push({ at, dur: 0, run: (t) => scheduleClick(t, k === 0) });
       }
     }
     if (withPiano && s.piano) {
@@ -424,7 +424,7 @@ export function mountSong(root, { defaults, remount }) {
         if (e.bar < b0 || e.bar > b1 || (e.double && cfg.songMode === 'timed')) continue;
         const at = t0 + (e.startBeat - b0 * s.barBeats) * b;
         const gain = (e.hand === 'lh' ? 0.34 : 0.24) / Math.sqrt(e.midis.length);
-        e.midis.forEach((m) => queue.push({ at, run: () => scheduleFreq(midiHz(m), at, e.beats * b * (e.hand === 'lh' ? 1 : 0.95), { bank: 'piano', gain, kind: 'accomp' }) }));
+        e.midis.forEach((m) => queue.push({ at, dur: e.beats * b * (e.hand === 'lh' ? 1 : 0.95), run: (t, d) => scheduleFreq(midiHz(m), t, d, { bank: 'piano', gain, kind: 'accomp' }) }));
         const from = e.startBeat - b0 * s.barBeats;
         e.midis.forEach((m) => heard.push({ from, to: from + e.beats, midi: m }));
       }
@@ -437,7 +437,7 @@ export function mountSong(root, { defaults, remount }) {
       for (const e of song().voices[n]) {
         if (e.rest || e.bar < b0 || e.bar > b1) continue;
         const at = t0 + (e.startBeat - b0 * s.barBeats) * b;
-        queue.push({ at, run: () => scheduleFreq(midiHz(e.midi), at, e.beats * b, { bank: vbank(), gain: 0.3, kind: 'accomp', legato: !!e.legato, voice: `v${n}` }) });
+        queue.push({ at, dur: e.beats * b, voice: `v${n}`, run: (t, d) => scheduleFreq(midiHz(e.midi), t, d, { bank: vbank(), gain: 0.3, kind: 'accomp', legato: !!e.legato, voice: `v${n}` }) });
         if (!on.has(n)) continue;
         const from = e.startBeat - b0 * s.barBeats;
         heard.push({ from, to: from + e.beats, midi: e.midi });
@@ -457,8 +457,8 @@ export function mountSong(root, { defaults, remount }) {
     if (voice !== 'main') setVoiceOn(voice, meOn(), VOICE_LEVEL);
     // ligadura: a nota continua a mesma arcada; fora dela, arco novo que se funde com o fim da nota anterior
     enqueue(rangeEvents().filter((e) => !e.rest).map((e) => {
-      const at = t0 + e.startBeat * b;
-      return { at, run: () => scheduleFreq(midiHz(e.midi), at, e.beats * b, { bank: vbank(), gain, kind: 'melody', legato: !!e.legato, voice }) };
+      const run = (t, d) => scheduleFreq(midiHz(e.midi), t, d, { bank: vbank(), gain, kind: 'melody', legato: !!e.legato, voice });
+      return { at: t0 + e.startBeat * b, dur: e.beats * b, voice, run };
     }));
   }
 
@@ -507,6 +507,7 @@ export function mountSong(root, { defaults, remount }) {
   const countShow = (since) => { const k = Math.floor((performance.now() - vlat() - since) / beatMs()) + 1; return k < 1 ? '·' : countLabel(k); };
   const countBeats = () => COUNT_BEATS; // sempre "1, 2, 3" e começa, para exercícios e músicas
   const countLabel = (k) => String(k);
+  const scheduleCount = (t0, n, b) => enqueue(Array.from({ length: n }, (_, k) => ({ at: t0 + (k * b) / 1000, dur: 0, run: (t) => scheduleClick(t, k === 0) })));
   function startListen() {
     const c = getCtx();
     const lead = 0.6;
@@ -515,12 +516,12 @@ export function mountSong(root, { defaults, remount }) {
     const cb = countBeats();
     const perf0 = performance.now() + lead * 1000;
     const startPerf = perf0 + cb * b;
-    for (let k = 0; k < cb; k++) scheduleClick(t0 + (k * b) / 1000, k === 0); // contagem antes de ouvir
+    scheduleCount(t0, cb, b); // contagem antes de ouvir
     const t1 = t0 + (cb * b) / 1000;
     scheduleMelody(t1);
     scheduleAccomp(t1, accompFlags());
     const evs = rangeEvents();
-    run = { mode: 'listen', countStart: perf0, startPerf, end: startPerf + (rangeBeats() + 0.6) * beatMs(), evs, shown: -1 };
+    run = { mode: 'listen', countStart: perf0, startPerf, startSec: t1, end: startPerf + (rangeBeats() + 0.6) * beatMs(), evs, shown: -1 };
     setRunning(true);
     status.textContent = '';
     board.setConfig({ ahead: 0 });
@@ -671,7 +672,7 @@ export function mountSong(root, { defaults, remount }) {
     const perf0 = performance.now() + lead * 1000;
     // contagem (sempre, mesmo sem metrônomo): 1, 2, 3; depois o trecho com o acompanhamento escolhido
     const cb = countBeats();
-    for (let k = 0; k < cb; k++) scheduleClick(t0 + (k * b) / 1000, k === 0);
+    scheduleCount(t0, cb, b);
     const musicSec = t0 + (cb * b) / 1000;
     const piano = scheduleAccomp(musicSec, accompFlags());
     const guide = guideOn(cfg);
@@ -680,15 +681,43 @@ export function mountSong(root, { defaults, remount }) {
     const evs = rangeEvents();
     run = {
       // com o violino guia, a gravação e a ajuda da partitura ficam de fora: elas dariam crédito ao guia que sai do alto-falante
-      mode: 'timed', frames: [], evs, onsets: [], piano, guide, recording: !guide && mic.active && mic.startRecording(), countStart: perf0, startPerf, end: startPerf + (rangeBeats() + 0.9) * b, shown: -2, shownFinal: -2,
+      mode: 'timed', frames: [], evs, onsets: [], piano, guide, recording: !guide && mic.active && mic.startRecording(), countStart: perf0, startPerf, startSec: musicSec, end: startPerf + (rangeBeats() + 0.9) * b, shown: -2, shownFinal: -2,
     };
     detector.reset();
     board.reset();
     board.setConfig({ back: 1800, ahead: 3500, nearest: false });
-    board.setTargets(evs.filter((e) => !e.rest).map((e) => ({ t0: startPerf + e.startBeat * b, t1: startPerf + (e.startBeat + e.beats) * b, midi: e.midi })));
+    setTimedTargets();
     setRunning(true);
     status.textContent = '';
     loop();
+  }
+  function setTimedTargets() {
+    const b = beatMs();
+    board.setTargets(run.evs.filter((e) => !e.rest).map((e) => ({ t0: run.startPerf + e.startBeat * b, t1: run.startPerf + (e.startBeat + e.beats) * b, midi: e.midi })));
+  }
+  /**
+   * Andamento novo. Com a música tocando ela não para: segue do ponto em que está, já no novo tempo. O relógio da tomada é refeito
+   * em volta do instante da troca, então os tempos já tocados (e as notas que o microfone ouviu neles) ficam no mesmo lugar da pauta.
+   */
+  function setTempo(v) {
+    if (!run) { update({ songTempo: v }); return; }
+    const ratio = tempo() / v;
+    cfg.songTempo = v;
+    persist();
+    drawChips();
+    const r = run;
+    if (r.mode === 'follow' || ratio === 1) return; // guiado: não há relógio correndo
+    const at = getCtx().currentTime + 0.1;
+    const pivot = r.startPerf + (at - r.startSec) * 1000;
+    const warp = (t, p = pivot) => p + (t - p) * ratio;
+    retime(at, ratio);
+    if (r.recording && pivot > r.startPerf) { mic.stopRecording(); r.recording = false; } // a conferência da gravação supõe um só andamento: vale a avaliação ao vivo
+    r.startSec = at + (r.startSec - at) * ratio;
+    for (const k of ['countStart', 'startPerf', 'end']) r[k] = warp(r[k]);
+    if (r.mode === 'timed') {
+      r.onsets = r.onsets.map((o) => ({ ...o, t: warp(o.t, pivot + cfg.offset) })); // hora do microfone = hora da música + latência
+      setTimedTargets();
+    }
   }
   const evalOpts = (r) => ({
     events: r.evs, startMs: r.startPerf, beatMs: beatMs(), tolCents: cfg.tol ?? 40, rigor: cfg.rigor, offsetMs: cfg.offset,
@@ -878,7 +907,7 @@ export function mountSong(root, { defaults, remount }) {
   // ---- opções e ajustes --------------------------------------------------------------------------------------------------
   const tempoSlider = createSlider({
     label: 'Andamento', min: 40, max: 140, step: 2, value: tempo(), compact: true,
-    format: (v) => `${v} bpm`, onChange: (v) => update({ songTempo: v }),
+    format: (v) => `${v} bpm`, onChange: setTempo,
   });
   const tempoField = field('Andamento', tempoSlider.el);
   /** Trecho livre: "Compassos [de] a [até]". Valores fora da música ou invertidos são ajustados. */

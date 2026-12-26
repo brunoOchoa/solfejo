@@ -270,8 +270,8 @@ export function mountWrite(root) {
     const b = beatMs() / 1000;
     const t0 = c.currentTime + 0.35;
     enqueue(song.events.filter((e) => !e.rest).map((e) => {
-      const at = t0 + e.startBeat * b;
-      return { at, run: () => scheduleFreq(midiHz(e.midi), at, e.beats * b * 0.97, { bank, gain: 0.4, kind: 'inst' }) };
+      const run = (t, d) => scheduleFreq(midiHz(e.midi), t, d, { bank, gain: 0.4, kind: 'inst' });
+      return { at: t0 + e.startBeat * b, dur: e.beats * b * 0.97, voice: 'main', run };
     }));
     const total = song.bars * song.barBeats;
     play = { raf: 0, end: t0 + total * b + 0.3 };

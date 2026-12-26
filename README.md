@@ -114,7 +114,7 @@ Créditos: Salamander Grand Piano, de Alexander Holm, licença CC-BY 3.0. Violin
 
 **Som do violino.** Cada nota ligada continua a mesma arcada (sem ataque novo, com o vibrato seguindo) e se funde na anterior;
 arco novo tem um ataque curto. Os tempos são sempre proporcionais à nota (`src/music/bow.js`), para não haver corte em passagens
-rápidas, e as amostras são niveladas ao carregar. As músicas são agendadas aos poucos (`enqueue`), e a saída arredonda os picos em
+rápidas, e as amostras são niveladas ao carregar. As músicas são agendadas aos poucos (`enqueue`) e mudam de andamento sem parar (`retime`), e a saída arredonda os picos em
 vez de estourar. `node scripts/violinEval.mjs [pasta]` renderiza músicas num Chrome e acusa notas com buraco, notas curtas fracas ou
 estouro; com uma pasta, grava os WAV para ouvir.
 
