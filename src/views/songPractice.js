@@ -144,7 +144,7 @@ export function mountSong(root, { defaults, remount }) {
   const VIEWS = [['above', 'De cima', 'O violino inteiro, visto de cima'], ['eye', 'Do violinista', 'O que você vê com o violino no queixo, olhando para a esquerda']];
   const boardView = () => (cfg.boardView === 'eye' ? 'eye' : 'above');
   // zoom do violino, guardado para cada visão (100 = normal)
-  const ZOOM_MIN = window.innerWidth <= 760 ? 30 : 50; // no mínimo cabe o curso inteiro do arco (no celular o normal já é mais perto)
+  const ZOOM_MIN = window.innerWidth <= 760 ? 20 : 40; // no mínimo cabe o curso inteiro do arco (no celular o normal já é mais perto)
   const zoomKey = () => (boardView() === 'eye' ? 'boardZoomEye' : 'boardZoom');
   const boardZoom = () => Math.max(ZOOM_MIN, Math.min(180, Number(cfg[zoomKey()]) || 100));
   const zoomSlider = createSlider({

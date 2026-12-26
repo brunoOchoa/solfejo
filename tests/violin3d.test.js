@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { projector, mixView, VIOLIN_VIEWS } from '../src/ui/violin3d.js';
+import { projector, mixView, violinSize, VIOLIN_VIEWS } from '../src/ui/violin3d.js';
 
 for (const [name, view] of Object.entries(VIOLIN_VIEWS)) {
   const { p, box } = projector(view);
@@ -34,23 +34,30 @@ test('troca de visão: começa e termina nas câmeras certas e no meio nada espe
 
 test('visão de cima: o violino inteiro cabe, da voluta ao fim do corpo', () => {
   const { p, box } = projector(VIOLIN_VIEWS.above);
-  for (const q of [[-136, 0, -22], [-74, 73, -14], [398, 0, -24], [320, 107, -54], [320, -107, -54]]) { const [x, y] = p(q); assert.ok(x >= 0 && x <= box[2] && y >= 0 && y <= box[3], `${q} → ${x.toFixed()},${y.toFixed()} em ${box.map(Math.round)}`); }
+  for (const q of [[-68, 0, -11], [-38, 38, -7], [357, 0, -24], [310, 74, -48], [310, -74, -48]]) { const [x, y] = p(q); assert.ok(x >= 0 && x <= box[2] && y >= 0 && y <= box[3], `${q} → ${x.toFixed()},${y.toFixed()} em ${box.map(Math.round)}`); }
 });
 
 test('visão de cima: no meio do golpe o arco inteiro cabe; com menos zoom, cabe também nas pontas', () => {
   const inside = (zoom, y, v = 'above') => { const { p, box } = projector({ ...VIOLIN_VIEWS[v], zoom }); const [a, b] = p([214, y, 15]); return a >= 0 && a <= box[2] && b >= 0 && b <= box[3]; };
-  assert.ok(inside(1, 230) && inside(1, -230));
-  assert.ok(inside(0.5, 440) && inside(0.5, -440));
-  assert.ok(inside(0.3, 440, 'aboveNear') && inside(0.3, -440, 'aboveNear'));
+  assert.ok(inside(1, 200) && inside(1, -200));
+  assert.ok(inside(0.4, 470) && inside(0.4, -470));
+  assert.ok(inside(0.2, 470, 'aboveNear') && inside(0.2, -470, 'aboveNear'));
 });
 
 for (const [name, view] of Object.entries(VIOLIN_VIEWS)) {
   test(`${name}: com zoom o quadro não muda e os dedos e o arco continuam à vista`, () => {
     const plain = projector(view);
-    for (const zoom of [0.5, 1.4, 1.8]) {
+    for (const zoom of [0.2, 0.5, 1.4, 1.8]) {
       const { p, box } = projector({ ...view, zoom });
       assert.deepEqual(box, plain.box);
       for (const x of [30, 214]) { const [a, b] = p([x, 0, 3]); assert.ok(a > 0 && a < box[2] && b > 0 && b < box[3], `zoom ${zoom}, x ${x} → ${a | 0},${b | 0} em ${box.map(Math.round)}`); }
     }
   });
 }
+
+test('proporções de um violino de verdade: arco 1,2 vez o violino, corpo mais comprido que largo', () => {
+  const { violin, body, width, bow } = violinSize();
+  assert.ok(Math.abs(bow / violin - 1.2) < 0.03, `arco/violino ${bow / violin}`);
+  assert.ok(Math.abs(width / body - 0.57) < 0.03, `largura/corpo ${width / body}`);
+  assert.ok(Math.abs(body / violin - 0.62) < 0.04, `corpo/violino ${body / violin}`);
+});
