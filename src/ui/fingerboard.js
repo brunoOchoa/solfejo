@@ -4,7 +4,7 @@
 import { h } from '../dom.js';
 import { pitchClassName } from '../music/theory.js';
 import { VIOLIN_STRINGS, placeNote, stringFraction } from '../music/fingering.js';
-import { sv, createViolinScene, mixView, VIOLIN_VIEWS } from './violin3d.js';
+import { sv, createViolinScene, mixView, orbitView, VIOLIN_VIEWS } from './violin3d.js';
 
 const X0 = 60; // pestana
 const X1 = 640; // fim do braço (a corda continua até o cavalete, fora do desenho)
@@ -281,9 +281,9 @@ export function createFingerboard({ position = '1' } = {}) {
       last = null; markers = []; nextMidi = null; sig = '';
     },
     /** visão do braço: 'above' (inclinado de cima), 'eye' (olho do violinista) ou null (plano) */
-    setView(name, { animate = false, zoom: near = 1 } = {}) {
+    setView(name, { animate = false, orbit = null } = {}) {
       cancelAnimationFrame(camRaf);
-      const to = name ? { ...(VIOLIN_VIEWS[name] ?? VIOLIN_VIEWS.above), zoom: near } : null;
+      const to = name ? orbitView(VIOLIN_VIEWS[name] ?? VIOLIN_VIEWS.above, orbit) : null;
       flat.style.display = to ? 'none' : '';
       svg.classList.toggle('fb-3d', !!to);
       base.style.display = to ? '' : 'none';
@@ -298,11 +298,10 @@ export function createFingerboard({ position = '1' } = {}) {
       };
       camRaf = requestAnimationFrame(step);
     },
-    /** aproxima ou afasta o violino na visão de agora (1 = normal) */
-    setViewZoom(z) {
-      if (!camera) return;
+    /** gira ou aproxima na hora, sem passeio (arrastar e controles da câmera) */
+    turnView(name, orbit) {
       cancelAnimationFrame(camRaf);
-      useCamera({ ...camera, zoom: z });
+      useCamera(orbitView(VIOLIN_VIEWS[name] ?? VIOLIN_VIEWS.above, orbit));
       moveNotes();
     },
     /** mostra ou esconde o arco sobre a corda (só nas visões em 3D) */

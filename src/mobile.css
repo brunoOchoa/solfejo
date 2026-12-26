@@ -140,6 +140,11 @@
   .bow-field .bow-pill { flex: 1 1 auto; width: auto; min-height: 40px; }
   .inst-grid.song-grid .staff-card .graph-host { padding: var(--s-1) 0; }
   .bow-legend { font-size: .7rem; }
-  .zoom-reset { min-height: 40px; }
-  .zoom-row { max-width: none; padding: 0 var(--s-3); box-sizing: border-box; }
+  .cam { padding: 0 var(--s-3); box-sizing: border-box; }
+  .cam-btn { min-height: 40px; }
+  .cam { scroll-margin-bottom: calc(var(--tabbar-h) + var(--dock-h, 110px) + 24px); }
+  .cam-box { grid-template-columns: 1fr 1fr; gap: 0 var(--s-4); }
+  .cam-row { grid-template-columns: 1fr auto; gap: 0; }
+  .cam-row input { grid-column: 1 / -1; grid-row: 2; height: 34px; }
+  .cam-foot { grid-column: 1 / -1; }
 }

@@ -13,13 +13,13 @@ export const sv = (tag, attrs = {}, text = null) => {
 
 /** Câmeras. eye/to: de onde e para onde olha; roll: inclinação da cabeça; keys: pontos que têm de aparecer; size: escala do desenho. */
 export const VIOLIN_VIEWS = {
-  above: { // de cima, com o violino deitado: ele inteiro e o arco todo no meio do golpe
-    eye: [438, -482, 658], to: [150, 0, 0], roll: 0, size: 620, pad: [6, 14, 6, 14],
-    keys: [[-70, -8, -10], [-70, 8, -10], [-38, 38, -7], [300, 74, -24], [310, -74, -48], [357, 36, -24], [214, 205, 20], [214, -205, 20]], nameX: 158, nameStep: 20, marker: 1.25, nameSide: false, focus: 125,
+  above: { // de cima: o violino inteiro, da voluta ao fim do corpo
+    eye: [235, -330, 640], to: [150, 0, 0], roll: -0.06, size: 620, pad: [8, 20, 14, 16],
+    keys: [[-70, -8, -10], [-70, 8, -10], [-38, 38, -7], [-24, -38, -7], [310, 74, -24], [310, -74, -48], [357, 0, -24]], nameX: 158, nameStep: 14, marker: 1.25, nameSide: false, focus: 125,
   },
   aboveNear: { // a mesma visão no celular: mais perto, senão os números ficam pequenos demais
-    eye: [438, -482, 658], to: [150, 0, 0], roll: 0, size: 560, pad: [16, 6, 4, 22],
-    keys: [[-34, 0, -10], [0, 20, 0], [300, -58, 0], [300, 58, 0]], nameX: 158, nameStep: 20, marker: 1.25, nameSide: false, focus: 125,
+    eye: [235, -270, 470], to: [125, 0, 0], roll: -0.09, size: 560, pad: [16, 6, 4, 22],
+    keys: [[-40, 0, -10], [0, 26, 0], [300, -50, 0], [300, 50, 0]], nameX: 158, nameStep: 14, marker: 1.25, nameSide: false, focus: 125,
   },
   eye: { // o que se vê com o violino no queixo, olhando para a esquerda
     eye: [400, -70, 330], to: [90, 14, 0], roll: -0.2, size: 330, pad: [10, 60, 8, 60],
@@ -30,6 +30,29 @@ export const VIOLIN_VIEWS = {
     keys: [[-10, -18, 0], [-10, 20, 0], [250, -34, -10], [250, 34, 14]], nameX: 156, nameStep: 16, marker: 0.95, nameSide: true, focus: 122,
   },
 };
+
+const DEG = Math.PI / 180;
+/** limites do ajuste da câmera: graus nos três eixos e zoom em % */
+export const ORBIT = { az: [-180, 180], el: [15, 88], roll: [-180, 180], zoom: [40, 250] };
+/** os três ângulos de uma câmera pronta: az (volta em torno do violino), el (altura) e roll (inclinação da imagem) */
+export function orbitOf(view) {
+  const d = view.eye.map((v, i) => v - view.to[i]);
+  return { az: Math.atan2(d[0], -d[1]) / DEG, el: Math.asin(d[2] / Math.hypot(...d)) / DEG, roll: view.roll / DEG, zoom: 100 };
+}
+/** deixa um ajuste dentro dos limites; as voltas dão a volta (181° = −179°) */
+export function clampOrbit(o) {
+  const turn = (v) => ((((v + 180) % 360) + 360) % 360) - 180;
+  const lim = (v, [a, b]) => Math.max(a, Math.min(b, v));
+  return { az: turn(o.az), el: lim(o.el, ORBIT.el), roll: turn(o.roll), zoom: lim(o.zoom, ORBIT.zoom) };
+}
+/** a câmera `view` posta nos ângulos do ajuste, à mesma distância: o violino continua enquadrado */
+export function orbitView(view, orbit) {
+  if (!orbit) return view;
+  const o = clampOrbit(orbit);
+  const dist = Math.hypot(...view.eye.map((v, i) => v - view.to[i]));
+  const flat = dist * Math.cos(o.el * DEG);
+  return { ...view, eye: [view.to[0] + flat * Math.sin(o.az * DEG), view.to[1] - flat * Math.cos(o.az * DEG), view.to[2] + dist * Math.sin(o.el * DEG)], roll: o.roll * DEG, zoom: o.zoom / 100 };
+}
 
 const SCALE = 380; // corda inteira: as distâncias entre os dedos têm a proporção real, um pouco ampliadas
 const WIDE = 1.1; // quanto o espelho e as cordas são mais largos, para caberem os números
@@ -63,7 +86,7 @@ export function projector(view) {
   const s = Math.sin(view.roll);
   const raw = (q) => {
     const d = add(q, view.eye, -1);
-    const z = dot(d, f);
+    const z = Math.max(60, dot(d, f)); // o arco pode passar rente à câmera
     const x = dot(d, r) / z;
     const y = -dot(d, u) / z;
     return [x * c - y * s, x * s + y * c, 1 / z];
@@ -76,12 +99,12 @@ export function projector(view) {
   const k = view.size / Math.max(w, h);
   const [t, ri, b, l] = view.pad;
   const box = [0, 0, w * k + l + ri, h * k + t + b];
-  // zoom: o quadro não muda; o violino cresce ou encolhe dentro dele. De perto, o meio do quadro vai para view.focus, entre os dedos e o arco; de longe, para o meio do curso do arco
+  // zoom: o quadro não muda; o violino cresce ou encolhe dentro dele. De perto, o meio do quadro vai para view.focus, entre os dedos e o arco
   const z = view.zoom ?? 1;
   const mid = [box[2] / 2, box[3] / 2];
   const flat = (q) => { const a = raw(q); return [(a[0] - x0) * k + l, (a[1] - y0) * k + t]; };
-  const go = z > 1 ? Math.min(1, 1.8 * (1 - 1 / z)) : Math.min(1, 2 * (1 - z));
-  const aimAt = z > 1 ? flat([view.focus, 0, 0]) : [0, 1].map((i) => (flat([BOW_X, 470, 15])[i] + flat([BOW_X, -470, 15])[i]) / 2);
+  const go = z > 1 ? Math.min(1, 1.8 * (1 - 1 / z)) : 0;
+  const aimAt = flat([view.focus, 0, 0]);
   const c0 = mid.map((v, i) => v + (aimAt[i] - v) * go);
   return { p: (q) => { const a = raw(q); return [((a[0] - x0) * k + l - c0[0]) * z + mid[0], ((a[1] - y0) * k + t - c0[1]) * z + mid[1], a[2] * k * z]; }, box };
 }
@@ -207,15 +230,16 @@ export function createViolinScene(which) {
       return [...half(q), ...half(q.slice().reverse())].map((c) => `${c[0].toFixed(1)},${c[1].toFixed(1)}`).join(' ');
     };
     const roll = (y0, y1, r, side, face, dx = 0) => [sv('polygon', { points: hull([...ringAt(y0, r, dx), ...ringAt(y1, r, dx)]), fill: side, ...edge }), poly(ringAt(y0, r, dx), { fill: face, ...edge })];
-    // lado de lá (corda Mi): só a ponta dos degraus aparece atrás do rolo
-    el.push(...roll(24, 31, 5.5, '#8c2f17', '#a63c20', 2), ...roll(14, 24, 13, '#8c2f17', '#a63c20', 1));
+    const near = view.eye[1] > view.to[1] ? -1 : 1; // 1: a câmera está do lado da corda Sol
+    // lado de lá: só a ponta dos degraus aparece atrás do rolo
+    el.push(...roll(24 * near, 31 * near, 5.5, '#8c2f17', '#a63c20', 2), ...roll(14 * near, 24 * near, 13, '#8c2f17', '#a63c20', 1));
     // parede de fora da caixa, do lado da corda Sol, com altura: engrossa perto do braço e some por baixo da voluta
     const deep = (x) => hz(x) - 15 - 9 * Math.sin((Math.PI * Math.min(88, -x)) / 88);
     const flank = [...boxHalf, [-104, 13]];
     el.push(
-      poly(flank.flatMap(([x, y]) => [[x, y, hz(x)]]).concat(flank.slice().reverse().map(([x, y]) => [x, y * 0.86, deep(x)])), { fill: '#6b2110', ...edge }),
-      poly(flank.map(([x, y]) => [x, -y, hz(x)]).concat(flank.slice().reverse().map(([x, y]) => [x, -y * 0.86, deep(x)])), { fill: '#8f3119', ...edge }),
-      line(flank.map(([x, y]) => [x, -y * 0.95, hz(x) - 7]), { stroke: '#d0683c', 'stroke-width': mm([-50, 0, 0], 2.4), opacity: 0.35 }),
+      poly(flank.flatMap(([x, y]) => [[x, y * near, hz(x)]]).concat(flank.slice().reverse().map(([x, y]) => [x, y * near * 0.86, deep(x)])), { fill: '#6b2110', ...edge }),
+      poly(flank.map(([x, y]) => [x, -y * near, hz(x)]).concat(flank.slice().reverse().map(([x, y]) => [x, -y * near * 0.86, deep(x)])), { fill: '#8f3119', ...edge }),
+      line(flank.map(([x, y]) => [x, -y * near * 0.95, hz(x) - 7]), { stroke: '#d0683c', 'stroke-width': mm([-50, 0, 0], 2.4), opacity: 0.35 }),
     );
     el.push(
       poly(both(boxHalf), { fill: fill('head'), ...edge }),
@@ -250,14 +274,14 @@ export function createViolinScene(which) {
     // o rolo grande, com os dois sulcos que o contornam, e a espiral do lado de cá
     const lookAt = (q, k) => { const a = k * 0.17453; return Math.cos(a) * (view.eye[0] - q[0]) + Math.sin(a) * (view.eye[2] - q[2]) > 0; };
     const seen = (y, r) => { const a = ringAt(y, r); const v = a.map((q, k) => lookAt(q, k)); const n = v.findIndex((t, k) => t && !v[(k + 35) % 36]); const o = []; for (let k = 0; k < 36 && v[(n + k) % 36]; k++) o.push(a[(n + k) % 36]); return o; };
-    const spiral = span(0, 1, 40).map((t) => { const a = 0.6 + t * 9.2; const r = 21 - 9.5 * t; return [AX[0] + r * Math.cos(a), -14.3, AX[1] + r * Math.sin(a)]; });
+    const spiral = span(0, 1, 40).map((t) => { const a = 0.6 + t * 9.2; const r = 21 - 9.5 * t; return [AX[0] + r * Math.cos(a), -14.3 * near, AX[1] + r * Math.sin(a)]; });
     el.push(
-      ...roll(-14, 14, 23, fill('head'), '#a83d20'),
+      ...roll(-14 * near, 14 * near, 23, fill('head'), '#a83d20'),
       ...[-5, 5].map((y) => line(seen(y, 23), { stroke: '#5a1a0b', 'stroke-width': mm([-108, 0, 0], 1.7) })),
       ...[-9.5, 0, 9.5].map((y) => line(seen(y, 23.2).slice(3, -5), { stroke: '#f0905f', 'stroke-width': mm([-108, 0, 0], 2), opacity: 0.32 })),
       line(spiral, { stroke: '#5a1a0b', 'stroke-width': mm([-108, 0, 0], 1.8) }),
-      ...roll(-21, -14, 12.5, '#7a2813', '#b9492a', 1),
-      ...roll(-30, -21, 5.5, '#8c2f17', '#cf6238', 2),
+      ...roll(-21 * near, -14 * near, 12.5, '#7a2813', '#b9492a', 1),
+      ...roll(-30 * near, -21 * near, 5.5, '#8c2f17', '#cf6238', 2),
     );
     };
     head();

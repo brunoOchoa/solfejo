@@ -22,6 +22,8 @@ import { createTargetBadge } from '../ui/targetBadge.js';
 import { createVolumeControl } from '../ui/volume.js';
 import { createFocusMode } from '../ui/focusMode.js';
 import { createSlider, tempoName } from '../ui/slider.js';
+import { createCameraPanel } from '../ui/cameraPanel.js';
+import { orbitOf, VIOLIN_VIEWS } from '../ui/violin3d.js';
 import { createMicMeter } from '../ui/micMeter.js';
 import { openAudioPanel } from '../ui/audioPanel.js';
 import { openCalibration } from '../ui/calibration.js';
@@ -143,15 +145,18 @@ export function mountSong(root, { defaults, remount }) {
   // visão do braço: duas câmeras do mesmo violino, trocadas na hora, sem parar a música
   const VIEWS = [['above', 'De cima', 'O violino inteiro, visto de cima'], ['eye', 'Do violinista', 'O que você vê com o violino no queixo, olhando para a esquerda']];
   const boardView = () => (cfg.boardView === 'eye' ? 'eye' : 'above');
-  // zoom do violino, guardado para cada visão (100 = normal)
-  const ZOOM_MIN = window.innerWidth <= 760 ? 20 : 40; // no mínimo cabe o curso inteiro do arco (no celular o normal já é mais perto)
-  const zoomKey = () => (boardView() === 'eye' ? 'boardZoomEye' : 'boardZoom');
-  const boardZoom = () => Math.max(ZOOM_MIN, Math.min(180, Number(cfg[zoomKey()]) || 100));
-  const zoomSlider = createSlider({
-    label: 'Zoom do violino', compact: true, min: ZOOM_MIN, max: 180, step: 10, value: boardZoom(),
-    onInput: (v) => { cfg[zoomKey()] = v; paintZoom(); }, onChange: (v) => { cfg[zoomKey()] = v; persist(); paintZoom(); },
+  // câmera da pessoa: cada visão guarda o seu ajuste (três ângulos e zoom); sem ajuste, vale o padrão
+  const camName = () => boardView() + (window.innerWidth <= 760 ? 'Near' : ''); // no celular as duas câmeras ficam mais perto
+  const myCam = () => { const c = cfg.boardCams?.[boardView()]; return c && ['az', 'el', 'roll', 'zoom'].every((k) => Number.isFinite(c[k])) ? c : null; };
+  const setMyCam = (c) => { cfg.boardCams = { ...cfg.boardCams, [boardView()]: c }; camera.setCustom(!!c); };
+  const camera = createCameraPanel({
+    surface: board.el.querySelector('.fb-stack'),
+    get: () => myCam() ?? orbitOf(VIOLIN_VIEWS[camName()]),
+    onTurn: (c) => { setMyCam(c); board.turnView(camName(), c); },
+    onSave: () => persist(),
+    onReset: () => { setMyCam(null); persist(); camera.paint(); board.setView(camName(), { animate: !reduceMotion() && !isLite() }); },
+    onOpen: () => fitRows(),
   });
-  const zoomReset = h('button', { type: 'button', class: 'zoom-reset', title: 'Voltar ao zoom normal', onclick: () => { cfg[zoomKey()] = 100; persist(); paintZoom(); zoomSlider.set(100); } });
   let bowing = null; // arcadas da música aberta
   let bowSong = null;
   const bowPlan = () => { const s = song(); if (bowSong !== s) { bowSong = s; bowing = planBowing(s.events, s.barBeats); } return bowing; };
@@ -285,7 +290,7 @@ export function mountSong(root, { defaults, remount }) {
     h('button', { type: 'button', class: 'btn onoff bow-pill', 'data-bow': key, title, onclick: () => toggleBow(key) }, label)));
   const viewPills = () => h('div', { class: 'seg mini view-pills', role: 'group', 'aria-label': 'Visão do violino' }, VIEWS.map(([id, label, title]) =>
     h('button', { type: 'button', class: 'seg-btn', 'data-view': id, title, onclick: () => setView(id) }, label)));
-  const boardHost = h('div', { class: 'graph-host' }, board.el, h('div', { class: 'bow-panel' }, viewPills(), h('div', { class: 'zoom-row' }, zoomReset, zoomSlider.el), bowPills()));
+  const boardHost = h('div', { class: 'graph-host' }, board.el, h('div', { class: 'bow-panel' }, viewPills(), camera.el, bowPills()));
   const legend = h('p', { class: 'bow-legend' },
     h('span', {}, h('b', { class: 'bow-down', text: '⊓' }), ' arco para baixo'), h('span', {}, h('b', { class: 'bow-up', text: 'V' }), ' arco para cima'),
     h('span', { text: 'mais apagado = sugestão' }));
@@ -350,15 +355,12 @@ export function mountSong(root, { defaults, remount }) {
   let bowStringOn = null;
   let viewOn = null;
   let camOn = null;
-  let zoomOn = null;
-  function paintZoom() { if (zoomOn !== boardZoom()) { zoomOn = boardZoom(); board.setViewZoom(zoomOn / 100); paintReset(); } }
-  function paintReset() { zoomReset.textContent = `🔍 ${zoomOn}%`; zoomReset.setAttribute('aria-label', `Zoom ${zoomOn}%. Voltar ao normal`); }
   function paintBow() {
     boardHost.classList.toggle('no-bow', !bowShown.string());
     staff.classList.toggle('no-marks', !bowShown.marks());
     legend.hidden = !bowShown.marks();
-    const cam = boardView() + (window.innerWidth <= 760 ? 'Near' : ''); // no celular as duas câmeras ficam mais perto
-    if (camOn !== cam) { const first = !camOn; camOn = cam; viewOn = boardView(); zoomOn = boardZoom(); zoomSlider.set(zoomOn); paintReset(); board.setView(cam, { animate: !first && !reduceMotion() && !isLite(), zoom: zoomOn / 100 }); boardHost.dataset.view = viewOn; }
+    const cam = camName();
+    if (camOn !== cam) { const first = !camOn; camOn = cam; viewOn = boardView(); camera.paint(); camera.setCustom(!!myCam()); board.setView(cam, { animate: !first && !reduceMotion() && !isLite(), orbit: myCam() }); boardHost.dataset.view = viewOn; }
     root.querySelectorAll('.view-pills .seg-btn').forEach((b) => { const on = b.dataset.view === viewOn; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
     if (bowStringOn !== bowShown.string()) { bowStringOn = bowShown.string(); board.setBowVisible(bowStringOn); }
     root.querySelectorAll('.bow-pill').forEach((b) => { const on = BOW_OPTS.find(([k]) => k === b.dataset.bow)[2](); b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
@@ -1105,7 +1107,7 @@ export function mountSong(root, { defaults, remount }) {
         row('Mostrar o braço do violino', 'Desligue para ver só a pauta, bem maior, como numa partitura de verdade.', toggle(cfg.showBoard !== false, (v) => update({ showBoard: v }))),
         row('Mostrar o dedo sobre a nota', 'O número do dedo (0 = corda solta), como nos livros de iniciante.', toggle(cfg.songFingers, (v) => update({ songFingers: v }))),
         row('Mostrar o nome das notas', 'Esconda para treinar a leitura sem “colar”.', toggle(cfg.songNames, (v) => update({ songNames: v })))),
-      section('🎻', 'Violino e arco', row('Visão do violino', 'De cima: o violino inteiro, deitado. Do violinista: como você vê com o violino no queixo.', segmented(VIEWS, boardView(), setView)), ...[['O arco cruzando a corda que está sendo tocada, perto do cavalete.', 0], ['Um sinal ⊓ ou V em cada golpe, com a cor do sentido; o golpe de agora acende. Desligado, ficam só os sinais escritos na partitura.', 1]].map(([hint, i]) => {
+      section('🎻', 'Violino e arco', row('Visão do violino', 'De cima: o violino inteiro. Do violinista: como você vê com o violino no queixo. Em “Ajustar câmera”, ao lado do violino, você gira cada uma do seu jeito.', segmented(VIEWS, boardView(), setView)), ...[['O arco cruzando a corda que está sendo tocada, perto do cavalete.', 0], ['Um sinal ⊓ ou V em cada golpe, com a cor do sentido; o golpe de agora acende. Desligado, ficam só os sinais escritos na partitura.', 1]].map(([hint, i]) => {
         const [key, label, on] = BOW_OPTS[i];
         return row(label, hint, toggle(on(), () => toggleBow(key)));
       }), h('p', { class: 'hint', text: 'Sem arcada escrita na partitura, a direção é uma sugestão calculada. A quantidade de arco é sempre sugestão: siga o seu professor.' })),

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { projector, mixView, violinSize, VIOLIN_VIEWS } from '../src/ui/violin3d.js';
+import { projector, mixView, orbitOf, orbitView, clampOrbit, violinSize, VIOLIN_VIEWS } from '../src/ui/violin3d.js';
 
 for (const [name, view] of Object.entries(VIOLIN_VIEWS)) {
   const { p, box } = projector(view);
@@ -37,13 +37,6 @@ test('visão de cima: o violino inteiro cabe, da voluta ao fim do corpo', () => 
   for (const q of [[-68, 0, -11], [-38, 38, -7], [357, 0, -24], [310, 74, -48], [310, -74, -48]]) { const [x, y] = p(q); assert.ok(x >= 0 && x <= box[2] && y >= 0 && y <= box[3], `${q} → ${x.toFixed()},${y.toFixed()} em ${box.map(Math.round)}`); }
 });
 
-test('visão de cima: no meio do golpe o arco inteiro cabe; com menos zoom, cabe também nas pontas', () => {
-  const inside = (zoom, y, v = 'above') => { const { p, box } = projector({ ...VIOLIN_VIEWS[v], zoom }); const [a, b] = p([214, y, 15]); return a >= 0 && a <= box[2] && b >= 0 && b <= box[3]; };
-  assert.ok(inside(1, 200) && inside(1, -200));
-  assert.ok(inside(0.4, 470) && inside(0.4, -470));
-  assert.ok(inside(0.2, 470, 'aboveNear') && inside(0.2, -470, 'aboveNear'));
-});
-
 for (const [name, view] of Object.entries(VIOLIN_VIEWS)) {
   test(`${name}: com zoom o quadro não muda e os dedos e o arco continuam à vista`, () => {
     const plain = projector(view);
@@ -60,4 +53,25 @@ test('proporções de um violino de verdade: arco 1,2 vez o violino, corpo mais 
   assert.ok(Math.abs(bow / violin - 1.2) < 0.03, `arco/violino ${bow / violin}`);
   assert.ok(Math.abs(width / body - 0.57) < 0.03, `largura/corpo ${width / body}`);
   assert.ok(Math.abs(body / violin - 0.62) < 0.04, `corpo/violino ${body / violin}`);
+});
+
+for (const [name, view] of Object.entries(VIOLIN_VIEWS)) {
+  test(`${name}: os ângulos da câmera pronta devolvem a mesma câmera (começar a ajustar não dá salto)`, () => {
+    const again = orbitView(view, orbitOf(view));
+    again.eye.forEach((v, i) => assert.ok(Math.abs(v - view.eye[i]) < 1e-6));
+    assert.ok(Math.abs(again.roll - view.roll) < 1e-9 && again.zoom === 1);
+  });
+  test(`${name}: em qualquer ângulo o violino continua no quadro, sem números quebrados`, () => {
+    for (let az = -180; az <= 180; az += 30) for (const el of [0, 15, 45, 90]) for (const roll of [-180, -50, 0, 90]) {
+      const v = orbitView(view, { az, el, roll, zoom: 100 });
+      const { p, box } = projector(v);
+      assert.ok(box.every((n) => Number.isFinite(n) && n < 1000));
+      for (const k of view.keys) { const [x, y] = p(k); assert.ok(x >= 0 && x <= box[2] && y >= 0 && y <= box[3], `${az} ${el} ${roll}`); }
+      for (const y of [-500, 500]) assert.ok(p([214, y, 20]).every(Number.isFinite));
+    }
+  });
+}
+test('ajuste da câmera: as voltas dão a volta e o resto para no limite', () => {
+  const same = clampOrbit({ az: 190, el: 200, roll: -190, zoom: 999 });
+  assert.equal(same.az, -170); assert.equal(same.roll, 170); assert.ok(same.el < 90 && same.zoom <= 250);
 });
