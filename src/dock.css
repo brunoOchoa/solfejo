@@ -97,36 +97,55 @@
 .song-grid .graph-host .pg-msg { display: none; }
 .song-grid .graph-host .pg-readout { min-height: 1.4rem; margin: 0; }
 .song-grid .graph-host .pg-note { font-size: 1.1rem; }
-.bow-panel[hidden] { display: none !important; }
-.bow-panel { display: grid; gap: var(--s-1); justify-items: center; align-content: center; min-width: 0; }
 .bow-legend { display: flex; flex-wrap: wrap; gap: 2px var(--s-4); margin: 0; font-size: .76rem; line-height: 1.35; color: var(--muted); --bow-d: var(--warn); --bow-u: var(--brand-2); }
 .bow-legend[hidden] { display: none; }
 .bow-legend b { color: var(--bow); }
-/* câmera do violino: um botão discreto; os controles só aparecem ao ajustar */
-.cam { width: 100%; display: grid; justify-items: center; }
-.cam-btn { width: auto; min-height: 30px; padding: 4px 12px; font-size: .76rem; box-shadow: none; }
-.cam-box { width: 100%; display: grid; gap: 2px; }
-.cam-box[hidden], .cam-open[hidden] { display: none; }
-.cam-row { display: grid; grid-template-columns: 3.6rem minmax(0, 1fr) 2.6rem; align-items: center; gap: var(--s-2); font-size: .74rem; color: var(--muted); -webkit-user-select: none; user-select: none; }
-.cam-val { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
-.cam-row input { -webkit-appearance: none; appearance: none; width: 100%; min-height: 0; height: 26px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; outline: none; }
-.cam-row input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--brand) var(--pct), color-mix(in srgb, var(--line) 70%, var(--muted)) var(--pct)); }
-.cam-row input::-moz-range-track { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--line) 70%, var(--muted)); }
-.cam-row input::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--brand); }
-.cam-row input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border: 0; border-radius: 50%; background: var(--brand); }
-.cam-row input::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--brand); }
+/* barra do violino: visões, zoom e ângulo, arco e sinais; presa no topo da moldura. A largura da moldura (não a da tela) decide o que cabe. */
+.inst-grid.song-grid .staff-card .graph-host { position: relative; bottom: auto; padding: 0; container: violin / inline-size; }
+.song-grid .graph-host > .pgraph { padding: var(--s-2) var(--s-3); margin: 0; box-sizing: border-box; }
+.violin-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2) 10px; padding: 7px 10px; box-sizing: border-box; background: var(--card); border-bottom: 1px solid var(--line); }
+.violin-bar .view-pills { flex: none; }
+.violin-bar .view-pills .seg-btn { font-size: .8rem; padding: 4px 10px; min-height: 32px; white-space: nowrap; }
+.vb-sep { width: 1px; height: 22px; flex: none; background: var(--line); }
+.vb-btn { width: auto; flex: none; min-height: 34px; padding: 4px 11px; font-size: .8rem; display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-shadow: none; white-space: nowrap; }
+.vb-btn:active:not(:disabled) { transform: none; box-shadow: none; }
+.vb-ic { display: inline-flex; font-size: 1.15em; }
+.bow-pills { display: flex; gap: 6px; flex: none; }
+.bow-pill:not(.active) { color: var(--muted); }
+.btn.bow-pill.active { background: var(--brand-soft); border-color: var(--brand); color: var(--ink); }
+.btn.vb-main, .btn.vb-main:hover:not(:disabled) { background: var(--brand); border-color: transparent; color: var(--brand-ink); }
+/* moldura larga: a leitura do microfone fica no canto, sem empurrar o violino quando aparece */
+@container violin (min-width: 701px) {
+  .pgraph .pg-readout { position: absolute; z-index: 2; left: 14px; bottom: 8px; width: auto; justify-content: flex-start; pointer-events: none; }
+  .pgraph .pg-note { min-width: 0; }
+}
+/* controles da câmera */
+.cam-row { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) 2.7rem; align-items: center; gap: var(--s-2); font-size: .8rem; color: var(--muted); -webkit-user-select: none; user-select: none; }
+.cam-zoom { flex: 0 1 230px; min-width: 0; grid-template-columns: auto minmax(60px, 1fr) 2.7rem; }
+.cam-val { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
+.cam-row input { -webkit-appearance: none; appearance: none; width: 100%; min-height: 0; height: 28px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; outline: none; }
+.cam-row input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--brand) var(--pct), color-mix(in srgb, var(--line) 85%, var(--muted)) var(--pct)); }
+.cam-row input::-moz-range-track { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--line) 85%, var(--muted)); }
+.cam-row input::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--brand); }
+.cam-row input::-webkit-slider-thumb { -webkit-appearance: none; box-sizing: border-box; width: 18px; height: 18px; margin-top: -6px; border: 3px solid var(--brand); border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .25); }
+.cam-row input::-moz-range-thumb { box-sizing: border-box; width: 18px; height: 18px; border: 3px solid var(--brand); border-radius: 50%; background: #fff; }
 .cam-row input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 30%, transparent); }
 .cam-row input:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 30%, transparent); }
-.cam-foot { display: flex; justify-content: space-between; gap: 6px; margin-top: 4px; }
-.cam-foot .cam-btn { flex: 1; justify-content: center; }
-.bow-panel:has(.cam-box:not([hidden])) .bow-pills { display: none; }
+.cam-box { position: absolute; z-index: 5; top: 56px; right: 10px; width: 250px; display: grid; gap: 2px; padding: 10px 12px 12px; box-sizing: border-box; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 30px -12px rgba(0, 0, 0, .45); }
+.cam-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.cam-zoom-in { display: none; }
+@container violin (max-width: 700px) {
+  .violin-bar .vb-lbl, .violin-bar .vb-sep { display: none; }
+  .violin-bar .vb-btn { width: 38px; padding: 0; }
+  .vb-ic { font-size: 1.3em; }
+}
+@container violin (max-width: 500px) {
+  .violin-bar .cam-zoom { display: none; }
+  .cam-zoom-in { display: grid; }
+}
 .cam-surface { cursor: grab; -webkit-user-select: none; user-select: none; }
 .cam-surface.cam-touch { touch-action: none; }
 .cam-surface.cam-drag { cursor: grabbing; }
-.bow-pills { display: flex; flex-wrap: wrap; gap: 6px; }
-.bow-panel .bow-pills { justify-content: center; margin-top: var(--s-1); }
-.bow-panel .bow-pill { width: auto; flex: none; font-size: .74rem; padding: 4px 10px; min-height: 28px; }
-.bow-field { display: none; }
 .fb-3d .fb-gc { stroke-width: 2; }
 .fb-3d .fb-ghost { opacity: 1; }
 .fb-3d .fb-target:not(.timed):not(.done) .fb-gc { fill: var(--brand); stroke: #d9ccff; }
@@ -147,8 +166,6 @@
 [data-theme='light'] .v3-case { stroke: #fff; opacity: .95; }
 .v3-seg { stroke: var(--bow); }
 .v3-touch { fill: #0b0d1a !important; stroke: var(--bow); stroke-width: 4; }
-.view-pills .seg-btn { font-size: .74rem; padding: 4px 9px; min-height: 28px; white-space: nowrap; }
-.bow-opts { display: grid; gap: 6px; }
 /* sinais do arco na pauta: a cor é o sentido, mais apagado é sugestão, e o golpe de agora cresce e acende a ligadura dele */
 .staff svg .bow-mark { fill: none; stroke: var(--bow); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transform-box: fill-box; transform-origin: 50% 100%; transition: transform .12s ease-out; }
 .staff svg .bow-mark.sug { opacity: .6; }
@@ -159,7 +176,6 @@
 .staff.no-marks svg .bow-mark.on { stroke-width: 1.8; transform: none; }
 @media (prefers-reduced-motion: reduce) { .staff svg .bow-mark { transition: none; } }
 @media (min-width: 761px) {
-  .song-grid .staff-card:not(.no-board) .graph-host { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: var(--s-3); align-items: center; }
   .inst-grid.song-grid .staff-card .graph-host .fb-svg { height: var(--fb-h, 170px); max-height: none; }
 }
 

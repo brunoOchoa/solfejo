@@ -1,15 +1,24 @@
-// Câmera do violino feita pela pessoa: arrastar em cima do desenho e quatro controles (três eixos e zoom).
+// Câmera do violino feita pela pessoa: arrastar em cima do desenho, o zoom sempre à vista na barra e os três ângulos no quadro que abre.
 // Não guarda nada: recebe o ajuste de agora em get() e devolve cada mudança em onTurn (na hora) e onSave (ao soltar).
 import { h } from '../dom.js';
+import { icon } from './icons.js';
 import { clampOrbit, ORBIT } from './violin3d.js';
 
 const AXES = [
+  ['zoom', 'Zoom', 'Aproxima ou afasta', 5, '%'],
   ['az', 'Girar', 'Dá a volta em torno do violino', 1, '°'],
   ['el', 'Inclinar', 'De quase deitado até bem de cima', 1, '°'],
   ['roll', 'Rolar', 'Roda a imagem, como quem inclina a cabeça', 1, '°'],
-  ['zoom', 'Zoom', 'Aproxima ou afasta', 5, '%'],
 ];
 
+/** rótulo de botão da barra: em telas estreitas fica só o ícone (o nome segue no aria-label) */
+export const iconLabel = (name, text) => {
+  const ic = h('span', { class: 'vb-ic' });
+  ic.innerHTML = icon(name);
+  return [ic, h('span', { class: 'vb-lbl', text })];
+};
+
+/** Devolve { zoom, btn } para a barra e { box }, o quadro dos ângulos. */
 export function createCameraPanel({ surface, get, onTurn, onSave, onReset, onOpen = () => {} }) {
   let open = false;
   let raf = 0;
@@ -22,7 +31,7 @@ export function createCameraPanel({ surface, get, onTurn, onSave, onReset, onOpe
   const now = () => (raf ? next : get());
   const save = () => { if (raf) { cancelAnimationFrame(raf); raf = 0; onTurn(next); } onSave(); };
 
-  const rows = AXES.map(([key, label, title, step, unit]) => {
+  const makeRow = ([key, label, title, step, unit]) => {
     const out = h('output', { class: 'cam-val' });
     const input = h('input', {
       type: 'range', min: ORBIT[key][0], max: ORBIT[key][1], step, 'aria-label': `${label} a câmera. ${title}`,
@@ -30,12 +39,19 @@ export function createCameraPanel({ surface, get, onTurn, onSave, onReset, onOpe
     });
     const el = h('label', { class: 'cam-row', title }, h('span', { text: label }), input, out);
     return { key, unit, input, out, el };
-  });
-  const btnReset = h('button', { type: 'button', class: 'btn cam-btn', title: 'Voltar esta visão ao padrão', onclick: onReset }, '↺ Padrão');
-  const btnDone = h('button', { type: 'button', class: 'btn cam-btn', onclick: () => setOpen(false) }, '✓ Pronto');
-  const btnOpen = h('button', { type: 'button', class: 'btn cam-btn cam-open', 'aria-expanded': 'false', title: 'Gire o violino do jeito que você gosta. Você também pode arrastar o desenho.', onclick: () => setOpen(true) }, '🎥 Ajustar câmera');
-  const box = h('div', { class: 'cam-box', role: 'group', 'aria-label': 'Ajustar a câmera', hidden: true }, rows.map((r) => r.el), h('div', { class: 'cam-foot' }, btnReset, btnDone));
-  const el = h('div', { class: 'cam' }, btnOpen, box);
+  };
+  const zoom = makeRow(AXES[0]); // na barra; o do quadro só aparece quando a barra não tem espaço para ele
+  zoom.el.classList.add('cam-zoom');
+  const inBox = AXES.map(makeRow);
+  inBox[0].el.classList.add('cam-zoom-in');
+  const rows = [zoom, ...inBox];
+  const btnReset = h('button', { type: 'button', class: 'btn vb-btn', title: 'Voltar esta visão ao padrão', onclick: onReset }, iconLabel('voltar', 'Padrão'));
+  const btnDone = h('button', { type: 'button', class: 'btn vb-btn vb-main', onclick: () => setOpen(false) }, iconLabel('certo', 'Pronto'));
+  const btn = h('button', { type: 'button', class: 'btn vb-btn cam-open', 'aria-expanded': 'false', 'aria-label': 'Ajustar o ângulo', title: 'Gire o violino do jeito que você gosta. Você também pode arrastar o desenho.', onclick: () => setOpen(!open) }, iconLabel('angulo', 'Ângulo'));
+  // Esc fecha o quadro, sem parar a música
+  const onEsc = (e) => { if (open && e.key === 'Escape') { e.stopPropagation(); setOpen(false); } };
+  const box = h('div', { class: 'cam-box', role: 'group', 'aria-label': 'Ajustar a câmera', hidden: true, onkeydown: onEsc }, inBox.map((r) => r.el), h('div', { class: 'cam-foot' }, btnReset, btnDone));
+  [btn, zoom.el].forEach((e) => e.addEventListener('keydown', onEsc));
 
   function paint(o = get()) {
     for (const { key, unit, input, out } of rows) {
@@ -46,15 +62,15 @@ export function createCameraPanel({ surface, get, onTurn, onSave, onReset, onOpe
     }
   }
   function setOpen(v) {
-    const back = open && !v && el.contains(document.activeElement);
+    const back = open && !v && box.contains(document.activeElement);
     open = v;
     box.hidden = !v;
-    btnOpen.hidden = v;
-    btnOpen.setAttribute('aria-expanded', String(v));
+    btn.classList.toggle('vb-main', v);
+    btn.setAttribute('aria-expanded', String(v));
     surface.classList.toggle('cam-touch', v);
-    if (v) rows[0].input.focus({ preventScroll: true }); else if (back) btnOpen.focus({ preventScroll: true });
+    if (v) inBox.find((r) => r.el.offsetParent)?.input.focus({ preventScroll: true }); else if (back) btn.focus({ preventScroll: true });
     onOpen(v);
-    if (v) el.scrollIntoView({ block: 'nearest' }); // no celular, sobe o que ficaria atrás do painel de baixo
+    if (v) box.scrollIntoView({ block: 'nearest' }); // no celular, sobe o que ficaria atrás do painel de baixo
   }
 
   // ---- arrastar: com o mouse, sempre; com o dedo, só com os ajustes abertos (senão a página não rolaria) ----
@@ -96,5 +112,5 @@ export function createCameraPanel({ surface, get, onTurn, onSave, onReset, onOpe
   surface.addEventListener('pointerup', up);
   surface.addEventListener('pointercancel', up);
   paint();
-  return { el, paint, setOpen, setCustom(v) { btnReset.disabled = !v; el.classList.toggle('custom', v); } };
+  return { zoom: zoom.el, btn, box, paint, setOpen, setCustom(v) { btnReset.disabled = !v; } };
 }

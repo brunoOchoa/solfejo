@@ -21,6 +21,11 @@ const P = {
   separar: '<path d="m12 3 9 4.5-9 4.5-9-4.5z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/>',
   escrever: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/><path d="M13 20h7"/>',
   chama: '<path d="M12 3c.5 3.2 4.5 5 4.5 10a4.5 4.5 0 0 1-9 0c0-2 1-3 2-4 .2 1.2.8 2 1.5 2.3C10.5 8.5 11 5.5 12 3z"/>',
+  angulo: '<ellipse cx="12" cy="12" rx="9" ry="3.8"/><ellipse cx="12" cy="12" rx="3.8" ry="9"/>',
+  arco: '<path d="M4 20 20 4M7 21 21 7M4 20l3 1M20 4l1 3"/>',
+  sinais: '<path d="M3 17V7h6v10M13 7l4 10 4-10"/>',
+  voltar: '<path d="M5 12a7 7 0 1 0 2.2-5.1L5 9"/><path d="M5 4.5V9h4.5"/>',
+  certo: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   raio: '<path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/>',
 };
 

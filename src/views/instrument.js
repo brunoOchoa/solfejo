@@ -161,9 +161,9 @@ function mountNotes(root, { remount }) {
   const gPitch = createPitchGraph({ height: 140 });
   const gBoard = createFingerboard({ position: cfg.position });
   const both = [gPitch, gBoard];
-  const violin = createViolinView({ board: gBoard, cfg, persist, root, onChange: () => { paintViolin(); buildSettings(); }, onLayout: () => fitBoard() });
+  const violin = createViolinView({ board: gBoard, cfg, persist, onChange: () => { paintViolin(); buildSettings(); }, onLayout: () => fitBoard() });
   const graph = {
-    el: h('div', { class: 'graph-host' }, gPitch.el, gBoard.el, violin.panel),
+    el: h('div', { class: 'graph-host' }, gPitch.el, violin.panel, gBoard.el, violin.cameraBox),
     push: (x) => both.forEach((g) => g.push(x)),
     setTargets: (x) => both.forEach((g) => g.setTargets(x)),
     setConfig: (x) => both.forEach((g) => g.setConfig(x)),
@@ -184,6 +184,7 @@ function mountNotes(root, { remount }) {
     gBoard.el.hidden = !board;
     gPitch.el.hidden = board;
     violin.panel.hidden = !board;
+    if (!board) violin.cameraBox.hidden = true;
     gBoard.setConfig({ position: cfg.position });
   }
   applyGraphView();
@@ -380,10 +381,9 @@ function mountNotes(root, { remount }) {
     const min = violin.minHeight();
     let top = 0;
     for (let n = staff; n; n = n.offsetParent) top += n.offsetTop; // sem contar a animação de entrada da tela
-    // até 960 px o violino e o painel ficam um sob o outro: um pouco menor, para os botões caberem na tela
-    const side = window.innerWidth > 960;
-    const free = side ? window.innerHeight - top - staff.offsetHeight - 49 : 0;
-    graph.el.style.setProperty('--fb-h', `${Math.round(Math.max(side ? min : min - 30, Math.min(300, free)))}px`);
+    // até 960 px o painel fica embaixo do violino: reserva a altura dele em execução (~340 px), para o botão Parar caber na tela
+    const free = window.innerHeight - top - staff.offsetHeight - violin.panel.offsetHeight - (window.innerWidth > 960 ? 49 : 340);
+    graph.el.style.setProperty('--fb-h', `${Math.round(Math.max(min - 30, Math.min(300, free)))}px`);
   }
   let bowKey = '';
   let bowEvents = [];
@@ -1229,7 +1229,6 @@ function mountNotes(root, { remount }) {
   const bpmField = field('Andamento', bpmSlider.el);
   const btnCal = h('button', { class: 'btn cal-btn', onclick: () => openCal() });
   const figField = field('Figura (metrônomo)', select(FIGURES, cfg.figure, (v) => update({ figure: v })));
-  const bowField = () => { const f = field('Visão do violino e arco', violin.options()); f.classList.add('bow-field'); return f; };
   function buildQuick() {
     rows.set(
       [
@@ -1242,8 +1241,7 @@ function mountNotes(root, { remount }) {
       field('Direção', select(Object.entries(DIRECTIONS), cfg.direction, (v) => update({ direction: v }))),
       field('Oitavas', select([[1, '1 oitava'], [2, '2 oitavas']], cfg.octaves, (v) => update({ octaves: Number(v) }))),
       figField,
-      cfg.instr === 'violin' ? bowField() : null,
-      ].filter(Boolean),
+      ],
     );
   }
 

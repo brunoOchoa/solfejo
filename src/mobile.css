@@ -129,22 +129,19 @@
   .top .theme-btn { width: 40px; height: 40px; }
 }
 
-/* músicas no celular: as opções do arco ficam em "Opções"; a moldura mostra só o braço com o arco e o texto */
+/* músicas no celular: a barra do violino fica só com os ícones, e o violino embaixo dela */
 @media (max-width: 760px) {
-  .bow-panel .bow-pills, .bow-panel .view-pills { display: none; }
   .song-grid .staff-card .graph-host .fb-3d { height: 160px; }
   .song-grid .staff-card .graph-host[data-view='eye'] .fb-3d { height: 190px; }
-  .bow-field .view-pills .seg-btn { flex: 1; min-height: 40px; }
-  .bow-field { display: grid; grid-column: 1 / -1; width: 100%; }
-  .bow-field .bow-pills { flex-wrap: nowrap; }
-  .bow-field .bow-pill { flex: 1 1 auto; width: auto; min-height: 40px; }
-  .inst-grid.song-grid .staff-card .graph-host { padding: var(--s-1) 0; }
   .bow-legend { font-size: .7rem; }
-  .cam { padding: 0 var(--s-3); box-sizing: border-box; }
-  .cam-btn { min-height: 40px; }
-  .cam { scroll-margin-bottom: calc(var(--tabbar-h) + var(--dock-h, 110px) + 24px); }
-  .cam-box { grid-template-columns: 1fr 1fr; gap: 0 var(--s-4); }
-  .cam-row { grid-template-columns: 1fr auto; gap: 0; }
-  .cam-row input { grid-column: 1 / -1; grid-row: 2; height: 34px; }
+  .song-grid .graph-host > .pgraph { padding: var(--s-1) 0; }
+  .violin-bar { padding: 5px 6px; gap: 6px; }
+  .violin-bar .view-pills .seg-btn { font-size: .76rem; padding: 4px 8px; min-height: 34px; }
+  .violin-bar .vb-btn { width: 40px; min-height: 40px; }
+  /* o quadro dos ângulos abre embaixo do violino, sem cobrir o desenho */
+  .cam-box { position: static; width: auto; border-width: 1px 0 0; border-radius: 0; box-shadow: none; grid-template-columns: 1fr 1fr; gap: 0 var(--s-4); scroll-margin-bottom: calc(var(--tabbar-h) + var(--dock-h, 110px) + 24px); }
+  .cam-box .cam-row { grid-template-columns: 1fr auto; gap: 0; }
+  .cam-box .cam-row input { grid-column: 1 / -1; grid-row: 2; height: 34px; }
   .cam-foot { grid-column: 1 / -1; }
+  .cam-foot .vb-btn { min-height: 40px; }
 }

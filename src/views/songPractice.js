@@ -135,7 +135,7 @@ export function mountSong(root, { defaults, remount }) {
   // ---- microfone --------------------------------------------------------------------------------
   const board = createFingerboard({ position: '1' });
   // violino em 3D: visões, câmera e arco (o arco na corda e os sinais na pauta, cada um com o seu liga/desliga)
-  const violin = createViolinView({ board, cfg, persist, root, marks: true, onChange: () => { paintBow(); buildSettings(); }, onLayout: () => fitRows() });
+  const violin = createViolinView({ board, cfg, persist, marks: true, onChange: () => { paintBow(); buildSettings(); }, onLayout: () => fitRows() });
   let bowing = null; // arcadas da música aberta
   let bowSong = null;
   const bowPlan = () => { const s = song(); if (bowSong !== s) { bowSong = s; bowing = planBowing(s.events, s.barBeats); } return bowing; };
@@ -265,7 +265,7 @@ export function mountSong(root, { defaults, remount }) {
     const open = quick.classList.toggle('open');
     btnQuick.setAttribute('aria-expanded', open);
   } }, '🎼 Opções');
-  const boardHost = h('div', { class: 'graph-host' }, board.el, violin.panel);
+  const boardHost = h('div', { class: 'graph-host' }, violin.panel, board.el, violin.cameraBox);
   const legend = h('p', { class: 'bow-legend' },
     h('span', {}, h('b', { class: 'bow-down', text: '⊓' }), ' arco para baixo'), h('span', {}, h('b', { class: 'bow-up', text: 'V' }), ' arco para cima'),
     h('span', { text: 'mais apagado = sugestão' }));
@@ -356,12 +356,12 @@ export function mountSong(root, { defaults, remount }) {
     if (!narrow()) {
       const side = window.innerWidth > 960; // até 960 px o braço e o painel ficam um sob o outro
       const min = violin.minHeight();
-      const board0 = cfg.showBoard === false ? 0 : min;
+      const board0 = cfg.showBoard === false ? 0 : min + violin.panel.offsetHeight;
       const other = side ? (board0 ? board0 + 20 : liveCard.offsetHeight) + 29 : liveCard.offsetHeight + board0 + 80;
       const free = window.innerHeight - pageTop(staff) - other - (legend.hidden ? 0 : legend.offsetHeight + 12);
       rowsShown = Math.max(2, Math.min(5, Math.floor(free / px)));
       // o que sobra de altura vai para o braço
-      boardHost.style.setProperty('--fb-h', `${Math.round(Math.max(min, Math.min(300, min + free - px * Math.min(rowsShown, ctrl.rows))))}px`);
+      boardHost.style.setProperty('--fb-h', `${Math.round(Math.max(min - 30, Math.min(300, min + free - px * Math.min(rowsShown, ctrl.rows))))}px`);
     }
     staff.style.maxHeight = ctrl.rows <= rowsShown ? 'none' : `${Math.round(px * rowsShown)}px`;
   }
@@ -1012,7 +1012,6 @@ export function mountSong(root, { defaults, remount }) {
     paint();
     return f;
   }
-  const bowField = () => { const f = field('Visão do violino e arco', violin.options()); f.classList.add('bow-field'); return f; };
   function buildQuick() {
     rows.set(
       [
@@ -1031,7 +1030,7 @@ export function mountSong(root, { defaults, remount }) {
       field('Acompanhamento', exMode ? select(ACCOMP_EX, accomp(), (v) => update({ songAccomp: v })) : select(hasPiano() ? ACCOMP : ACCOMP_NOPIANO, accomp(), (v) => update({ songAccomp: v }))),
       tempoField,
       ],
-      [rangeField(), bowField(),
+      [rangeField(),
         field('Violino guia', h('button', {
           type: 'button', class: `btn onoff${guideOn(cfg) ? ' active' : ''}`, 'aria-pressed': String(guideOn(cfg)), text: guideOn(cfg) ? 'Ligado' : 'Desligado',
           onclick: (e) => {
