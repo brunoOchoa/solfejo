@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { projector, mixView, orbitOf, orbitView, clampOrbit, violinSize, VIOLIN_VIEWS } from '../src/ui/violin3d.js';
+import { projector, mixView, orbitOf, orbitView, clampOrbit, violinSize, fingerX, VIOLIN_VIEWS } from '../src/ui/violin3d.js';
 
 for (const [name, view] of Object.entries(VIOLIN_VIEWS)) {
   const { p, box } = projector(view);
@@ -18,7 +18,7 @@ for (const [name, view] of Object.entries(VIOLIN_VIEWS)) {
 }
 test('perspectiva: na visão do violinista o cavalete está mais perto que a pestana', () => {
   const { p } = projector(VIOLIN_VIEWS.eye);
-  assert.ok(p([242, 0, 0])[2] > p([0, 0, 0])[2] * 1.3);
+  assert.ok(p([242, 0, 0])[2] > p([0, 0, 0])[2] * 1.1);
 });
 
 test('troca de visão: começa e termina nas câmeras certas e no meio nada espelha nem some', () => {
@@ -32,18 +32,27 @@ test('troca de visão: começa e termina nas câmeras certas e no meio nada espe
   }
 });
 
-test('visão de cima: o violino inteiro cabe, da voluta ao fim do corpo', () => {
+test('visão de cima: da voluta ao fim do corpo no comprimento, e o braço ocupa boa parte da largura', () => {
   const { p, box } = projector(VIOLIN_VIEWS.above);
-  for (const q of [[-68, 0, -11], [-38, 38, -7], [357, 0, -24], [310, 74, -48], [310, -74, -48]]) { const [x, y] = p(q); assert.ok(x >= 0 && x <= box[2] && y >= 0 && y <= box[3], `${q} → ${x.toFixed()},${y.toFixed()} em ${box.map(Math.round)}`); }
+  for (const q of [[-68, 0, -11], [357, 0, -24]]) { const [x, y] = p(q); assert.ok(x >= 0 && x <= box[2] && y >= 0 && y <= box[3], `${q} → ${x},${y}`); }
+  assert.ok((p([242, 0, 0])[0] - p([0, 0, 0])[0]) / box[2] > 0.5);
+});
+
+test('o 4º dedo na 1ª posição cai no braço, a um terço da corda e antes do corpo, como num violino de verdade', () => {
+  const x = fingerX(700);
+  assert.ok(Math.abs(x / 242 - 1 / 3) < 0.01, `4º dedo em ${x}`);
+  assert.ok(x < violinSize().start - 15, `4º dedo em ${x}, corpo começa em ${violinSize().start}`);
+  assert.equal(fingerX(0), 0);
+  assert.equal(fingerX(-50), 0);
 });
 
 for (const [name, view] of Object.entries(VIOLIN_VIEWS)) {
-  test(`${name}: com zoom o quadro não muda e os dedos e o arco continuam à vista`, () => {
+  test(`${name}: com zoom o quadro não muda e os dedos (do 1º ao 4º) continuam à vista; o arco também, até 100%`, () => {
     const plain = projector(view);
     for (const zoom of [0.2, 0.5, 1.4, 1.8]) {
       const { p, box } = projector({ ...view, zoom });
       assert.deepEqual(box, plain.box);
-      for (const x of [30, 214]) { const [a, b] = p([x, 0, 3]); assert.ok(a > 0 && a < box[2] && b > 0 && b < box[3], `zoom ${zoom}, x ${x} → ${a | 0},${b | 0} em ${box.map(Math.round)}`); }
+      for (const x of zoom > 1 ? [fingerX(100), fingerX(700)] : [0, fingerX(700), 214]) { const [a, b] = p([x, 0, 3]); assert.ok(a > 0 && a < box[2] && b > 0 && b < box[3], `zoom ${zoom}, x ${x} → ${a | 0},${b | 0} em ${box.map(Math.round)}`); }
     }
   });
 }

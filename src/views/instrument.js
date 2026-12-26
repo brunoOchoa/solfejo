@@ -472,11 +472,14 @@ function mountNotes(root, { remount }) {
   function draw(opts = {}) {
     if (!ex) return;
     // redesenhar esvazia a pauta e o navegador zera a rolagem: guarda e devolve a posição, senão ela "pula" a cada nota
+    // e segura a altura dela: vazia, a página encolhia e voltava ao topo (no celular, o painel cobria o violino)
     const keep = staff.scrollTop;
+    staff.style.minHeight = `${staff.offsetHeight}px`;
     renderExercise(staff, {
       notes: ex.notes, keyN: ex.keyN, clef: ex.clef, figure: cfg.mode === 'timed' ? cfg.figure : 'q',
       names: cfg.names || !!finished, big: cfg.instr === 'violin' && cfg.showBoard === false, grades: opts.grades || null, active: opts.active ?? -1, labels: opts.labels || null,
     });
+    staff.style.minHeight = '';
     staff.scrollTop = keep;
     const a = opts.active ?? -1;
     if (a < 0) lastFollow = -1;

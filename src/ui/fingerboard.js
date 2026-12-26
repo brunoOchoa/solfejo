@@ -40,7 +40,9 @@ export function createFingerboard({ position = '1' } = {}) {
   const nameOf = (m) => names.get(Math.round(m)) ?? pitchClassName(m);
   const spotOf = (m) => { // o dedo segue a grafia da pauta (Mi♭ = 4º dedo, Ré♯ = 3º)
     const sp = spot(m, cfg.position, nameOf(m).includes('♭'));
-    return sp && scene ? { ...sp, ...scene.place(sp.string, (m - VIOLIN_STRINGS.midis[sp.string]) * 100) } : sp;
+    if (!sp || !scene) return sp;
+    const cents = (m - VIOLIN_STRINGS.midis[sp.string]) * 100;
+    return { ...sp, cents, ...scene.place(sp.string, cents) };
   };
   let scale = []; // notas da escala mostradas no braço o tempo todo (guiado e metrônomo)
   let liveAct = [];
@@ -123,6 +125,15 @@ export function createFingerboard({ position = '1' } = {}) {
   svg.append(layer, cursor);
 
   // ---- camada dinâmica: escala fantasma, alvo, próxima, notas tocadas ----
+  /** no 3D o nome fica fora do braço, alinhado com o dedo */
+  const placeName = (g, sp) => {
+    const n = scene.nameSpot(sp.string, sp.cents);
+    const side = Math.abs(n.ux) > 0.75;
+    const far = side ? 7 : 13; // folga até o meio da linha do texto
+    g.outer.setAttribute('x', (n.x / zoom + n.ux * far).toFixed(1));
+    g.outer.setAttribute('y', (n.y / zoom + n.uy * far + 4.5).toFixed(1));
+    g.outer.setAttribute('text-anchor', side ? (n.ux > 0 ? 'start' : 'end') : 'middle');
+  };
   const ghost = (midi, { cls, label = true, r = 9 }) => {
     const sp = spotOf(midi);
     if (!sp) return;
@@ -138,9 +149,9 @@ export function createFingerboard({ position = '1' } = {}) {
     if (label && sp.finger !== 0 && (scene ? target : !dup)) {
       // o círculo do alvo pulsa (cresce ~16%) e tem contorno grosso: o nome sobe mais, para ficar acima dele e não coberto
       const gap = cls.includes('fb-target') ? Math.ceil(r * 0.2) + 9 : cls.includes('fb-next') ? 8 : 5;
-      // na visão do violinista as cordas sobem na tela: o nome vai ao lado, para não cobrir o dedo de trás
-      const at = scene?.nameSide ? { x: 19, y: 4, 'text-anchor': 'start' } : { y: -r - gap, 'text-anchor': 'middle' };
-      g.append(sv('text', { ...at, class: `fb-note${hot ? ' hot' : ''}` }, nameOf(midi)));
+      const name = sv('text', { y: -r - gap, 'text-anchor': 'middle', class: `fb-note${hot ? ' hot' : ''}` }, nameOf(midi));
+      if (scene) { g.outer = name; placeName(g, sp); }
+      g.append(name);
     }
     layer.append(g);
     return g;
@@ -255,7 +266,9 @@ export function createFingerboard({ position = '1' } = {}) {
   function moveNotes() {
     for (const g of layer.children) {
       const sp = g.spot != null && spotOf(g.spot);
-      if (sp) g.setAttribute('transform', `translate(${sp.x.toFixed(1)},${sp.y.toFixed(1)}) scale(${zoom.toFixed(2)})`);
+      if (!sp) continue;
+      g.setAttribute('transform', `translate(${sp.x.toFixed(1)},${sp.y.toFixed(1)}) scale(${zoom.toFixed(2)})`);
+      if (g.outer && scene) placeName(g, sp);
     }
   }
   const sizeObs = new ResizeObserver(measure);
