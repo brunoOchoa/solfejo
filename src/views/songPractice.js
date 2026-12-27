@@ -269,7 +269,7 @@ export function mountSong(root, { defaults, remount }) {
   const legend = h('p', { class: 'bow-legend' },
     h('span', {}, h('b', { class: 'bow-down', text: '⊓' }), ' arco para baixo'), h('span', {}, h('b', { class: 'bow-up', text: 'V' }), ' arco para cima'),
     h('span', { text: 'mais apagado = sugestão' }));
-  const staffCard = h('section', { class: 'card staff-card song-card' }, chips, staff, legend, boardHost);
+  const staffCard = h('section', { class: 'card staff-card song-card' }, chips, staff, legend, boardHost, violin.strip);
   const liveCard = h('section', { class: 'card live' },
     h('div', { class: 'live-top' }, badge.el, h('div', { class: 'live-info' }, status)),
     hold, feedback, statusEl,
@@ -356,7 +356,7 @@ export function mountSong(root, { defaults, remount }) {
     if (!narrow()) {
       const side = window.innerWidth > 960; // até 960 px o braço e o painel ficam um sob o outro
       const min = violin.minHeight();
-      const board0 = cfg.showBoard === false ? 0 : min + violin.panel.offsetHeight;
+      const board0 = cfg.showBoard === false ? 0 : min + violin.panel.offsetHeight + violin.stripHeight();
       const other = side ? (board0 ? board0 + 20 : liveCard.offsetHeight) + 29 : liveCard.offsetHeight + board0 + 80;
       const free = window.innerHeight - pageTop(staff) - other - (legend.hidden ? 0 : legend.offsetHeight + 12);
       rowsShown = Math.max(2, Math.min(5, Math.floor(free / px)));
@@ -1058,7 +1058,7 @@ export function mountSong(root, { defaults, remount }) {
         row('Mostrar o braço do violino', 'Desligue para ver só a pauta, bem maior, como numa partitura de verdade.', toggle(cfg.showBoard !== false, (v) => update({ showBoard: v }))),
         row('Mostrar o dedo sobre a nota', 'O número do dedo (0 = corda solta), como nos livros de iniciante.', toggle(cfg.songFingers, (v) => update({ songFingers: v }))),
         row('Mostrar o nome das notas', 'Esconda para treinar a leitura sem “colar”.', toggle(cfg.songNames, (v) => update({ songNames: v })))),
-      section('🎻', 'Violino e arco', row('Visão do violino', VIEW_HINT, segmented(VIEWS, violin.view(), violin.setView)), ...[['bowString', 'Arco na corda', 'O arco cruzando a corda que está sendo tocada, perto do cavalete.'], ['bowMarks', 'Sinais coloridos', 'Um sinal ⊓ ou V em cada golpe, com a cor do sentido; o golpe de agora acende. Desligado, ficam só os sinais escritos na partitura.']].map(([key, label, hint]) => row(label, hint, toggle(violin.isOn(key), () => violin.toggleBow(key)))), h('p', { class: 'hint', text: 'Sem arcada escrita na partitura, a direção é uma sugestão calculada. A quantidade de arco é sempre sugestão: siga o seu professor.' })),
+      section('🎻', 'Violino e arco', row('Visão do violino', VIEW_HINT, segmented(VIEWS, violin.view(), violin.setView)), ...[['bowString', 'Arco na corda', 'O arco cruzando a corda que está sendo tocada, perto do cavalete.'], ['bowStrip', 'Arco inteiro', 'Uma faixa embaixo do violino com o arco todo, do talão à ponta, como quem toca vê.'], ['bowMarks', 'Sinais coloridos', 'Um sinal ⊓ ou V em cada golpe, com a cor do sentido; o golpe de agora acende. Desligado, ficam só os sinais escritos na partitura.']].map(([key, label, hint]) => row(label, hint, toggle(violin.isOn(key), () => violin.toggleBow(key)))), h('p', { class: 'hint', text: 'Sem arcada escrita na partitura, a direção é uma sugestão calculada. A quantidade de arco é sempre sugestão: siga o seu professor.' })),
       section('🎯', 'Validação',
         row('Tolerância de afinação', 'Quantos cents de erro ainda contam como certo.', segmented([[25, '±25'], [40, '±40'], [50, '±50']], cfg.tol ?? 40, (v) => update({ tol: Number(v) }))),
         row('Rigor do tempo', 'Quão perto do pulso você precisa tocar.', segmented([['easy', 'Leve'], ['normal', 'Normal'], ['hard', 'Exigente']], cfg.rigor, (v) => update({ rigor: v })))),

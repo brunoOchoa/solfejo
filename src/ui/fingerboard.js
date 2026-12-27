@@ -101,6 +101,7 @@ export function createFingerboard({ position = '1' } = {}) {
   let shown = null;
   let gap = null; // { off, t0, ms }
   let bowRaf = 0;
+  let follow = null; // quem mais acompanha o arco (faixa do arco inteiro, nome da corda)
   const BOW_KEYS = ['pos', 'string', 'lo', 'hi', 'dir', 'lift'];
   function paintBow() {
     cancelAnimationFrame(bowRaf);
@@ -114,6 +115,7 @@ export function createFingerboard({ position = '1' } = {}) {
       bowRaf = requestAnimationFrame(paintBow);
     } else gap = null;
     scene?.setBow(shown);
+    follow?.(shown);
   }
 
   const layer = sv('g');
@@ -129,7 +131,9 @@ export function createFingerboard({ position = '1' } = {}) {
   const placeName = (g, sp) => {
     const n = scene.nameSpot(sp.string, sp.cents);
     const side = Math.abs(n.ux) > 0.75;
-    const far = side ? 7 : 13; // folga até o meio da linha do texto
+    // folga até o meio da linha do texto: depois da borda do braço e também depois do círculo, que nas cordas de fora passa da borda
+    const edge = (n.x * n.ux + n.y * n.uy) / zoom;
+    const far = Math.max(side ? 7 : 13, (side ? 20 : 25) - edge);
     g.outer.setAttribute('x', (n.x / zoom + n.ux * far).toFixed(1));
     g.outer.setAttribute('y', (n.y / zoom + n.uy * far + 4.5).toFixed(1));
     g.outer.setAttribute('text-anchor', side ? (n.ux > 0 ? 'start' : 'end') : 'middle');
@@ -247,7 +251,6 @@ export function createFingerboard({ position = '1' } = {}) {
     const px = scene && r.width ? Math.min(r.width / scene.box[2], r.height / scene.box[3]) : 1;
     const k = Math.max(1, Math.min(1.5, 0.85 / px));
     const z = scene ? scene.marker * k : 1;
-    scene?.setZoom(k);
     if (Math.abs(z - zoom) > 0.01) { zoom = z; moveNotes(); }
   }
   /** nova câmera: na primeira vez monta o cenário; depois só move o que já está lá (violino, arco e notas) */
@@ -319,6 +322,8 @@ export function createFingerboard({ position = '1' } = {}) {
     },
     /** mostra ou esconde o arco sobre a corda (só nas visões em 3D) */
     setBowVisible(on) { bowOn = !!on; scene?.showBow(bowOn); },
+    /** chama fn(gesto) a cada movimento do arco */
+    followBow(fn) { follow = fn; if (shown) fn(shown); },
     /** gesto do arco (bowPose), com `beat` e `still` para saber se veio em sequência ou se é um salto */
     setBow(pose) {
       if (!pose) return;

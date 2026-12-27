@@ -133,6 +133,10 @@
 @media (max-width: 760px) {
   .song-grid .staff-card .graph-host .fb-3d { height: 160px; }
   .song-grid .staff-card .graph-host[data-view='eye'] .fb-3d { height: 190px; }
+  .bow-strip-svg { height: 70px; }
+  .bow-legend:has(~ .bow-strip:not([hidden])) > :last-child { display: none; } /* uma linha só: o espaço é do arco */
+  .string-tags span { padding: 1px 6px; font-size: .68rem; }
+  .violin-bar .bow-pill[data-bow='bowString'] { display: none; } /* não cabem todos: este fica em “Mais opções” */
   .bow-legend { font-size: .7rem; }
   .song-grid .graph-host > .pgraph { padding: var(--s-1) 0; }
   .violin-bar { padding: 5px 6px; gap: 6px; }

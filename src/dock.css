@@ -63,7 +63,9 @@
   .song-grid > .staff-card > .staff.wide.paper { grid-column: 1 / -1; grid-row: 1; max-width: none; width: 100%; margin: 0; }
   .song-grid > .staff-card > .bow-legend { grid-column: 1 / -1; grid-row: 2; margin: -4px 0; }
   .song-grid > .staff-card > .graph-host { grid-column: 1; grid-row: 3; position: static; min-width: 0; }
-  .song-grid > .inst-side > .result-card { grid-column: 1 / -1; grid-row: 4; }
+  .song-grid > .staff-card > .bow-strip { grid-column: 1 / -1; grid-row: 4; }
+  .song-grid > .inst-side > .result-card { grid-column: 1 / -1; grid-row: 5; }
+  .inst-grid.song-grid { scroll-margin-top: 68px; }
   main:has(.song-grid) { padding-bottom: 4px; }
   .song-grid:has(.no-board) > .inst-side > .live { grid-column: 1 / -1; grid-row: 3; order: 0; position: relative; top: 0; }
 
@@ -104,7 +106,8 @@
 .bow-legend[hidden] { display: none; }
 .bow-legend b { color: var(--bow); }
 /* barra do violino: visões, zoom e ângulo, arco e sinais; presa no topo da moldura. A largura da moldura (não a da tela) decide o que cabe. */
-.inst-grid.song-grid .staff-card .graph-host { position: relative; bottom: auto; padding: 0; container: violin / inline-size; }
+/* .graph-host duas vezes: ganha da regra do celular que a prendia acima das abas e, com position: relative, a empurrava por cima da pauta */
+.inst-grid.song-grid .staff-card .graph-host.graph-host { position: relative; bottom: auto; padding: 0; container: violin / inline-size; }
 .song-grid .graph-host > .pgraph { padding: var(--s-2) var(--s-3); margin: 0; box-sizing: border-box; }
 .violin-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2) 10px; padding: 7px 10px; box-sizing: border-box; background: var(--card); border-bottom: 1px solid var(--line); }
 .violin-bar .view-pills { flex: none; }
@@ -119,9 +122,17 @@
 .btn.vb-main, .btn.vb-main:hover:not(:disabled) { background: var(--brand); border-color: transparent; color: var(--brand-ink); }
 /* moldura larga: a leitura do microfone fica no canto, sem empurrar o violino quando aparece */
 @container violin (min-width: 701px) {
-  .pgraph .pg-readout { position: absolute; z-index: 2; left: 14px; bottom: 8px; width: auto; justify-content: flex-start; pointer-events: none; }
+  .pgraph .pg-readout { position: absolute; z-index: 2; left: 208px; bottom: 8px; width: auto; justify-content: flex-start; pointer-events: none; }
   .pgraph .pg-note { min-width: 0; }
 }
+/* faixa do arco inteiro, embaixo do violino */
+.bow-strip { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-sizing: border-box; --bow-d: var(--warn); --bow-u: var(--brand-2); }
+.bow-strip[hidden], .no-board > .bow-strip, .graph-host[hidden] ~ .bow-strip, .graph-host:has(.violin-bar[hidden]) ~ .bow-strip { display: none; }
+.bow-strip-svg { display: block; width: 100%; height: 132px; }
+/* nomes das cordas: num canto fixo, fora do caminho dos dedos e do arco */
+.string-tags { position: absolute; z-index: 2; left: 0; bottom: 0; display: flex; gap: 4px; pointer-events: none; }
+.string-tags span { padding: 2px 8px; border: 1px solid var(--line); border-radius: 99px; background: color-mix(in srgb, var(--card) 92%, transparent); color: var(--muted); font-size: .74rem; font-weight: 700; line-height: 1.4; }
+.string-tags .on { background: var(--brand); border-color: transparent; color: var(--brand-ink); }
 /* controles da câmera */
 .cam-row { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) 2.7rem; align-items: center; gap: var(--s-2); font-size: .8rem; color: var(--muted); -webkit-user-select: none; user-select: none; }
 .cam-zoom { flex: 0 1 230px; min-width: 0; grid-template-columns: auto minmax(60px, 1fr) 2.7rem; }
@@ -163,12 +174,8 @@
 .fb-stack { position: relative; }
 .fb-base { position: absolute; inset: 0; width: 100%; height: 100%; will-change: transform; }
 .fb-3d { position: relative; background: none !important; }
-.fb-base .v3-name { font-size: 13px; fill: #f6ecd6; paint-order: stroke; stroke: #201916; stroke-width: 4px; stroke-linejoin: round; }
 /* contorno do trecho do arco: separa a cor dele da madeira nos temas escuros e claros */
-.v3-case { stroke: #14090a; opacity: .75; }
-[data-theme='light'] .v3-case { stroke: #fff; opacity: .95; }
-.v3-seg { stroke: var(--bow); }
-.v3-touch { fill: #0b0d1a !important; stroke: var(--bow); stroke-width: 4; }
+[data-theme='light'] .v3-touch { fill: #0b0d1a !important; stroke: var(--bow); stroke-width: 4; }
 /* sinais do arco na pauta: a cor é o sentido, mais apagado é sugestão, e o golpe de agora cresce e acende a ligadura dele */
 .staff svg .bow-mark { fill: none; stroke: var(--bow); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transform-box: fill-box; transform-origin: 50% 100%; transition: transform .12s ease-out; }
 .staff svg .bow-mark.sug { opacity: .6; }

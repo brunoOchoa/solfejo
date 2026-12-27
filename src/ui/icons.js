@@ -23,6 +23,7 @@ const P = {
   chama: '<path d="M12 3c.5 3.2 4.5 5 4.5 10a4.5 4.5 0 0 1-9 0c0-2 1-3 2-4 .2 1.2.8 2 1.5 2.3C10.5 8.5 11 5.5 12 3z"/>',
   angulo: '<ellipse cx="12" cy="12" rx="9" ry="3.8"/><ellipse cx="12" cy="12" rx="3.8" ry="9"/>',
   arco: '<path d="M4 20 20 4M7 21 21 7M4 20l3 1M20 4l1 3"/>',
+  arcoInteiro: '<path d="M3 9.5c6 2 12 2 18 0M3 14h18M3 9.5V14M21 9.5V14"/>',
   sinais: '<path d="M3 17V7h6v10M13 7l4 10 4-10"/>',
   voltar: '<path d="M5 12a7 7 0 1 0 2.2-5.1L5 9"/><path d="M5 4.5V9h4.5"/>',
   certo: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',

@@ -317,7 +317,7 @@ function mountNotes(root, { remount }) {
   const rows = createExerciseRows();
   const quick = rows.el;
   const metroRow = h('div'); // o andamento agora fica na faixa do exercício; o elemento só guarda o estado "escondido"
-  const staffCard = h('section', { class: 'card staff-card' }, chips, staff, graph.el);
+  const staffCard = h('section', { class: 'card staff-card' }, chips, staff, graph.el, violin.strip);
   const staffOnly = () => cfg.showBoard === false && !cfg.names;
   const btnStaff = staffOnlyButton(staffOnly, (v) => withStaffTransition(() => update(v ? { showBoard: false, names: false } : { showBoard: true, names: true }, false)));
   const liveCard = h('section', { class: 'card live' },
@@ -382,7 +382,7 @@ function mountNotes(root, { remount }) {
     let top = 0;
     for (let n = staff; n; n = n.offsetParent) top += n.offsetTop; // sem contar a animação de entrada da tela
     // até 960 px o painel fica embaixo do violino: reserva a altura dele em execução (~340 px), para o botão Parar caber na tela
-    const free = window.innerHeight - top - staff.offsetHeight - violin.panel.offsetHeight - (window.innerWidth > 960 ? 49 : 340);
+    const free = window.innerHeight - top - staff.offsetHeight - violin.panel.offsetHeight - violin.stripHeight() - (window.innerWidth > 960 ? 49 : 340);
     graph.el.style.setProperty('--fb-h', `${Math.round(Math.max(min - 30, Math.min(300, free)))}px`);
   }
   let bowKey = '';
@@ -1283,7 +1283,8 @@ function mountNotes(root, { remount }) {
       ),
       cfg.instr === 'violin' ? section('🎻', 'Violino e arco',
         row('Visão do violino', VIEW_HINT, segmented(VIEWS, violin.view(), violin.setView)),
-        row('Arco na corda', 'O arco cruzando a corda que está sendo tocada. A direção e a quantidade de arco são sugestão: siga o seu professor.', toggle(violin.isOn('bowString'), () => violin.toggleBow('bowString')))) : null,
+        row('Arco na corda', 'O arco cruzando a corda que está sendo tocada. A direção e a quantidade de arco são sugestão: siga o seu professor.', toggle(violin.isOn('bowString'), () => violin.toggleBow('bowString'))),
+        row('Arco inteiro', 'Uma faixa embaixo do violino com o arco todo, do talão à ponta, como quem toca vê.', toggle(violin.isOn('bowStrip'), () => violin.toggleBow('bowStrip')))) : null,
       section('🎯', 'Validação',
         row('Tolerância de afinação', 'Quantos cents de erro ainda contam como certo (1 semitom = 100 cents).',
           segmented([[25, '±25'], [40, '±40'], [50, '±50']], cfg.tol, (v) => update({ tol: Number(v) }, false))),

@@ -8,7 +8,12 @@ export function initDockSize(view = document.getElementById('view')) {
   if (!view || typeof ResizeObserver === 'undefined') return;
   let dock = null, board = null, wasRunning = false, queued = false;
   const set = (name, el) => root.style.setProperty(name, el && el.isConnected ? `${Math.ceil(el.getBoundingClientRect().height)}px` : '0px');
-  const ro = new ResizeObserver(() => { set('--dock-h', dock); set('--board-h', board); });
+  const boardSize = () => { // o violino e, quando está aberta, a faixa do arco logo abaixo dele
+    const strip = board?.nextElementSibling;
+    const extra = strip?.classList.contains('bow-strip') && strip.offsetHeight ? strip.offsetHeight + 8 : 0;
+    root.style.setProperty('--board-h', board?.isConnected ? `${Math.ceil(board.getBoundingClientRect().height + extra)}px` : '0px');
+  };
+  const ro = new ResizeObserver(() => { set('--dock-h', dock); boardSize(); });
 
   const scan = () => {
     queued = false;
@@ -19,12 +24,19 @@ export function initDockSize(view = document.getElementById('view')) {
       dock = d; board = b;
       if (dock) ro.observe(dock);
       if (board) ro.observe(board);
-      set('--dock-h', dock); set('--board-h', board);
+      if (board?.nextElementSibling) ro.observe(board.nextElementSibling);
+      set('--dock-h', dock); boardSize();
     }
     const running = !!dock?.classList.contains('running');
     if (running && !wasRunning && small.matches) {
       const card = view.querySelector('.staff-card');
       if (card && card.getBoundingClientRect().top > 70) card.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }
+    // no computador, se a faixa do arco não coube na janela, a prática sobe para tudo aparecer junto
+    if (running && !wasRunning && !small.matches) {
+      const strip = view.querySelector('.bow-strip');
+      const low = Math.max(strip?.getBoundingClientRect().bottom ?? 0, dock.getBoundingClientRect().bottom); // no tablet o painel fica embaixo da faixa
+      if (strip?.offsetHeight && low > window.innerHeight) view.querySelector('.inst-grid')?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     }
     wasRunning = running;
   };
