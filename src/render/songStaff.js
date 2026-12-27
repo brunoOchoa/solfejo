@@ -25,6 +25,24 @@ export function songRows(song, width, names) {
   return { rows, perRow: Math.ceil(song.bars / rows) }; // equilibra: evita uma última linha com um compasso só
 }
 
+/** forma da ligadura entre duas notas: pontas e altura dos pontos de controle */
+function slurShape(first, last) {
+  const side = first.getStemDirection?.() === 1 ? 1 : -1;
+  const mid = (n) => (n.getNoteHeadBeginX() + n.getNoteHeadEndX()) / 2;
+  const y1 = first.getYs()[0] + side * 7;
+  const y2 = last.getYs()[0] + side * 7;
+  return { side, x1: mid(first), x2: mid(last), y1, y2, peak: (side < 0 ? Math.min(y1, y2) : Math.max(y1, y2)) + side * 9 };
+}
+/** altura da curva em x (os pontos de controle ficam a 20% e a 80% da largura) */
+function slurYAt({ x1, x2, y1, y2, peak }, x) {
+  const at = (t, a, b, c, d) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * d;
+  const want = Math.max(0, Math.min(1, (x - x1) / (x2 - x1 || 1)));
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 20; i += 1) { const m = (lo + hi) / 2; if (at(m, 0, 0.2, 0.8, 1) < want) lo = m; else hi = m; }
+  return at(lo, y1, peak, peak, y2);
+}
+
 /**
  * Desenha a música em `el`. Retorna o controle: setActive(idx), setGrades(mapa idx → nota), clear(), rowOf(idx).
  * opts: names (nome sob a nota), fingers (dedo sobre a nota), bowing (planBowing: um sinal ⊓ ou V por golpe de arco).
@@ -114,14 +132,25 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
       const starts = evs.map((e) => { const t = acc; acc += e.nb ?? e.beats; return t; });
       placeByTime(notes, starts, (num * 4) / den, x + w - stave.getNoteStartX() - 8, { minGap: names ? 31 : 21 });
     }
-    const beams = Beam.generateBeams(notes, { groups: [new Fraction(1, 4)] });
+    const beams = Beam.generateBeams(notes, { groups: [new Fraction(song.beam ?? 1, 4)] });
     voice.draw(ctx, stave);
     beams.forEach((bm) => bm.setContext(ctx).draw());
     tuplets.forEach((t) => t.setContext(ctx).draw());
+    // ligaduras por cima das notas: a altura da curva sobre cada nota, para o dedo não ficar riscado por ela
+    const slurOver = new Map();
+    notes.forEach((n, i) => staveNoteOf.set(evs[i].idx, n));
+    (song.slurs ?? []).forEach(([a, z]) => {
+      if (!evs.some((e) => e.idx === a) || !evs.some((e) => e.idx === z)) return;
+      const s = slurShape(staveNoteOf.get(a), staveNoteOf.get(z));
+      if (s.side > 0) return;
+      for (let i = a; i <= z; i += 1) {
+        const n = staveNoteOf.get(i);
+        slurOver.set(i, slurYAt(s, (n.getNoteHeadBeginX() + n.getNoteHeadEndX()) / 2));
+      }
+    });
     notes.forEach((n, i) => {
       noteEls.set(evs[i].idx, n.getSVGElement?.() ?? null);
       rowOfIdx.set(evs[i].idx, row);
-      staveNoteOf.set(evs[i].idx, n);
       let cx;
       try { cx = evs[i].rest && !evs[i].tiedCont ? n.getAbsoluteX() + 8 : (n.getNoteHeadBeginX() + n.getNoteHeadEndX()) / 2; } catch { cx = null; }
       if (cx != null && Number.isFinite(cx)) xOf.set(evs[i].idx, cx);
@@ -130,7 +159,8 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
       const line0 = stave.getYForLine(0);
       let headY = line0;
       try { headY = n.getYs()[0]; } catch { /* sem posição: usa a altura fixa */ }
-      const fy = Math.max(line0 - 40, Math.min(line0 - 26, headY - 20)) - tripUp;
+      const free = Math.max(line0 - 40, Math.min(line0 - 26, headY - 20)) - tripUp;
+      const fy = Math.min(free, Math.max(line0 - fingerUp, (slurOver.get(evs[i].idx) ?? Infinity) - 4)); // sobe se a ligadura passaria por cima dele
       const hasFinger = fingers && !evs[i].rest && !evs[i].hidden && evs[i].finger != null;
       if (hasFinger && cx != null) {
         const light = effectiveTheme() === 'light';
@@ -163,12 +193,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
       const last = staveNoteOf.get(z);
       if (!first || !last || rowOfIdx.get(a) !== row || !evs.some((e) => e.idx === a) || !evs.some((e) => e.idx === z)) return;
       // arco de uma cabeça à outra, do lado oposto às hastes (haste para cima → por baixo); simétrico e fino nas pontas
-      const side = first.getStemDirection?.() === 1 ? 1 : -1;
-      const x1 = (first.getNoteHeadBeginX() + first.getNoteHeadEndX()) / 2;
-      const x2 = (last.getNoteHeadBeginX() + last.getNoteHeadEndX()) / 2;
-      const y1 = first.getYs()[0] + side * 7;
-      const y2 = last.getYs()[0] + side * 7;
-      const peak = (side < 0 ? Math.min(y1, y2) : Math.max(y1, y2)) + side * 9;
+      const { side, x1, x2, y1, y2, peak } = slurShape(first, last);
       const dx = x2 - x1;
       const t = 2.4; // espessura no meio
       const d = `M${x1},${y1} C${x1 + dx * 0.2},${peak} ${x2 - dx * 0.2},${peak} ${x2},${y2} C${x2 - dx * 0.2},${peak - side * t} ${x1 + dx * 0.2},${peak - side * t} ${x1},${y1}Z`;

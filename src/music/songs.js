@@ -824,6 +824,28 @@ EX_DEFS.push({
     (G5t E5t/0 D5t) C5q (F5t/1 D5t C5t) B4q/1 | (E5t/4 C5t B4t) A4q (D5t B4t A4t) G4q | (C5t A4t G4t) F4q (B4t G4t F4t) E4q |
     (A4t/4 F4t E4t) D4q (G4t E4t D4t) C4q | C4h rh`,
 });
+// Laoureaux, nº 6 (Dó maior): as notas do nº 5 em colcheias iguais, quatro por arcada
+EX_DEFS.push({
+  id: 'laoureaux-23-6',
+  title: 'Laoureaux',
+  pt: 'Pág. 23',
+  family: 'laoureaux-23',
+  variantLabel: 'Exercício',
+  variant: 'Nº 6 · colcheias',
+  beam: 2, // barras de 4 em 4 colcheias, como na partitura
+  origin: 'Laoureaux, Método prático de violino (domínio público); transcrito de uma imagem de partitura, confira com ela',
+  level: 2,
+  keyN: 0,
+  meter: [4, 4],
+  timeSymbol: 'C',
+  tempo: 60,
+  tags: ['colcheias', 'ligaduras', 'Dó maior', '4º dedo', 'quatro notas por arcada', 'terças'],
+  notation: `
+    (C4e D4e/0 E4e G4e) (D4e E4e F4e A4e/4) | (E4e F4e G4e B4e) (F4e G4e A4e/0 C5e) | (G4e A4e/0 B4e D5e) (A4e B4e C5e E5e/4) |
+    (B4e/1 C5e D5e F5e/1) (C5e D5e E5e/0 G5e) | (D5e E5e F5e A5e) (E5e F5e G5e B5e) | (B5e G5e F5e E5e) (A5e F5e E5e D5e) |
+    (G5e E5e D5e C5e) (F5e/1 D5e C5e B4e/1) | (E5e/4 C5e B4e A4e) (D5e B4e A4e/0 G4e) | (C5e A4e/0 G4e F4e) (B4e G4e F4e E4e) |
+    (A4e/4 F4e E4e D4e) (G4e E4e D4e C4e) | C4h rh`,
+});
 export const EXERCISES = EX_DEFS.map(buildSong);
 /** Famílias de exercícios: um item na lista; as variantes (figura do tempo) são escolhidas à parte. */
 export const exerciseFamilies = () => [...new Set(EXERCISES.map((e) => e.family ?? e.id))].map((f) => EXERCISES.find((e) => (e.family ?? e.id) === f));

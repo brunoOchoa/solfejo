@@ -148,3 +148,14 @@ test('Laoureaux nº 5: desenho da imagem (sobe saltando no fim, desce saltando n
   for (const i of [20, 33, 36, 43, 46, 49]) assert.ok(at(0).includes(i), `corda solta na nota ${i}`);
   for (const i of [24, 27, 52, 55]) assert.ok(at(1).includes(i), `1º dedo na nota ${i}`);
 });
+
+test('Laoureaux nº 6: as notas do nº 5 em colcheias, quatro por arcada, com os dedos da imagem', async () => {
+  const { getExercise } = await import('../src/music/songs.js');
+  const ex = getExercise('laoureaux-23-6');
+  assert.equal(ex.bars, 11);
+  assert.deepEqual(ex.notes.map((n) => n.midi), getExercise('laoureaux-23-5').notes.map((n) => n.midi));
+  assert.ok(ex.notes.slice(0, 80).every((n) => n.beats === 0.5));
+  assert.equal(ex.slurs.length, 20);
+  const fingers = { 4: [7, 23, 56, 72], 0: [1, 14, 17, 30, 62, 65], 1: [24, 27, 52, 55] };
+  for (const [f, at] of Object.entries(fingers)) for (const i of at) assert.equal(ex.notes[i].finger, Number(f), `nota ${i}`);
+});
