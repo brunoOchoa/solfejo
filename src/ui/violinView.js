@@ -55,7 +55,7 @@ export function createViolinView({ board, cfg, persist, marks = false, onChange,
   board.el.querySelector('.fb-stack').append(h('div', { class: 'string-tags', 'aria-hidden': 'true' }, tags));
   let lit = -1;
   board.followBow((pose) => {
-    if (isOn('bowStrip')) bowScene.setBow(pose);
+    if (!strip.hidden) bowScene.setBow(pose); // também enquanto a faixa se fecha
     const n = Math.round(pose.string);
     if (n !== lit) { lit = n; tags.forEach((t, i) => t.classList.toggle('on', i === n)); }
     lastPose = pose;
@@ -67,7 +67,60 @@ export function createViolinView({ board, cfg, persist, marks = false, onChange,
     h('button', { type: 'button', class: 'btn vb-btn bow-pill', 'data-bow': key, 'aria-label': label, title: `${label}: ${title}`, onclick: () => toggleBow(key) }, iconLabel(ic, short))));
 
   /** liga e desliga na hora, sem parar a música */
-  function toggleBow(key) { cfg[key] = !isOn(key); persist(); onChange(); }
+  function toggleBow(key) {
+    const change = () => { cfg[key] = !isOn(key); persist(); onChange(); };
+    if (key === 'bowStrip') slideStrip(change); else change();
+  }
+
+  let slides = []; // animações da faixa em andamento
+  /**
+   * A faixa abre e fecha deslizando. `change` já deixa a tela no estado final (as contas de altura não esperam a animação);
+   * aqui cada peça vai da altura em que estava até a nova. Apertar de novo no meio volta de onde estiver.
+   */
+  function slideStrip(change) {
+    const host = strip.previousElementSibling;
+    if (!animate() || !host?.offsetHeight) { change(); return; }
+    const phone = window.innerWidth <= 760; // no celular o violino não muda de altura e a pauta acompanha a faixa pelo CSS; só a legenda ganha ou perde uma linha
+    const grow = phone ? [strip.parentNode.querySelector('.bow-legend')].filter(Boolean) : [...board.el.querySelectorAll('.fb-svg'), strip.parentNode.querySelector('.staff')].filter(Boolean);
+    const tall = (e) => parseFloat(getComputedStyle(e).height) || 0;
+    const from = grow.map(tall);
+    const y = window.scrollY;
+    const h0 = strip.hidden ? 0 : tall(strip);
+    const o0 = strip.hidden ? 0 : Number(getComputedStyle(strip).opacity);
+    slides.forEach((a) => a.cancel());
+    change();
+    const open = isOn('bowStrip');
+    strip.hidden = false;
+    if (!strip.offsetHeight) { strip.hidden = !open; return; } // sem violino na tela não há faixa
+    let box = strip.parentNode; // quem tem a borda em volta de tudo: no computador, a grade; no celular, o cartão da pauta
+    while (getComputedStyle(box).display === 'contents') box = box.parentNode;
+    const css = getComputedStyle(box);
+    const pad = parseFloat(css.paddingBottom);
+    const shut = `${Math.max(0, pad - (parseFloat(css.rowGap) || 0))}px`; // o espaço entre as molduras some junto com a faixa
+    const full = tall(strip);
+    const part = h0 / full;
+    const opts = { duration: 460, easing: 'cubic-bezier(.3,.7,.2,1)' };
+    const px = (a, b) => [`${a}px`, `${b}px`];
+    const mine = [
+      strip.animate({ height: px(h0, open ? full : 0), opacity: [o0, open ? 1 : 0] }, opts),
+      bowSvg.animate({ transform: [`translateY(${30 * (1 - part)}px)`, `translateY(${open ? 0 : 30}px)`] }, opts),
+      box.animate({ paddingBottom: [part ? `${pad}px` : shut, open ? `${pad}px` : shut] }, opts),
+    ];
+    grow.forEach((e, i) => { const to = tall(e); if (Math.abs(to - from[i]) > 1) mine.push(e.animate({ height: px(from[i], to), maxHeight: px(from[i], to) }, opts)); });
+    slides = mine;
+    window.scrollTo({ top: y, behavior: 'instant' }); // medir o estado final, mais baixo, pode ter puxado a página para cima
+    mine[0].onfinish = () => { strip.hidden = !isOn('bowStrip'); };
+    if (open) followStrip(mine[0], box, phone);
+  }
+  /** ao abrir, a página sobe junto para a faixa não nascer fora da tela, sem esconder a pauta */
+  function followStrip(anim, box, phone) {
+    if (anim.playState !== 'running') return;
+    const dock = phone && document.querySelector('.live');
+    const over = strip.getBoundingClientRect().bottom + 12 - (dock ? dock.getBoundingClientRect().top : window.innerHeight);
+    const room = box.getBoundingClientRect().top - (phone ? 8 : 68);
+    if (over > 0 && room > 0) window.scrollBy({ top: Math.min(over, room), behavior: 'instant' });
+    requestAnimationFrame(() => followStrip(anim, box, phone));
+  }
   function setView(id) {
     if (id === view()) return;
     cfg.boardView = id;
@@ -91,14 +144,15 @@ export function createViolinView({ board, cfg, persist, marks = false, onChange,
     if (host) host.dataset.view = view();
     viewPills.querySelectorAll('.seg-btn').forEach((b) => { const on = b.dataset.view === view(); b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
     if (stringOn !== isOn('bowString')) { stringOn = isOn('bowString'); board.setBowVisible(stringOn); }
-    if (stripOn !== isOn('bowStrip')) { stripOn = isOn('bowStrip'); strip.hidden = !stripOn; if (stripOn && lastPose) bowScene.setBow(lastPose); }
+    if (stripOn !== isOn('bowStrip')) { stripOn = isOn('bowStrip'); strip.hidden = !stripOn; strip.classList.toggle('on', stripOn); if (stripOn && lastPose) bowScene.setBow(lastPose); }
     bowPills.querySelectorAll('.bow-pill').forEach((b) => { const on = isOn(b.dataset.bow); b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
   }
   return {
     panel: h('div', { class: 'violin-bar' }, viewPills, h('span', { class: 'vb-sep' }), camera.zoom, camera.btn, h('span', { class: 'vb-sep' }), bowPills),
     cameraBox: camera.box,
     strip,
-    stripHeight: () => (strip.offsetHeight ? strip.offsetHeight + 12 : 0), // com o espaço entre as duas molduras
+    // altura final, mesmo no meio da animação: a do desenho, as duas bordas e o espaço entre as molduras
+    stripHeight: () => (isOn('bowStrip') && strip.offsetHeight ? parseFloat(getComputedStyle(bowSvg).height) + 14 : 0),
     paint, view, isOn, setView, toggleBow,
     minHeight: () => (view() === 'eye' ? 195 : 180) + (isOn('bowStrip') ? 30 : 0), // altura mínima do violino no computador; `--fb-h` já sem a barra
   };
