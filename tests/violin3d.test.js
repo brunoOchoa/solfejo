@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { projector, mixView, orbitOf, orbitView, clampOrbit, violinSize, fingerX, BOW_VIEW, VIOLIN_VIEWS } from '../src/ui/violin3d.js';
+import { projector, mixView, orbitOf, orbitView, clampOrbit, violinSize, fingerX, BOW_VIEW, bowColumn, VIOLIN_VIEWS } from '../src/ui/violin3d.js';
 
 for (const [name, view] of Object.entries(VIOLIN_VIEWS)) {
   const { p, box } = projector(view);
@@ -91,6 +91,14 @@ test('faixa do arco: na tela, a largura do violino e o comprimento do arco guard
   const wide = (x, w, z) => p([x, w / 2, z])[0] - p([x, -w / 2, z])[0];
   const k = wide(310, width, -24) / wide(214, bow, 14);
   assert.ok(Math.abs(k / (207 / 745) - 1) < 0.08, `violino/arco ${k}`);
+});
+test('coluna do arco: em qualquer altura cabe o golpe inteiro, com a voluta no alto e à esquerda do cavalete', () => {
+  for (const h of [250, 320, 420]) {
+    const { p, box } = projector(bowColumn(320, h));
+    for (const pos of [0, 1]) for (const q of [-0.076, 1.022]) for (const up of [-1, 18]) { const [x, y] = p([214, (pos - q) * 486, 14 + up]); assert.ok(x >= 0 && x <= box[2] && y >= 0 && y <= box[3], `altura ${h}, golpe ${pos}, arco ${q}: ${x | 0},${y | 0} em ${box}`); }
+    const nut = p([0, 0, 0]); const bridge = p([242, 0, 0]);
+    assert.ok(nut[0] < bridge[0] && nut[1] < bridge[1]);
+  }
 });
 test('ajuste da câmera: as voltas dão a volta e o resto para no limite', () => {
   const same = clampOrbit({ az: 190, el: 200, roll: -190, zoom: 999 });

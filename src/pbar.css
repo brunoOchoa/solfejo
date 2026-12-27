@@ -106,3 +106,6 @@ html.lite .psub, html.lite .pbar-bar { transition: none; }
 #view { transition: row-gap .3s var(--ease-out), padding-top .3s var(--ease-out); }
 @media (min-width: 761px) { #view:has(.pbar-rows.off) { row-gap: 0; padding-top: 20px; } }
 html.lite #view { transition: none; }
+
+/* só enquanto se mede onde a pauta vai parar (ver createExerciseRows) */
+#view.measuring, #view.measuring * { transition: none !important; }

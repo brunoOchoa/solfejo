@@ -13,7 +13,7 @@ export const FIGURES = [
   ['w', 'Semibreve (4 tempos)'], ['h', 'Mínima (2 tempos)'], ['q', 'Semínima (1 tempo)'], ['8', 'Colcheia (½ tempo)'], ['16', 'Semicolcheia (¼ de tempo)'],
 ];
 export const FIGURE_NAME = { w: 'semibreves', h: 'mínimas', q: 'semínimas', 8: 'colcheias', 16: 'semicolcheias' };
-const MIN_DRAW = { w: 320, h: 320, q: 320, 8: 480, 16: 800 };
+export const MIN_DRAW = { w: 320, h: 320, q: 320, 8: 480, 16: 800 };
 
 // Linhas da pauta (passos diatônicos): clave de Sol E4–F5, de Fá G2–A3
 const SPAN = { treble: [30, 38], bass: [18, 26] };
@@ -25,13 +25,20 @@ export const clefFor = (notes, allowBass) => {
   return mid < 26 ? 'bass' : 'treble';
 };
 
+/** quantas linhas a escala ocupa num desenho com essa largura */
+export function exerciseRows(count, figure, width, names) {
+  const perMeasure = Math.round(4 / FIGURE_BEATS[figure]);
+  const minBar = Math.max(96, perMeasure * (names ? 32 : 26) + 40);
+  const fit = Math.max(1, Math.min(6, Math.floor((width - 20 - 84 - 26) / minBar))); // 84 + 26: clave, armadura e compasso
+  return Math.ceil(Math.ceil(count / perMeasure) / fit);
+}
 /**
  * Desenha o exercício em compassos 4/4 (1 ou 2 notas por tempo).
  * grades: lista (uma por nota) com 'perfect'|'good'|'ok'|'wrong'|'none'|'warn' ou null; active: nota atual.
  * Armadura: a da tonalidade; sustenidos/bemóis extras (menor harmônica/melódica) aparecem como acidentes.
  */
 export function renderExercise(el, {
-  notes, keyN, clef = 'treble', figure = 'q', grades = null, active = -1, names = true, labels = null, big = false,
+  notes, keyN, clef = 'treble', figure = 'q', grades = null, active = -1, names = true, labels = null, big = false, zoom = 1,
 }) {
   el.innerHTML = '';
   const keySig = vexKeySignature(keyN);
@@ -48,13 +55,11 @@ export function renderExercise(el, {
 
   // largura mínima de desenho (o SVG encolhe via viewBox): 8 colcheias + armadura não cabem em menos
   // sem o instrumento (só pauta) a escala é a mesma: o espaço extra vira mais compassos por linha, não notas gigantes
-  const width = Math.max(MIN_DRAW[figure], Math.round(Math.min(el.clientWidth || 640, 1400) * 1));
+  const width = Math.max(MIN_DRAW[figure], Math.round(Math.min(el.clientWidth || 640, 1400) / zoom));
   // quantos compassos cabem por linha (como nas músicas): cada nota pede uns 26 px; a clave e a armadura ocupam o início de cada linha
   const EXTRA_FIRST = 84;
   const EXTRA_TIME = 26;
-  const minBar = Math.max(96, perMeasure * (names ? 32 : 26) + 40);
-  const fit = Math.max(1, Math.min(6, Math.floor((width - 20 - EXTRA_FIRST - EXTRA_TIME) / minBar)));
-  const rows = Math.ceil(measures.length / fit);
+  const rows = exerciseRows(notes.length, figure, width, names);
   const perRow = Math.ceil(measures.length / rows); // equilibra as linhas: sem uma última linha com um compasso só
   const height = rows * rowH + 20;
 

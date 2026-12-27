@@ -14,23 +14,29 @@ export const GRADE_COLOR = {
 const CODE = [[4, 'w'], [3, 'hd'], [2, 'h'], [1.5, 'qd'], [1, 'q'], [0.75, '8d'], [0.5, '8'], [1 / 3, '8'], [0.25, '16']]; // 1/3 = colcheia de tercina (agrupada de 3 em 3, com o número 3)
 const codeOf = (beats) => (CODE.find(([b]) => Math.abs(b - beats) < 1e-9) ?? [0, 'q'])[1];
 
+/** largura do desenho numa pauta de `px` de largura: com zoom ele é mais estreito, e as notas aparecem maiores */
+export const drawWidth = (px, zoom = 1) => Math.max(340, Math.round(Math.min(px, 1400) / zoom));
+/** quantos compassos cabem por linha: cada nota pede uns 26 px (com o nome e o dedo), então compassos cheios ocupam mais espaço */
+export function songRows(song, width, names) {
+  const maxNotes = Math.max(...song.measures.map((m) => m.items.length));
+  const minBar = Math.max(96, maxNotes * (names ? 32 : 26) + 40); // com os nomes embaixo cada nota pede mais largura
+  const fit = Math.max(1, Math.min(6, Math.floor((width - 20 - 84 - 26) / minBar))); // 84 + 26: clave, armadura e compasso
+  const rows = Math.ceil(song.bars / fit);
+  return { rows, perRow: Math.ceil(song.bars / rows) }; // equilibra: evita uma última linha com um compasso só
+}
+
 /**
  * Desenha a música em `el`. Retorna o controle: setActive(idx), setGrades(mapa idx → nota), clear(), rowOf(idx).
  * opts: names (nome sob a nota), fingers (dedo sobre a nota), bowing (planBowing: um sinal ⊓ ou V por golpe de arco).
  */
-export function renderSong(el, song, { names = true, fingers = true, big = false, details = false, bowing = null } = {}) {
+export function renderSong(el, song, { names = true, fingers = true, big = false, details = false, bowing = null, zoom = 1 } = {}) {
   el.innerHTML = '';
   const keySig = vexKeySignature(song.keyN);
   const [num, den] = song.meter;
-  const width = Math.max(340, Math.round(Math.min(el.clientWidth || 700, 1400))); // largura toda disponível: mais compassos por linha, sem aumentar o tamanho das notas
+  const width = drawWidth(el.clientWidth || 700, zoom); // largura toda disponível: mais compassos por linha, sem aumentar o tamanho das notas (a não ser com zoom)
   const EXTRA_FIRST = 84; // clave + armadura ocupam espaço no 1º compasso de cada linha
   const EXTRA_TIME = 26;
-  // quantos compassos cabem por linha: cada nota pede uns 26 px (com o nome e o dedo), então compassos cheios ocupam mais espaço
-  const maxNotes = Math.max(...song.measures.map((m) => m.items.length));
-  const minBar = Math.max(96, maxNotes * (names ? 32 : 26) + 40); // com os nomes embaixo cada nota pede mais largura
-  const fit = Math.max(1, Math.min(6, Math.floor((width - 20 - EXTRA_FIRST - EXTRA_TIME) / minBar)));
-  const rows = Math.ceil(song.bars / fit);
-  const perRow = Math.ceil(song.bars / rows); // equilibra: evita uma última linha com um compasso só
+  const { rows, perRow } = songRows(song, width, names);
   const hasTrip = song.events.some((e) => Math.abs(e.beats - 1 / 3) < 1e-9);
   const tripUp = hasTrip && fingers ? 14 : 0; // com tercinas o "3" fica acima da pauta: os dedos sobem para não bater nele
   // sinais do arco: um por golpe, colado no dedo da 1ª nota dele. Sem o plano das arcadas (tela Escrever), só os que estão escritos
@@ -289,7 +295,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
       detailG = document.createElementNS(NS, 'g');
       detailG.setAttribute('class', 'sd-details');
       svg.appendChild(detailG);
-      const showMs = maxNotes <= 6; // compasso cheio: só cents, para não amontoar
+      const showMs = Math.max(...song.measures.map((m) => m.items.length)) <= 6; // compasso cheio: só cents, para não amontoar
       const txt = (x, y, str, color) => {
         const t = document.createElementNS(NS, 'text');
         t.setAttribute('x', x); t.setAttribute('y', y); t.setAttribute('text-anchor', 'middle');

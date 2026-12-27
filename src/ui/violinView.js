@@ -4,7 +4,7 @@ import { h } from '../dom.js';
 import { isLite } from '../perf.js';
 import { createCameraPanel, iconLabel } from './cameraPanel.js';
 import { VIOLIN_STRINGS } from '../music/fingering.js';
-import { BOW_VIEW, createViolinScene, orbitOf, sv, VIOLIN_VIEWS } from './violin3d.js';
+import { BOW_VIEW, bowColumn, createViolinScene, orbitOf, sv, VIOLIN_VIEWS } from './violin3d.js';
 
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 export const VIEWS = [['above', 'De cima', 'O violino inteiro, visto de cima'], ['eye', 'Do violinista', 'O que você vê com o violino no queixo, olhando para a esquerda']];
@@ -44,12 +44,20 @@ export function createViolinView({ board, cfg, persist, marks = false, onChange,
   });
 
   // faixa do arco inteiro: o mesmo violino em outra câmera, seguindo o mesmo gesto
-  const bowScene = createViolinScene(BOW_VIEW);
-  const bowSvg = sv('svg', { class: 'bow-strip-svg', viewBox: bowScene.box.map((v) => v.toFixed(1)).join(' '), role: 'img', 'aria-label': 'O arco inteiro, do talão à ponta, visto de frente' });
+  const column = () => window.innerWidth >= 1200; // tela larga: a faixa é uma coluna entre o violino e o painel (dock.css)
+  let asColumn = column();
+  const WIDE = 320; // largura da coluna (a mesma do dock.css)
+  let tall0 = 300; // altura da coluna para a qual o desenho foi inclinado
+  const bowScene = createViolinScene(asColumn ? bowColumn(WIDE, tall0) : BOW_VIEW);
+  const bowSvg = sv('svg', { class: 'bow-strip-svg', role: 'img', 'aria-label': 'O arco inteiro, do talão à ponta, visto de frente' });
+  const frame = () => bowSvg.setAttribute('viewBox', bowScene.box.map((v) => v.toFixed(1)).join(' '));
+  frame();
   bowSvg.append(bowScene.base, bowScene.moving);
   bowScene.showBow(true);
   const strip = h('div', { class: 'bow-strip' });
   strip.append(bowSvg);
+  const aimBow = () => { bowScene.aim(asColumn ? bowColumn(WIDE, tall0) : BOW_VIEW); frame(); if (lastPose) bowScene.setBow(lastPose); };
+  new ResizeObserver(() => { const t = strip.offsetHeight; if (asColumn && t > 60 && Math.abs(t - tall0) > 4) { tall0 = t; aimBow(); } }).observe(strip);
   // nomes das cordas num canto fixo: acende a que está tocando
   const tags = VIOLIN_STRINGS.names.map((name) => h('span', { text: name }));
   board.el.querySelector('.fb-stack').append(h('div', { class: 'string-tags', 'aria-hidden': 'true' }, tags));
@@ -85,6 +93,9 @@ export function createViolinView({ board, cfg, persist, marks = false, onChange,
     const tall = (e) => parseFloat(getComputedStyle(e).height) || 0;
     const from = grow.map(tall);
     const y = window.scrollY;
+    let box = strip.parentNode; // quem tem a borda em volta de tudo: no computador, a grade; no celular, o cartão da pauta
+    while (getComputedStyle(box).display === 'contents') box = box.parentNode;
+    const w0 = strip.hidden ? 0 : parseFloat(getComputedStyle(strip).width);
     const h0 = strip.hidden ? 0 : tall(strip);
     const o0 = strip.hidden ? 0 : Number(getComputedStyle(strip).opacity);
     slides.forEach((a) => a.cancel());
@@ -92,24 +103,44 @@ export function createViolinView({ board, cfg, persist, marks = false, onChange,
     const open = isOn('bowStrip');
     strip.hidden = false;
     if (!strip.offsetHeight) { strip.hidden = !open; return; } // sem violino na tela não há faixa
-    let box = strip.parentNode; // quem tem a borda em volta de tudo: no computador, a grade; no celular, o cartão da pauta
-    while (getComputedStyle(box).display === 'contents') box = box.parentNode;
     const css = getComputedStyle(box);
+    const opts = { duration: 460, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'both' }; // both: segura o último quadro até `done`, senão a faixa pisca ao fechar
+    const done = () => { strip.hidden = !isOn('bowStrip'); slides.forEach((a) => a.cancel()); slides = []; };
+    const px = (a, b) => [`${a}px`, `${b}px`];
+    const resize = () => grow.flatMap((e, i) => { const to = tall(e); return Math.abs(to - from[i]) > 1 ? e.animate({ height: px(from[i], to), maxHeight: px(from[i], to) }, opts) : []; });
+    if (asColumn) { // a coluna alarga e estreita; o violino cede ou ganha a largura
+      const gap = parseFloat(css.columnGap) || 0;
+      const live = 216;
+      const room = box.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - live - 2 * gap;
+      const wide = WIDE;
+      const cols = (w) => `${room - w}px ${w}px ${live}px`;
+      const slip = (w) => `${-gap * (1 - w / wide)}px`; // fechada, o espaço entre as colunas também some
+      const w1 = open ? wide : 0;
+      const side = document.querySelector('.song-grid > .inst-side > .live');
+      const still = { gridColumn: ['3', '3'] };
+      slides = [
+        strip.animate({ opacity: [o0, open ? 1 : 0] }, opts),
+        box.animate({ gridTemplateColumns: [cols(w0), cols(w1)] }, opts),
+        host.animate({ marginRight: [slip(w0), slip(w1)] }, opts),
+        ...(side ? [side.animate(still, opts)] : []),
+        ...resize(),
+      ];
+      slides[0].onfinish = done;
+      return;
+    }
     const pad = parseFloat(css.paddingBottom);
     const shut = `${Math.max(0, pad - (parseFloat(css.rowGap) || 0))}px`; // o espaço entre as molduras some junto com a faixa
     const full = tall(strip);
     const part = h0 / full;
-    const opts = { duration: 460, easing: 'cubic-bezier(.3,.7,.2,1)' };
-    const px = (a, b) => [`${a}px`, `${b}px`];
     const mine = [
       strip.animate({ height: px(h0, open ? full : 0), opacity: [o0, open ? 1 : 0] }, opts),
       bowSvg.animate({ transform: [`translateY(${30 * (1 - part)}px)`, `translateY(${open ? 0 : 30}px)`] }, opts),
       box.animate({ paddingBottom: [part ? `${pad}px` : shut, open ? `${pad}px` : shut] }, opts),
+      ...resize(),
     ];
-    grow.forEach((e, i) => { const to = tall(e); if (Math.abs(to - from[i]) > 1) mine.push(e.animate({ height: px(from[i], to), maxHeight: px(from[i], to) }, opts)); });
     slides = mine;
     window.scrollTo({ top: y, behavior: 'instant' }); // medir o estado final, mais baixo, pode ter puxado a página para cima
-    mine[0].onfinish = () => { strip.hidden = !isOn('bowStrip'); };
+    mine[0].onfinish = done;
     if (open) followStrip(mine[0], box, phone);
   }
   /** ao abrir, a página sobe junto para a faixa não nascer fora da tela, sem esconder a pauta */
@@ -144,6 +175,7 @@ export function createViolinView({ board, cfg, persist, marks = false, onChange,
     if (host) host.dataset.view = view();
     viewPills.querySelectorAll('.seg-btn').forEach((b) => { const on = b.dataset.view === view(); b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
     if (stringOn !== isOn('bowString')) { stringOn = isOn('bowString'); board.setBowVisible(stringOn); }
+    if (asColumn !== column()) { asColumn = column(); aimBow(); }
     if (stripOn !== isOn('bowStrip')) { stripOn = isOn('bowStrip'); strip.hidden = !stripOn; strip.classList.toggle('on', stripOn); if (stripOn && lastPose) bowScene.setBow(lastPose); }
     bowPills.querySelectorAll('.bow-pill').forEach((b) => { const on = isOn(b.dataset.bow); b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
   }
@@ -151,8 +183,8 @@ export function createViolinView({ board, cfg, persist, marks = false, onChange,
     panel: h('div', { class: 'violin-bar' }, viewPills, h('span', { class: 'vb-sep' }), camera.zoom, camera.btn, h('span', { class: 'vb-sep' }), bowPills),
     cameraBox: camera.box,
     strip,
-    // altura final, mesmo no meio da animação: a do desenho, as duas bordas e o espaço entre as molduras
-    stripHeight: () => (isOn('bowStrip') && strip.offsetHeight ? parseFloat(getComputedStyle(bowSvg).height) + 14 : 0),
+    // 0 na coluna, que não ocupa altura; senão a altura final, mesmo no meio da animação: a do desenho, as duas bordas e o espaço entre as molduras
+    stripHeight: () => (!asColumn && isOn('bowStrip') && strip.offsetHeight ? parseFloat(getComputedStyle(bowSvg).height) + 14 : 0),
     paint, view, isOn, setView, toggleBow,
     minHeight: () => (view() === 'eye' ? 195 : 180) + (isOn('bowStrip') ? 30 : 0), // altura mínima do violino no computador; `--fb-h` já sem a barra
   };

@@ -78,11 +78,37 @@ export function createExerciseRows() {
     cyc.classList.toggle('active', false);
     el.inert = mode === 'off'; // oculto: nada recebe foco
   };
-  cyc.addEventListener('click', () => { mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length]; save('ui.rowsMode', mode); paintMode(); });
+  // quem divide a altura da tela (pauta e violino) precisa saber onde a pauta vai parar, sem esperar a animação dos controles
+  let hook = null;
+  let tops = null;
+  let settled = 0;
+  /** lê a posição como se os controles estivessem no modo m, já sem animação, e deixa tudo como estava */
+  const measure = (m) => {
+    const page = el.closest('#view');
+    const was = el.classList.contains('off');
+    const y = window.scrollY;
+    page?.classList.add('measuring');
+    el.classList.toggle('off', m === 'off');
+    const top = hook.read();
+    el.classList.toggle('off', was);
+    void el.offsetHeight;
+    page?.classList.remove('measuring');
+    if (window.scrollY !== y) window.scrollTo({ top: y, behavior: 'instant' });
+    return top;
+  };
+  const setMode = (m) => {
+    if (hook) { tops = { now: measure(m), full: measure('full') }; settled = performance.now() + 400; }
+    const before = hook?.before();
+    mode = m;
+    save('ui.rowsMode', mode);
+    paintMode();
+    hook?.after(before);
+  };
+  cyc.addEventListener('click', () => setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]));
   // botão flutuante: com tudo oculto (instrumento, abas, modos e opções) é a única coisa que sobra; devolve os controles
   const fab = h('button', { class: 'pbar-fab', type: 'button', title: MODE_TIP.off, 'aria-label': MODE_TIP.off });
   fab.innerHTML = icon('expandir', '1rem');
-  fab.addEventListener('click', () => { mode = 'full'; save('ui.rowsMode', mode); paintMode(); });
+  fab.addEventListener('click', () => setMode('full'));
 
   rin.append(main, more);
   el.append(rin);
@@ -92,6 +118,15 @@ export function createExerciseRows() {
     el,
     btn: cyc,
     fab,
+    /** read(): posição da pauta na página; before() e after(o que before devolveu): em volta da troca */
+    watch(fns) { hook = fns; },
+    off: () => mode === 'off' && !narrow(),
+    /** { now, full }: posição da pauta agora e com os controles à vista */
+    tops() {
+      if (performance.now() < settled) return tops;
+      const now = hook.read();
+      return { now, full: mode === 'off' ? measure('full') : now };
+    },
     set(primary, extra = []) {
       const list = primary.filter(Boolean);
       const [first, ...rest] = list;

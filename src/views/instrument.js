@@ -17,8 +17,9 @@ import {
   getCtx, scheduleClick, scheduleNote, stopAll, setInstrument, outputLatencyMs,
 } from '../music/audio.js';
 import {
-  renderExercise, movePlayhead, fadePlayhead, clefFor, FIGURES, FIGURE_BEATS, FIGURE_NAME,
+  renderExercise, exerciseRows, MIN_DRAW, movePlayhead, fadePlayhead, clefFor, FIGURES, FIGURE_BEATS, FIGURE_NAME,
 } from '../render/exerciseStaff.js';
+import { fitStaff, growStaff } from '../ui/staffZoom.js';
 import { createPitchGraph } from '../ui/pitchGraph.js';
 import { createFingerboard } from '../ui/fingerboard.js';
 import { createViolinView, VIEWS, VIEW_HINT } from '../ui/violinView.js';
@@ -376,15 +377,34 @@ function mountNotes(root, { remount }) {
     fitBoard();
   }
   /** no computador, a altura que sobra na janela vai para o violino */
-  function fitBoard() {
-    if (cfg.instr !== 'violin' || run || narrow() || graph.el.hidden) return;
+  let lastFollow = -1;
+  let lastDraw = {};
+  let zoom = 1; // notas maiores com os controles ocultos (fitStaff)
+  function fitBoard({ force = false } = {}) {
+    if (cfg.instr !== 'violin' || narrow() || graph.el.hidden) { resetStaff(); return; }
+    if ((run && !force) || !ex) return;
     const min = violin.minHeight();
-    let top = 0;
-    for (let n = staff; n; n = n.offsetParent) top += n.offsetTop; // sem contar a animação de entrada da tela
+    const names = cfg.names || !!finished;
+    const figure = cfg.mode === 'timed' ? cfg.figure : 'q';
+    const box = staff.querySelector('svg')?.viewBox.baseVal;
+    if (!box?.width) return;
+    const layout = (z) => { const n = exerciseRows(ex.notes.length, figure, Math.max(MIN_DRAW[figure], Math.min(staff.clientWidth, 1400) / z), names); return { rows: n, perRow: n }; };
+    const drawn = exerciseRows(ex.notes.length, figure, box.width, names);
+    const line = ((box.height - 20) / drawn) * (staff.clientWidth / box.width / zoom); // uma linha sem zoom
+    const tops = rows.tops();
     // até 960 px o painel fica embaixo do violino: reserva a altura dele em execução (~340 px), para o botão Parar caber na tela
-    const free = window.innerHeight - top - staff.offsetHeight - violin.panel.offsetHeight - violin.stripHeight() - (window.innerWidth > 960 ? 49 : 340);
-    graph.el.style.setProperty('--fb-h', `${Math.round(Math.max(min - 30, Math.min(300, free)))}px`);
+    const left = window.innerHeight - violin.panel.offsetHeight - violin.stripHeight() - (window.innerWidth > 960 ? 49 : 340);
+    const plain = Math.min(layout(1).rows * line + 26, 340, Math.max(130, 0.66 * window.innerHeight - 310)); // altura da pauta com os controles à vista (o teto é o --staff-max do shell.css)
+    const fb = Math.round(Math.max(min - 30, Math.min(300, left - tops.full - plain)));
+    graph.el.style.setProperty('--fb-h', `${fb}px`);
+    if (!rows.off()) { resetStaff(); return; }
+    // controles ocultos: o violino e o arco ficam como estavam, e o espaço ganho é todo da pauta
+    const free = Math.max(plain, left - tops.now - fb);
+    staff.style.maxHeight = `${Math.round(free)}px`;
+    setZoom(fitStaff({ free, line: line + (cfg.names && !lastDraw.labels ? 16 : 0), layout }).zoom); // 16: a linha do resultado sob cada nota, que aparece ao tocar
   }
+  function resetStaff() { staff.style.maxHeight = ''; setZoom(1); }
+  function setZoom(z) { if (z !== zoom) { zoom = z; draw(lastDraw); } }
   let bowKey = '';
   let bowEvents = [];
   let bowing = null;
@@ -468,16 +488,16 @@ function mountNotes(root, { remount }) {
     ].filter(Boolean));
   }
 
-  let lastFollow = -1;
   function draw(opts = {}) {
     if (!ex) return;
+    lastDraw = opts;
     // redesenhar esvazia a pauta e o navegador zera a rolagem: guarda e devolve a posição, senão ela "pula" a cada nota
     // e segura a altura dela: vazia, a página encolhia e voltava ao topo (no celular, o painel cobria o violino)
     const keep = staff.scrollTop;
     staff.style.minHeight = `${staff.offsetHeight}px`;
     renderExercise(staff, {
       notes: ex.notes, keyN: ex.keyN, clef: ex.clef, figure: cfg.mode === 'timed' ? cfg.figure : 'q',
-      names: cfg.names || !!finished, big: cfg.instr === 'violin' && cfg.showBoard === false, grades: opts.grades || null, active: opts.active ?? -1, labels: opts.labels || null,
+      names: cfg.names || !!finished, big: cfg.instr === 'violin' && cfg.showBoard === false, zoom, grades: opts.grades || null, active: opts.active ?? -1, labels: opts.labels || null,
     });
     staff.style.minHeight = '';
     staff.scrollTop = keep;
@@ -1372,7 +1392,12 @@ function mountNotes(root, { remount }) {
   resizeObs.observe(staff);
   window.addEventListener('resize', paintViolin);
   // na primeira abertura os controles de cima ainda podem mudar de altura: refaz a conta quando a página assenta
-  const pageObs = new ResizeObserver(fitBoard);
+  rows.watch({
+    read: () => { let top = 0; for (let n = staff; n; n = n.offsetParent) top += n.offsetTop; return top; }, // sem contar a animação de entrada da tela
+    before: () => staff.offsetHeight,
+    after: (from) => { fitBoard({ force: true }); growStaff(staff, from); followActive(); },
+  });
+  const pageObs = new ResizeObserver(() => fitBoard());
   pageObs.observe(document.body);
 
   drawMicButton();

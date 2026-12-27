@@ -7,7 +7,8 @@ import { h, field, select, isFormTarget } from '../dom.js';
 import {
   SONGS, getSong, songFamilies, songVariants, volumesOf, EXERCISES, getExercise, exerciseFamilies, variantsOf,
 } from '../music/songs.js';
-import { renderSong } from '../render/songStaff.js';
+import { fitStaff, growStaff } from '../ui/staffZoom.js';
+import { drawWidth, renderSong, songRows } from '../render/songStaff.js';
 import { evaluateSong, starsFor, mergeEvaluations } from '../music/songEval.js';
 import { Mic } from '../music/mic.js';
 import {
@@ -335,7 +336,7 @@ export function mountSong(root, { defaults, remount }) {
 
   // ---- pauta e braço ------------------------------------------------------------------------------
   function drawStaff() {
-    ctrl = renderSong(staff, song(), { names: cfg.songNames || !!finished, fingers: cfg.songFingers, big: cfg.showBoard === false, details: cfg.songMode === 'timed', bowing: bowPlan() });
+    ctrl = renderSong(staff, song(), { names: cfg.songNames || !!finished, fingers: cfg.songFingers, big: cfg.showBoard === false, details: cfg.songMode === 'timed', bowing: bowPlan(), zoom });
     ctrl.setGrades(grades);
     ctrl.setDetails(details);
     ctrl.setActive(activeIdx);
@@ -349,22 +350,36 @@ export function mountSong(root, { defaults, remount }) {
   };
   const pageTop = (e) => { let y = 0; for (let n = e; n; n = n.offsetParent) y += n.offsetTop; return y; }; // sem contar a animação de entrada da tela, que desloca tudo por um instante
   let rowsShown = 2;
+  let zoom = 1; // notas maiores com os controles ocultos (fitStaff)
   function fitRows() {
-    const px = ctrl ? rowPx() : 0;
+    let px = ctrl ? rowPx() / zoom : 0; // uma linha sem zoom
     if (!px) { staff.style.removeProperty('max-height'); return; }
     rowsShown = 2;
+    let want = 1;
+    const layout = (z) => songRows(song(), drawWidth(staff.clientWidth, z), cfg.songNames || !!finished);
     if (!narrow()) {
+      const tops = rows.tops();
       const side = window.innerWidth > 960; // até 960 px o braço e o painel ficam um sob o outro
       const min = violin.minHeight();
       const board0 = cfg.showBoard === false ? 0 : min + violin.panel.offsetHeight + violin.stripHeight();
       const other = side ? (board0 ? board0 + 20 : liveCard.offsetHeight) + 29 : liveCard.offsetHeight + board0 + 80;
-      const free = window.innerHeight - pageTop(staff) - other - (legend.hidden ? 0 : legend.offsetHeight + 12);
+      const freeAt = (top) => window.innerHeight - top - other - (legend.hidden ? 0 : legend.offsetHeight + 12);
+      const free = freeAt(tops.full);
       // janela baixa com a faixa do arco aberta: nem subindo a página até o menu do topo (81 px) cabem duas linhas; mostra uma por vez
-      const least = side && violin.stripHeight() && free + 30 + pageTop(staff) - 81 < px * 2 ? 1 : 2; // 30: o que o violino pode ceder
+      const least = side && violin.stripHeight() && free + 30 + tops.full - 81 < px * 2 ? 1 : 2; // 30: o que o violino pode ceder
       rowsShown = Math.max(least, Math.min(5, Math.floor(free / px)));
       // o que sobra de altura vai para o braço
-      boardHost.style.setProperty('--fb-h', `${Math.round(Math.max(min - 30, Math.min(300, min + free - px * Math.min(rowsShown, ctrl.rows))))}px`);
+      const fb = Math.round(Math.max(min - 30, Math.min(300, min + free - px * Math.min(rowsShown, layout(1).rows))));
+      boardHost.style.setProperty('--fb-h', `${fb}px`);
+      // controles ocultos: o violino e o arco ficam como estavam, e o espaço ganho é todo da pauta
+      if (rows.off()) {
+        const got = fitStaff({ free: freeAt(tops.now) + (board0 ? min - fb : 0), line: px, layout, least: rowsShown === 1 ? 1 : 2 });
+        rowsShown = got.shown;
+        if (board0) want = got.zoom; // só pauta: o espaço vira mais linhas, não notas maiores
+      }
     }
+    if (want !== zoom) { zoom = want; drawStaff(); return; } // drawStaff volta aqui, já no zoom certo
+    px *= zoom;
     staff.style.maxHeight = ctrl.rows <= rowsShown ? 'none' : `${Math.round(px * rowsShown)}px`;
   }
   /** barra de posição em tempo real: acha o evento (pausas inclusive) do tempo `beat` e a fração percorrida */
@@ -1112,6 +1127,11 @@ export function mountSong(root, { defaults, remount }) {
   });
   let lastW = 0;
   resizeObs.observe(staff);
+  rows.watch({
+    read: () => pageTop(staff),
+    before: () => staff.offsetHeight,
+    after: (from) => { fitRows(); growStaff(staff, from); if (activeIdx >= 0) followStaff(activeIdx); },
+  });
   // na primeira abertura os controles de cima ainda podem mudar de altura: refaz a conta de linhas quando a página assenta
   const pageObs = new ResizeObserver(() => { if (!run) fitRows(); });
   pageObs.observe(document.body);

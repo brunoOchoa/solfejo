@@ -45,6 +45,12 @@ export const BOW_VIEW = {
   keys: [[214, -508, 0], [214, 536, 0], [214, 0, 108], [214, 0, -80]], marker: 0.8, focus: 214, slim: true, lean: 0.25,
 };
 
+/** A mesma coisa numa coluna de w × h: o violino inclinado, como quem toca vê, e o arco na diagonal, onde cabe maior. */
+export const bowColumn = (w, h) => ({
+  ...BOW_VIEW, roll: -Math.max(0.45, Math.min(0.95, Math.atan2(h - 24, w - 24))), size: 1000, pad: [32, 32, 32, 32],
+  keys: [[214, -500, 0], [214, 526, 0]],
+});
+
 const DEG = Math.PI / 180;
 /** limites do ajuste da câmera: graus nos três eixos e zoom em % */
 export const ORBIT = { az: [-180, 180], el: [15, 88], roll: [-180, 180], zoom: [40, 250] };

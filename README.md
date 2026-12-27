@@ -120,7 +120,7 @@ estouro; com uma pasta, grava os WAV para ouvir.
 
 **Movimento do arco** (Músicas e Exercícios): `src/music/bowing.js` junta as notas em arcadas e calcula direção, quantidade e região do arco.
 As marcas ⊓ e V da partitura mandam; sem elas, a direção é uma sugestão (primeiro tempo para baixo, anacruse para cima, depois alterna). A quantidade
-é sempre sugestão. São três visuais, cada um com o seu liga/desliga: *Arco na corda* (`src/ui/violin3d.js`), *Arco inteiro* (faixa embaixo do violino, o mesmo gesto visto de frente pela câmera `BOW_VIEW`) e *Sinais coloridos*
+é sempre sugestão. São três visuais, cada um com o seu liga/desliga: *Arco na corda* (`src/ui/violin3d.js`), *Arco inteiro* (numa coluna ao lado do violino em telas largas, ou numa faixa embaixo dele; o mesmo gesto, em proporção real, pelas câmeras `bowColumn` e `BOW_VIEW`) e *Sinais coloridos*
 (`src/render/songStaff.js`). O microfone não percebe a direção do arco: o desenho mostra o que fazer, não corrige.
 O violino é uma peça só em 3D (`src/ui/violin3d.js`) vista por duas câmeras: *De cima* (padrão, o violino inteiro; no celular, mais perto) e *Do violinista* (com o violino no queixo). Cada uma pode ser girada nos três eixos e aproximada, arrastando o desenho ou na barra presa em cima do violino, em *Zoom* e *Ângulo* (`src/ui/cameraPanel.js`); o ajuste fica salvo por visão em `boardCams`. O arco segue `bowPose`, uma função contínua do tempo: arranca e vira macio, passa de uma corda à outra e volta pelo ar nas pausas.
 Na troca, a câmera passeia de uma à outra (`mixView`). O mesmo violino, com a mesma visão e a mesma câmera salvas, aparece em Músicas, Exercícios e Escalas (`src/ui/violinView.js`); nas escalas o arco alterna um golpe por nota, para baixo e para cima.

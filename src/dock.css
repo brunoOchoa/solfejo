@@ -91,6 +91,14 @@
   .song-grid:not(:has(.no-board)) .live > .hold-bar { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; }
 }
 
+/* tela larga: a faixa do arco é uma coluna entre o violino e o painel, e a altura que ela ocupava fica para a pauta */
+@media (min-width: 1200px) {
+  .inst-grid.song-grid:has(.staff-card:not(.no-board) > .bow-strip.on):not(:has(.violin-bar[hidden])) { grid-template-columns: minmax(0, 1fr) 320px 216px; }
+  .song-grid > .staff-card > .bow-strip { grid-column: 2; grid-row: 3; position: relative; min-width: 0; }
+  .song-grid > .staff-card > .bow-strip > .bow-strip-svg { position: absolute; inset: 0; margin: auto; width: 318px; height: 100%; }
+  .inst-grid.song-grid:has(.staff-card:not(.no-board) > .bow-strip.on):not(:has(.violin-bar[hidden])) > .inst-side > .live { grid-column: 3; }
+}
+
 /* ---- braço e arco, na mesma moldura ---- */
 .song-grid .graph-host { --bow-d: var(--warn); --bow-u: var(--brand-2); }
 .staff { --bow-d: var(--warn); --bow-u: var(--brand-2); }
@@ -121,7 +129,7 @@
 .btn.bow-pill.active { background: var(--brand-soft); border-color: var(--brand); color: var(--ink); }
 .btn.vb-main, .btn.vb-main:hover:not(:disabled) { background: var(--brand); border-color: transparent; color: var(--brand-ink); }
 /* moldura larga: a leitura do microfone fica no canto, sem empurrar o violino quando aparece */
-@container violin (min-width: 701px) {
+@container violin (min-width: 601px) {
   .pgraph .pg-readout { position: absolute; z-index: 2; left: 208px; bottom: 8px; width: auto; justify-content: flex-start; pointer-events: none; }
   .pgraph .pg-note { min-width: 0; }
 }
