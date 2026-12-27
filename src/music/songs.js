@@ -802,6 +802,28 @@ EX_DEFS.push({
     'C4h rh',
   ].join(' | '),
 });
+// Laoureaux, nº 5 (Dó maior): três colcheias ligadas e uma semínima, duas vezes por compasso. A imagem não traz o "3", mas em C o compasso só
+// fecha com tercinas. O "+" dela, no Si e no Fá, é o 1º dedo nas duas cordas.
+EX_DEFS.push({
+  id: 'laoureaux-23-5',
+  title: 'Laoureaux',
+  pt: 'Pág. 23',
+  family: 'laoureaux-23',
+  variantLabel: 'Exercício',
+  variant: 'Nº 5 · tercinas',
+  origin: 'Laoureaux, Método prático de violino (domínio público); transcrito de uma imagem de partitura, confira com ela',
+  level: 2,
+  keyN: 0,
+  meter: [4, 4],
+  timeSymbol: 'C',
+  tempo: 60,
+  tags: ['tercinas', 'ligaduras', 'Dó maior', '4º dedo', 'três notas por arcada', 'terças'],
+  notation: `
+    (C4t D4t E4t) G4q (D4t E4t F4t) A4q/4 | (E4t F4t G4t) B4q (F4t G4t A4t/4) C5q | (G4t A4t/4 B4t) D5q (A4t/0 B4t C5t) E5q/4 |
+    (B4t/1 C5t D5t) F5q/1 (C5t D5t E5t/4) G5q | (D5t E5t/0 F5t) A5q (E5t/0 F5t G5t) B5q | (B5t G5t F5t) E5q/0 (A5t F5t E5t/0) D5q |
+    (G5t E5t/0 D5t) C5q (F5t/1 D5t C5t) B4q/1 | (E5t/4 C5t B4t) A4q (D5t B4t A4t) G4q | (C5t A4t G4t) F4q (B4t G4t F4t) E4q |
+    (A4t/4 F4t E4t) D4q (G4t E4t D4t) C4q | C4h rh`,
+});
 export const EXERCISES = EX_DEFS.map(buildSong);
 /** Famílias de exercícios: um item na lista; as variantes (figura do tempo) são escolhidas à parte. */
 export const exerciseFamilies = () => [...new Set(EXERCISES.map((e) => e.family ?? e.id))].map((f) => EXERCISES.find((e) => (e.family ?? e.id) === f));

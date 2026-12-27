@@ -133,3 +133,18 @@ test('arcadas: "^d" e "^u" ficam na nota; Imagine traz as arcadas dos PDFs', () 
   assert.equal(v1.events.find((e) => !e.rest).bow, 'd'); // compasso 1: Dó com arco para baixo
   assert.equal(SONGS.find((s) => s.id === 'imagine-4').events.filter((e) => e.bow).length, 14);
 });
+
+test('Laoureaux nº 5: desenho da imagem (sobe saltando no fim, desce saltando no começo), ligaduras e dedos', async () => {
+  const { getExercise } = await import('../src/music/songs.js');
+  const ex = getExercise('laoureaux-23-5');
+  assert.equal(ex.bars, 11);
+  const steps = ex.notes.map((n) => n.pitch.step - 28); // 0 = Dó4
+  const up = [0, 1, 2, 4, 1, 2, 3, 5];
+  const down = [0, 2, 3, 4, 1, 3, 4, 5];
+  const want = [0, 1, 2, 3, 4].flatMap((k) => up.map((d) => 2 * k + d)).concat([0, 1, 2, 3, 4].flatMap((k) => down.map((d) => 13 - 2 * k - d)), 0);
+  assert.deepEqual(steps, want);
+  const at = (f) => ex.notes.map((n, i) => (n.finger === f ? i : -1)).filter((i) => i >= 0);
+  for (const i of [7, 14, 17, 23, 30, 56, 72]) assert.ok(at(4).includes(i), `4º dedo na nota ${i}`);
+  for (const i of [20, 33, 36, 43, 46, 49]) assert.ok(at(0).includes(i), `corda solta na nota ${i}`);
+  for (const i of [24, 27, 52, 55]) assert.ok(at(1).includes(i), `1º dedo na nota ${i}`);
+});
