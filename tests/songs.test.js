@@ -159,3 +159,21 @@ test('Laoureaux nº 6: as notas do nº 5 em colcheias, quatro por arcada, com os
   const fingers = { 4: [7, 23, 56, 72], 0: [1, 14, 17, 30, 62, 65], 1: [24, 27, 52, 55] };
   for (const [f, at] of Object.entries(fingers)) for (const i of at) assert.equal(ex.notes[i].finger, Number(f), `nota ${i}`);
 });
+
+test('Laoureaux nº 7: notas do nº 6, dedos da imagem e arco 2 + 1 + 1, sempre para baixo no começo do compasso', async () => {
+  const { getExercise } = await import('../src/music/songs.js');
+  const { planBowing } = await import('../src/music/bowing.js');
+  const ex = getExercise('laoureaux-23-7');
+  assert.equal(ex.bars, 11);
+  assert.deepEqual(ex.notes.map((n) => n.midi), getExercise('laoureaux-23-6').notes.map((n) => n.midi));
+  const fingers = { 4: [17, 23, 56, 72], 0: [20, 30, 36], 1: [24, 27, 52, 55] };
+  for (const [f, at] of Object.entries(fingers)) for (const i of at) assert.equal(ex.notes[i].finger, Number(f), `nota ${i}`);
+  const { strokes } = planBowing(ex.events, 4);
+  assert.equal(strokes.length, 61);
+  strokes.forEach((s, i) => {
+    assert.equal(s.down, i % 2 === 0, `golpe ${i}`);
+    assert.equal(s.notes.length, i < 60 && i % 3 === 0 ? 2 : 1, `golpe ${i}`);
+    assert.equal(s.retake, false);
+    if (i) assert.ok(Math.abs(s.from - strokes[i - 1].to) < 1e-9, `golpe ${i} começa onde o outro parou`);
+  });
+});

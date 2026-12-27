@@ -846,6 +846,29 @@ EX_DEFS.push({
     (G5e E5e D5e C5e) (F5e/1 D5e C5e B4e/1) | (E5e/4 C5e B4e A4e) (D5e B4e A4e/0 G4e) | (C5e A4e/0 G4e F4e) (B4e G4e F4e E4e) |
     (A4e/4 F4e E4e D4e) (G4e E4e D4e C4e) | C4h rh`,
 });
+// Laoureaux, nº 7 (Dó maior): as notas do nº 6 com duas ligadas e duas soltas. São 6 arcadas por compasso, então todo compasso começa para baixo.
+// A partitura só marca o arco nos dois primeiros compassos; o resto segue o mesmo desenho.
+EX_DEFS.push({
+  id: 'laoureaux-23-7',
+  title: 'Laoureaux',
+  pt: 'Pág. 23',
+  family: 'laoureaux-23',
+  variantLabel: 'Exercício',
+  variant: 'Nº 7 · 2 + 1 + 1',
+  beam: 2,
+  origin: 'Laoureaux, Método prático de violino (domínio público); transcrito de uma imagem de partitura, confira com ela',
+  level: 2,
+  keyN: 0,
+  meter: [4, 4],
+  timeSymbol: 'C',
+  tempo: 60,
+  tags: ['colcheias', 'ligaduras', 'notas soltas', 'arcadas', 'Dó maior', '4º dedo', 'terças'],
+  notation: `
+    (C4e D4e) E4e^u G4e^d (D4e E4e) F4e^d A4e^u | (E4e F4e) G4e^u B4e^d (F4e G4e) A4e C5e | (G4e A4e/4) B4e D5e (A4e/0 B4e) C5e E5e/4 |
+    (B4e/1 C5e) D5e F5e/1 (C5e D5e) E5e/0 G5e | (D5e E5e) F5e A5e (E5e/0 F5e) G5e B5e | (B5e G5e) F5e E5e (A5e F5e) E5e D5e |
+    (G5e E5e) D5e C5e (F5e/1 D5e) C5e B4e/1 | (E5e/4 C5e) B4e A4e (D5e B4e) A4e G4e | (C5e A4e) G4e F4e (B4e G4e) F4e E4e |
+    (A4e/4 F4e) E4e D4e (G4e E4e) D4e C4e | C4h rh`,
+});
 export const EXERCISES = EX_DEFS.map(buildSong);
 /** Famílias de exercícios: um item na lista; as variantes (figura do tempo) são escolhidas à parte. */
 export const exerciseFamilies = () => [...new Set(EXERCISES.map((e) => e.family ?? e.id))].map((f) => EXERCISES.find((e) => (e.family ?? e.id) === f));
