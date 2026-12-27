@@ -91,11 +91,27 @@
   .song-grid:not(:has(.no-board)) .live > .hold-bar { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; }
 }
 
+/* câmera do arco inteiro: na faixa deitada, só um botão no canto; o quadro abre por cima do violino */
+.bow-strip.cam-on { overflow: visible; z-index: 7; }
+.bow-strip > .cam-box[hidden] { display: none; }
+.bow-strip > .strip-bar { position: absolute; z-index: 1; top: 6px; right: 6px; }
+.strip-bar .cam-zoom { display: none; }
+.strip-bar .vb-lbl { display: none; }
+.strip-bar .vb-btn { width: 38px; padding: 0; }
+.strip-bar .vb-ic { font-size: 1.3em; }
+.bow-strip .cam-zoom-in { display: grid; }
+.bow-strip > .cam-box { top: auto; bottom: 8px; right: 52px; }
+
 /* tela larga: a faixa do arco é uma coluna entre o violino e o painel, e a altura que ela ocupava fica para a pauta */
 @media (min-width: 1200px) {
-  .inst-grid.song-grid:has(.staff-card:not(.no-board) > .bow-strip.on):not(:has(.violin-bar[hidden])) { grid-template-columns: minmax(0, 1fr) 320px 216px; }
-  .song-grid > .staff-card > .bow-strip { grid-column: 2; grid-row: 3; position: relative; min-width: 0; }
-  .song-grid > .staff-card > .bow-strip > .bow-strip-svg { position: absolute; inset: 0; margin: auto; width: 318px; height: 100%; }
+  .inst-grid.song-grid:has(.staff-card:not(.no-board) > .bow-strip.on):not(:has(.violin-bar[hidden])) { grid-template-columns: minmax(0, 1fr) 240px 216px; }
+  .song-grid > .staff-card > .bow-strip { grid-column: 2; grid-row: 3; min-width: 0; }
+  .bow-strip > .bow-draw { position: absolute; inset: 55px 0 0; overflow: hidden; }
+  .bow-strip .bow-strip-svg { width: 238px; height: 100%; margin: auto; }
+  .bow-strip > .strip-bar { position: static; display: flex; align-items: center; gap: 10px; height: 55px; padding: 0 10px; box-sizing: border-box; background: var(--card); border-bottom: 1px solid var(--line); border-radius: 11px 11px 0 0; }
+  .bow-strip .strip-bar .cam-zoom { display: grid; flex: 1 1 0; }
+  .bow-strip .cam-zoom-in { display: none; }
+  .bow-strip > .cam-box { top: 0; right: calc(100% + 8px); bottom: auto; } /* ao lado: o arco fica à vista enquanto se ajusta */
   .inst-grid.song-grid:has(.staff-card:not(.no-board) > .bow-strip.on):not(:has(.violin-bar[hidden])) > .inst-side > .live { grid-column: 3; }
 }
 
@@ -134,7 +150,7 @@
   .pgraph .pg-note { min-width: 0; }
 }
 /* faixa do arco inteiro, embaixo do violino */
-.bow-strip { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-sizing: border-box; --bow-d: var(--warn); --bow-u: var(--brand-2); }
+.bow-strip { position: relative; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-sizing: border-box; --bow-d: var(--warn); --bow-u: var(--brand-2); }
 .bow-strip[hidden], .no-board > .bow-strip, .graph-host[hidden] ~ .bow-strip, .graph-host:has(.violin-bar[hidden]) ~ .bow-strip { display: none; }
 .bow-strip-svg { display: block; width: 100%; height: 156px; }
 @media (max-height: 760px) { .bow-strip-svg { height: 112px; } }
@@ -157,7 +173,7 @@
 .cam-box { position: absolute; z-index: 5; top: 56px; right: 10px; width: 250px; display: grid; gap: 2px; padding: 10px 12px 12px; box-sizing: border-box; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 30px -12px rgba(0, 0, 0, .45); }
 .cam-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
 .cam-zoom-in { display: none; }
-@container violin (max-width: 700px) {
+@container violin (max-width: 780px) {
   .violin-bar .vb-lbl, .violin-bar .vb-sep { display: none; }
   .violin-bar .vb-btn { width: 38px; padding: 0; }
   .vb-ic { font-size: 1.3em; }

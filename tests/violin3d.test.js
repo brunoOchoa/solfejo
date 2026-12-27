@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { projector, mixView, orbitOf, orbitView, clampOrbit, violinSize, fingerX, BOW_VIEW, bowColumn, VIOLIN_VIEWS } from '../src/ui/violin3d.js';
+import { projector, mixView, orbitOf, orbitView, clampOrbit, violinSize, fingerX, BOW_VIEW, bowColumn, orbitBow, VIOLIN_VIEWS } from '../src/ui/violin3d.js';
 
 for (const [name, view] of Object.entries(VIOLIN_VIEWS)) {
   const { p, box } = projector(view);
@@ -98,6 +98,18 @@ test('coluna do arco: em qualquer altura cabe o golpe inteiro, com a voluta no a
     for (const pos of [0, 1]) for (const q of [-0.076, 1.022]) for (const up of [-1, 18]) { const [x, y] = p([214, (pos - q) * 486, 14 + up]); assert.ok(x >= 0 && x <= box[2] && y >= 0 && y <= box[3], `altura ${h}, golpe ${pos}, arco ${q}: ${x | 0},${y | 0} em ${box}`); }
     const nut = p([0, 0, 0]); const bridge = p([242, 0, 0]);
     assert.ok(nut[0] < bridge[0] && nut[1] < bridge[1]);
+  }
+});
+test('câmera do arco: começar a ajustar não dá salto, e em qualquer ângulo o tamanho não dispara', () => {
+  for (const base of [BOW_VIEW, bowColumn(240, 260)]) {
+    const a = projector(base); const b = projector(orbitBow(base, orbitOf(base)));
+    for (const q of [[214, -400, 14], [0, 10, 0], [330, 60, -24]]) a.p(q).forEach((v, i) => assert.ok(Math.abs(v - b.p(q)[i]) < 1e-6));
+    for (let az = -180; az <= 180; az += 30) for (const el of [15, 50, 88]) for (const zoom of [40, 100, 250]) {
+      const { p, box } = projector(orbitBow(base, { az, el, roll: 20, zoom }));
+      assert.deepEqual(box, a.box);
+      const [x, y, k] = p([214, 0, 0]);
+      assert.ok(x > 0 && x < box[2] && y > 0 && y < box[3] && Math.abs(k / a.p([214, 0, 0])[2] - zoom / 100) < 1e-6);
+    }
   }
 });
 test('ajuste da câmera: as voltas dão a volta e o resto para no limite', () => {

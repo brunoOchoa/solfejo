@@ -19,7 +19,7 @@ export const iconLabel = (name, text) => {
 };
 
 /** Devolve { zoom, btn } para a barra e { box }, o quadro dos ângulos. */
-export function createCameraPanel({ surface, get, onTurn, onSave, onReset, onOpen = () => {} }) {
+export function createCameraPanel({ surface, get, onTurn, onSave, onReset, onOpen = () => {}, what = 'o violino' }) {
   let open = false;
   let raf = 0;
   let next = null;
@@ -47,7 +47,7 @@ export function createCameraPanel({ surface, get, onTurn, onSave, onReset, onOpe
   const rows = [zoom, ...inBox];
   const btnReset = h('button', { type: 'button', class: 'btn vb-btn', title: 'Voltar esta visão ao padrão', onclick: onReset }, iconLabel('voltar', 'Padrão'));
   const btnDone = h('button', { type: 'button', class: 'btn vb-btn vb-main', onclick: () => setOpen(false) }, iconLabel('certo', 'Pronto'));
-  const btn = h('button', { type: 'button', class: 'btn vb-btn cam-open', 'aria-expanded': 'false', 'aria-label': 'Ajustar o ângulo', title: 'Gire o violino do jeito que você gosta. Você também pode arrastar o desenho.', onclick: () => setOpen(!open) }, iconLabel('angulo', 'Ângulo'));
+  const btn = h('button', { type: 'button', class: 'btn vb-btn cam-open', 'aria-expanded': 'false', 'aria-label': what === 'o violino' ? 'Ajustar o ângulo' : `Ajustar o ângulo d${what}`, title: `Gire ${what} do jeito que você gosta. Você também pode arrastar o desenho.`, onclick: () => setOpen(!open) }, iconLabel('angulo', 'Ângulo'));
   // Esc fecha o quadro, sem parar a música
   const onEsc = (e) => { if (open && e.key === 'Escape') { e.stopPropagation(); setOpen(false); } };
   const box = h('div', { class: 'cam-box', role: 'group', 'aria-label': 'Ajustar a câmera', hidden: true, onkeydown: onEsc }, inBox.map((r) => r.el), h('div', { class: 'cam-foot' }, btnReset, btnDone));

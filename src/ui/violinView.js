@@ -4,7 +4,7 @@ import { h } from '../dom.js';
 import { isLite } from '../perf.js';
 import { createCameraPanel, iconLabel } from './cameraPanel.js';
 import { VIOLIN_STRINGS } from '../music/fingering.js';
-import { BOW_VIEW, bowColumn, createViolinScene, orbitOf, sv, VIOLIN_VIEWS } from './violin3d.js';
+import { BOW_VIEW, bowColumn, createViolinScene, orbitBow, orbitOf, sv, VIOLIN_VIEWS } from './violin3d.js';
 
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 export const VIEWS = [['above', 'De cima', 'O violino inteiro, visto de cima'], ['eye', 'Do violinista', 'O que você vê com o violino no queixo, olhando para a esquerda']];
@@ -46,21 +46,59 @@ export function createViolinView({ board, cfg, persist, marks = false, onChange,
   // faixa do arco inteiro: o mesmo violino em outra câmera, seguindo o mesmo gesto
   const column = () => window.innerWidth >= 1200; // tela larga: a faixa é uma coluna entre o violino e o painel (dock.css)
   let asColumn = column();
-  const WIDE = 320; // largura da coluna (a mesma do dock.css)
-  let tall0 = 300; // altura da coluna para a qual o desenho foi inclinado
+  const WIDE = 240; // largura da coluna (a mesma do dock.css)
+  const BAR = 55; // a barra em cima da coluna
+  let tall0 = 260; // altura do desenho na coluna, para a qual ele foi inclinado
   const bowScene = createViolinScene(asColumn ? bowColumn(WIDE, tall0) : BOW_VIEW);
   const bowSvg = sv('svg', { class: 'bow-strip-svg', role: 'img', 'aria-label': 'O arco inteiro, do talão à ponta, visto de frente' });
   const frame = () => bowSvg.setAttribute('viewBox', bowScene.box.map((v) => v.toFixed(1)).join(' '));
   frame();
   bowSvg.append(bowScene.base, bowScene.moving);
   bowScene.showBow(true);
-  const strip = h('div', { class: 'bow-strip' });
-  strip.append(bowSvg);
-  const aimBow = () => { bowScene.aim(asColumn ? bowColumn(WIDE, tall0) : BOW_VIEW); frame(); if (lastPose) bowScene.setBow(lastPose); };
-  new ResizeObserver(() => { const t = strip.offsetHeight; if (asColumn && t > 60 && Math.abs(t - tall0) > 4) { tall0 = t; aimBow(); } }).observe(strip);
+  const bowDraw = h('div', { class: 'bow-draw' });
+  bowDraw.append(bowSvg);
+  // câmera do arco: um ajuste para a coluna e outro para a faixa deitada; sem ajuste, vale o enquadramento pronto
+  const bowBase = () => (asColumn ? bowColumn(WIDE, tall0) : BOW_VIEW);
+  const camKey = () => (asColumn ? 'column' : 'row');
+  const bowCam = () => { const c = cfg.bowCams?.[camKey()]; return c && ['az', 'el', 'roll', 'zoom'].every((k) => Number.isFinite(c[k])) ? c : null; };
+  const setBowCam = (c) => { cfg.bowCams = { ...cfg.bowCams, [camKey()]: c }; bowPanel.setCustom(!!c); };
+  let backRaf = 0;
+  /** volta ao enquadramento pronto girando, pelo caminho mais curto */
+  function bowHome() {
+    const from = bowCam();
+    const to = orbitOf(bowBase());
+    setBowCam(null);
+    persist();
+    bowPanel.paint();
+    if (!from || !animate()) { aimBow(); return; }
+    const gap = (a, b) => ((((b - a + 180) % 360) + 360) % 360) - 180;
+    const t0 = performance.now();
+    const step = (now) => {
+      const t = Math.max(0, Math.min(1, (now - t0) / 500));
+      const e = t * t * (3 - 2 * t);
+      const mid = { az: from.az + gap(from.az, to.az) * e, el: from.el + (to.el - from.el) * e, roll: from.roll + gap(from.roll, to.roll) * e, zoom: from.zoom + (100 - from.zoom) * e };
+      aimBow(t < 1 ? mid : null);
+      if (t < 1) backRaf = requestAnimationFrame(step);
+    };
+    backRaf = requestAnimationFrame(step);
+  }
+  const bowPanel = createCameraPanel({
+    surface: bowDraw,
+    what: 'o arco inteiro',
+    get: () => bowCam() ?? orbitOf(bowBase()),
+    onTurn: (c) => { cancelAnimationFrame(backRaf); setBowCam(c); aimBow(); },
+    onSave: () => persist(),
+    onReset: bowHome,
+    onOpen: (v) => strip.classList.toggle('cam-on', v),
+  });
+  const strip = h('div', { class: 'bow-strip' }, h('div', { class: 'strip-bar' }, bowPanel.zoom, bowPanel.btn), bowDraw, bowPanel.box);
+  function aimBow(cam = bowCam()) { bowScene.aim(orbitBow(bowBase(), cam)); frame(); if (lastPose) bowScene.setBow(lastPose); }
+  new ResizeObserver(() => { const t = strip.offsetHeight - BAR; if (asColumn && t > 60 && Math.abs(t - tall0) > 4) { tall0 = t; aimBow(); if (!bowCam()) bowPanel.paint(); } }).observe(strip);
   // nomes das cordas num canto fixo: acende a que está tocando
   const tags = VIOLIN_STRINGS.names.map((name) => h('span', { text: name }));
   board.el.querySelector('.fb-stack').append(h('div', { class: 'string-tags', 'aria-hidden': 'true' }, tags));
+  if (bowCam()) aimBow();
+  bowPanel.setCustom(!!bowCam());
   let lit = -1;
   board.followBow((pose) => {
     if (!strip.hidden) bowScene.setBow(pose); // também enquanto a faixa se fecha
@@ -175,8 +213,8 @@ export function createViolinView({ board, cfg, persist, marks = false, onChange,
     if (host) host.dataset.view = view();
     viewPills.querySelectorAll('.seg-btn').forEach((b) => { const on = b.dataset.view === view(); b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
     if (stringOn !== isOn('bowString')) { stringOn = isOn('bowString'); board.setBowVisible(stringOn); }
-    if (asColumn !== column()) { asColumn = column(); aimBow(); }
-    if (stripOn !== isOn('bowStrip')) { stripOn = isOn('bowStrip'); strip.hidden = !stripOn; strip.classList.toggle('on', stripOn); if (stripOn && lastPose) bowScene.setBow(lastPose); }
+    if (asColumn !== column()) { asColumn = column(); aimBow(); bowPanel.paint(); bowPanel.setCustom(!!bowCam()); }
+    if (stripOn !== isOn('bowStrip')) { stripOn = isOn('bowStrip'); strip.hidden = !stripOn; strip.classList.toggle('on', stripOn); if (!stripOn) bowPanel.setOpen(false); if (stripOn && lastPose) bowScene.setBow(lastPose); }
     bowPills.querySelectorAll('.bow-pill').forEach((b) => { const on = isOn(b.dataset.bow); b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
   }
   return {

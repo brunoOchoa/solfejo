@@ -65,6 +65,8 @@ export function clampOrbit(o) {
   const lim = (v, [a, b]) => Math.max(a, Math.min(b, v));
   return { az: turn(o.az), el: lim(o.el, ORBIT.el), roll: turn(o.roll), zoom: lim(o.zoom, ORBIT.zoom) };
 }
+/** a câmera do arco inteiro nos ângulos do ajuste. hold: a escala e o quadro são os da câmera pronta, senão, com o arco apontado para quem olha, ele cresceria sem fim */
+export const orbitBow = (base, orbit) => (orbit ? { ...orbitView(base, orbit), hold: base } : base);
 /** a câmera `view` posta nos ângulos do ajuste, à mesma distância: o violino continua enquadrado */
 export function orbitView(view, orbit) {
   if (!orbit) return view;
@@ -114,6 +116,13 @@ export function projector(view) {
     const y = -dot(d, u) / z;
     return [x * c - y * s, x * s + y * c, 1 / z];
   };
+  if (view.hold) {
+    const held = projector(view.hold);
+    const z = view.zoom ?? 1;
+    const mid = [held.box[2] / 2, held.box[3] / 2];
+    const at = held.p(view.to).map((v, i) => mid[i] + (v - mid[i]) * Math.max(0, z > 1 ? 1 - 1.8 * (1 - 1 / z) : 1)); // de perto, o encontro do arco com a corda vai para o meio
+    return { p: (q) => { const a = raw(q); return [a[0] * held.k * z + at[0], a[1] * held.k * z + at[1], a[2] * held.k * z]; }, box: held.box, k: held.k };
+  }
   const ks = view.keys.map(raw);
   const x0 = Math.min(...ks.map((q) => q[0]));
   const y0 = Math.min(...ks.map((q) => q[1]));
@@ -129,7 +138,7 @@ export function projector(view) {
   const go = z > 1 ? Math.min(1, 1.8 * (1 - 1 / z)) : 0;
   const aimAt = flat([view.focus, 0, 0]);
   const c0 = mid.map((v, i) => v + (aimAt[i] - v) * go);
-  return { p: (q) => { const a = raw(q); return [((a[0] - x0) * k + l - c0[0]) * z + mid[0], ((a[1] - y0) * k + t - c0[1]) * z + mid[1], a[2] * k * z]; }, box };
+  return { p: (q) => { const a = raw(q); return [((a[0] - x0) * k + l - c0[0]) * z + mid[0], ((a[1] - y0) * k + t - c0[1]) * z + mid[1], a[2] * k * z]; }, box, k };
 }
 
 /** Câmera no meio do caminho entre duas (t de 0 a 1): a troca de visão é um passeio em volta do mesmo violino. */
