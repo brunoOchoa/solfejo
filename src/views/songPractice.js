@@ -359,7 +359,9 @@ export function mountSong(root, { defaults, remount }) {
       const board0 = cfg.showBoard === false ? 0 : min + violin.panel.offsetHeight + violin.stripHeight();
       const other = side ? (board0 ? board0 + 20 : liveCard.offsetHeight) + 29 : liveCard.offsetHeight + board0 + 80;
       const free = window.innerHeight - pageTop(staff) - other - (legend.hidden ? 0 : legend.offsetHeight + 12);
-      rowsShown = Math.max(2, Math.min(5, Math.floor(free / px)));
+      // janela baixa com a faixa do arco aberta: nem subindo a página até o menu do topo (81 px) cabem duas linhas; mostra uma por vez
+      const least = side && violin.stripHeight() && free + 30 + pageTop(staff) - 81 < px * 2 ? 1 : 2; // 30: o que o violino pode ceder
+      rowsShown = Math.max(least, Math.min(5, Math.floor(free / px)));
       // o que sobra de altura vai para o braço
       boardHost.style.setProperty('--fb-h', `${Math.round(Math.max(min - 30, Math.min(300, min + free - px * Math.min(rowsShown, ctrl.rows))))}px`);
     }

@@ -59,7 +59,7 @@ for (const [name, view] of Object.entries(VIOLIN_VIEWS)) {
 
 test('proporções de um violino de verdade: arco 1,2 vez o violino, corpo mais comprido que largo', () => {
   const { violin, body, width, bow } = violinSize();
-  assert.ok(Math.abs(bow / violin - 1.2) < 0.03, `arco/violino ${bow / violin}`);
+  assert.ok(Math.abs(bow / violin - 745 / 593) < 0.02, `arco/violino ${bow / violin}`);
   assert.ok(Math.abs(width / body - 0.57) < 0.03, `largura/corpo ${width / body}`);
   assert.ok(Math.abs(body / violin - 0.62) < 0.04, `corpo/violino ${body / violin}`);
 });
@@ -82,9 +82,15 @@ for (const [name, view] of Object.entries(VIOLIN_VIEWS)) {
 }
 test('faixa do arco: cabe inteiro na largura, do começo ao fim do golpe, com a Mi do lado direito', () => {
   const { p, box } = projector(BOW_VIEW);
-  const { bow } = violinSize();
-  for (const pos of [0, 0.5, 1]) for (const q of [-0.05, 1]) { const [x] = p([214, (pos - q) * bow, 10]); assert.ok(x >= 0 && x <= box[2], `golpe ${pos}, arco ${q}: ${x}`); }
+  for (const pos of [0, 0.5, 1]) for (const q of [-0.076, 1.022]) { const [x] = p([214, (pos - q) * 486, 10]); assert.ok(x >= 0 && x <= box[2], `golpe ${pos}, arco ${q}: ${x}`); }
   assert.ok(p([242, 30, 0])[0] > p([242, -30, 0])[0]);
+});
+test('faixa do arco: na tela, a largura do violino e o comprimento do arco guardam a proporção de verdade', () => {
+  const { p } = projector(BOW_VIEW);
+  const { width, bow } = violinSize();
+  const wide = (x, w, z) => p([x, w / 2, z])[0] - p([x, -w / 2, z])[0];
+  const k = wide(310, width, -24) / wide(214, bow, 14);
+  assert.ok(Math.abs(k / (207 / 745) - 1) < 0.08, `violino/arco ${k}`);
 });
 test('ajuste da câmera: as voltas dão a volta e o resto para no limite', () => {
   const same = clampOrbit({ az: 190, el: 200, roll: -190, zoom: 999 });

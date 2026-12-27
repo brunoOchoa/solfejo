@@ -36,7 +36,9 @@ export function initDockSize(view = document.getElementById('view')) {
     if (running && !wasRunning && !small.matches) {
       const strip = view.querySelector('.bow-strip');
       const low = Math.max(strip?.getBoundingClientRect().bottom ?? 0, dock.getBoundingClientRect().bottom); // no tablet o painel fica embaixo da faixa
-      if (strip?.offsetHeight && low > window.innerHeight) view.querySelector('.inst-grid')?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      const grid = view.querySelector('.inst-grid');
+      const hidden = grid && grid.getBoundingClientRect().top < 60; // desceu a página para apertar o botão: a pauta ficou atrás do menu
+      if (strip?.offsetHeight && (hidden || low > window.innerHeight)) grid?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     }
     wasRunning = running;
   };

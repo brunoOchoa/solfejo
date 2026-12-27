@@ -128,7 +128,8 @@
 /* faixa do arco inteiro, embaixo do violino */
 .bow-strip { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-sizing: border-box; --bow-d: var(--warn); --bow-u: var(--brand-2); }
 .bow-strip[hidden], .no-board > .bow-strip, .graph-host[hidden] ~ .bow-strip, .graph-host:has(.violin-bar[hidden]) ~ .bow-strip { display: none; }
-.bow-strip-svg { display: block; width: 100%; height: 132px; }
+.bow-strip-svg { display: block; width: 100%; height: 156px; }
+@media (max-height: 760px) { .bow-strip-svg { height: 112px; } }
 /* nomes das cordas: num canto fixo, fora do caminho dos dedos e do arco */
 .string-tags { position: absolute; z-index: 2; left: 0; bottom: 0; display: flex; gap: 4px; pointer-events: none; }
 .string-tags span { padding: 2px 8px; border: 1px solid var(--line); border-radius: 99px; background: color-mix(in srgb, var(--card) 92%, transparent); color: var(--muted); font-size: .74rem; font-weight: 700; line-height: 1.4; }
