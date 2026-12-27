@@ -40,23 +40,31 @@ export const VIOLIN_VIEWS = {
  * com 11,5 mm entre as cordas, e o arco encosta nele de raspão. Do Sol ao Mi são uns 47° de diferença.
  */
 export const BOW_TILT = [0.41, 0.137, -0.137, -0.41];
-/** até onde vão as pontas do arco (talão e ponta) nas cordas de fora */
-const BOW_REACH = [BOW_TILT[0], BOW_TILT[3]].flatMap((t) => [-500, 526].map((l) => [214, l * Math.cos(t), 14 + l * Math.sin(t)]));
+/** até onde vão as pontas do arco em cada corda. Num golpe de arco inteiro elas podem sair um pouco do quadro: assim o normal fica mais perto */
+const BOW_REACH = BOW_TILT.flatMap((t) => [-400, 426].map((l) => [214, l * Math.cos(t), 14 + l * Math.sin(t)]));
+/**
+ * No ombro o violino fica tombado para o lado da corda Mi: na Sol o arco sai quase reto e nas agudas vai descendo.
+ * HELD: quanto ele tomba. A câmera dá essa volta no lugar dele; HELD_ROLL deixa o chão na horizontal.
+ */
+const HELD = BOW_TILT[0];
+const HELD_ROLL = (() => {
+  const [s, c] = [Math.sin(HELD), Math.cos(HELD)];
+  const flat = Math.sqrt((1 + s * s) / 2);
+  return Math.atan2((s * c * c) / (2 * flat) + s * flat, c / Math.sqrt(1 + s * s));
+})();
 
 /**
- * De frente para quem toca: o arco cruza a moldura na largura e cabe inteiro, do talão à ponta.
+ * De frente para quem toca, com o violino no ombro. A imagem é girada um pouco para as quatro inclinações do arco caberem numa faixa baixa.
  * Tudo em proporção de verdade: câmera longe, para o corpo não encolher atrás do arco, e braço na largura real (slim).
- * O arco se inclina como no violino de verdade (BOW_TILT); o quadro tem lugar para ele nas quatro cordas.
  */
 export const BOW_VIEW = {
-  eye: [1416, 0, 1202], to: [214, 0, 0], roll: 0, size: 1200, pad: [2, 4, 2, 4],
-  keys: [[214, -508, 0], [214, 536, 0], ...BOW_REACH], marker: 0.8, focus: 214, slim: true,
+  eye: [1416, -1202 * Math.sin(HELD), 1202 * Math.cos(HELD)], to: [214, 0, 0], roll: HELD_ROLL - 0.3, size: 1200, pad: [2, 4, 2, 4],
+  keys: BOW_REACH, marker: 0.8, focus: 214, slim: true,
 };
 
-/** A mesma coisa numa coluna de w × h: o violino inclinado, como quem toca vê, e o arco na diagonal, onde cabe maior. */
+/** A mesma coisa numa coluna de w × h: o violino mais deitado, como quem toca vê, e o arco em volta da diagonal, onde cabe maior. */
 export const bowColumn = (w, h) => ({
-  ...BOW_VIEW, roll: -Math.max(0.45, Math.min(0.95, Math.atan2(h - 24, w - 24))), size: 1000, pad: [16, 16, 16, 16],
-  keys: BOW_REACH,
+  ...BOW_VIEW, roll: HELD_ROLL - 0.3 - Math.max(0.45, Math.min(0.95, Math.atan2(h - 24, w - 24))), size: 1000, pad: [16, 16, 16, 16],
 });
 
 const DEG = Math.PI / 180;

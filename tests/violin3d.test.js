@@ -80,9 +80,9 @@ for (const [name, view] of Object.entries(VIOLIN_VIEWS)) {
     }
   });
 }
-test('faixa do arco: cabe inteiro na largura, do começo ao fim do golpe, com a Mi do lado direito', () => {
+test('faixa do arco: cabe inteiro na largura nos golpes comuns, com a Mi do lado direito', () => {
   const { p, box } = projector(BOW_VIEW);
-  for (const pos of [0, 0.5, 1]) for (const q of [-0.076, 1.022]) { const [x] = p([214, (pos - q) * 486, 10]); assert.ok(x >= 0 && x <= box[2], `golpe ${pos}, arco ${q}: ${x}`); }
+  for (const pos of [0.2, 0.5, 0.8]) for (const q of [-0.076, 1.022]) { const [x] = p([214, (pos - q) * 486, 10]); assert.ok(x >= 0 && x <= box[2], `golpe ${pos}, arco ${q}: ${x}`); }
   assert.ok(p([242, 30, 0])[0] > p([242, -30, 0])[0]);
 });
 test('faixa do arco: na tela, a largura do violino e o comprimento do arco guardam a proporção de verdade', () => {
@@ -92,10 +92,10 @@ test('faixa do arco: na tela, a largura do violino e o comprimento do arco guard
   const k = wide(310, width, -24) / wide(214, bow, 14);
   assert.ok(Math.abs(k / (207 / 745) - 1) < 0.08, `violino/arco ${k}`);
 });
-test('coluna do arco: em qualquer altura cabe o golpe inteiro, com a voluta no alto e à esquerda do cavalete', () => {
+test('coluna do arco: em qualquer altura cabe o arco nos golpes comuns, com a voluta no alto e à esquerda do cavalete', () => {
   for (const h of [250, 320, 420]) {
     const { p, box } = projector(bowColumn(320, h));
-    for (const pos of [0, 1]) for (const q of [-0.076, 1.022]) for (const up of [-1, 18]) { const [x, y] = p([214, (pos - q) * 486, 14 + up]); assert.ok(x >= 0 && x <= box[2] && y >= 0 && y <= box[3], `altura ${h}, golpe ${pos}, arco ${q}: ${x | 0},${y | 0} em ${box}`); }
+    for (const pos of [0.2, 0.8]) for (const q of [-0.076, 1.022]) for (const up of [-1, 18]) { const [x, y] = p([214, (pos - q) * 486, 14 + up]); assert.ok(x >= 0 && x <= box[2] && y >= 0 && y <= box[3], `altura ${h}, golpe ${pos}, arco ${q}: ${x | 0},${y | 0} em ${box}`); }
     const nut = p([0, 0, 0]); const bridge = p([242, 0, 0]);
     assert.ok(nut[0] < bridge[0] && nut[1] < bridge[1]);
   }
@@ -117,18 +117,19 @@ test('ajuste da câmera: as voltas dão a volta e o resto para no limite', () =>
   assert.equal(same.az, -170); assert.equal(same.roll, 170); assert.ok(same.el < 90 && same.zoom <= 250);
 });
 
-test('arco inteiro: inclina como num violino, mais alto do lado da mão direita na corda Sol, e cabe no quadro nas quatro cordas', () => {
+test('arco inteiro: na Sol cruza reto com o violino e inclina cada vez mais até a Mi, sempre dentro do quadro', () => {
   const deg = BOW_TILT.map((t) => (t * 180) / Math.PI);
-  assert.ok(deg[0] - deg[3] > 40 && deg[0] - deg[3] < 55); // Sol → Mi
-  for (let i = 1; i < 4; i += 1) assert.ok(deg[i - 1] - deg[i] > 12, 'cada corda tem o seu ângulo');
+  assert.ok(deg[0] - deg[3] > 40 && deg[0] - deg[3] < 55); // Sol → Mi, o que a curva do cavalete pede
   for (const base of [BOW_VIEW, bowColumn(240, 260), bowColumn(240, 180)]) {
     const { p, box } = projector(base);
-    const seen = BOW_TILT.map((t) => {
+    const angle = (a, b) => (Math.atan2(a[1] - b[1], b[0] - a[0]) * 180) / Math.PI;
+    const neck = angle(p([242, 0, 14]), p([0, 0, 0])); // do cavalete à pestana
+    const off = BOW_TILT.map((t) => { // quanto o arco foge de cruzar reto com o braço
       const end = (l) => p([214, l * Math.cos(t), 14 + l * Math.sin(t)]);
-      for (const l of [-495, 520]) { const [x, y] = end(l); assert.ok(x > 0 && x < box[2] && y > 0 && y < box[3], `${t} ${l}`); }
-      const [a, b] = [end(-400), end(400)];
-      return (Math.atan2(a[1] - b[1], b[0] - a[0]) * 180) / Math.PI;
+      for (const l of [-395, 420]) { const [x, y] = end(l); assert.ok(x > 0 && x < box[2] && y > 0 && y < box[3], `${t} ${l}`); }
+      return neck - 90 - angle(end(-400), end(400));
     });
-    assert.ok(seen[0] - seen[3] > 28, `na tela: ${seen}`);
+    assert.ok(Math.abs(off[0]) < 4, `Sol: ${off}`);
+    for (let i = 1; i < 4; i += 1) assert.ok(off[i] - off[i - 1] > 8, `cada corda inclina mais: ${off}`);
   }
 });
