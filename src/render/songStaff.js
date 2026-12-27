@@ -132,7 +132,17 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
       const starts = evs.map((e) => { const t = acc; acc += e.nb ?? e.beats; return t; });
       placeByTime(notes, starts, (num * 4) / den, x + w - stave.getNoteStartX() - 8, { minGap: names ? 31 : 21 });
     }
-    const beams = Beam.generateBeams(notes, { groups: [new Fraction(song.beam ?? 1, 4)] });
+    if (song.beam) { // barras longas: a nota mais longe da linha do meio (Si4) decide o lado da haste; no empate, para baixo
+      const groups = new Map();
+      let t = 0;
+      evs.forEach((e, i) => { const g = Math.floor(t / song.beam + 1e-9); if (!e.rest && !e.hidden) groups.set(g, [...(groups.get(g) ?? []), i]); t += e.nb ?? e.beats; });
+      groups.forEach((ids) => {
+        const far = ids.map((i) => degreeOf(evs[i]) - 34);
+        const dir = Math.max(...far) >= -Math.min(...far) ? -1 : 1;
+        ids.forEach((i) => notes[i].setStemDirection(dir));
+      });
+    }
+    const beams = Beam.generateBeams(notes, { groups: [new Fraction(song.beam ?? 1, 4)], maintainStemDirections: !!song.beam });
     voice.draw(ctx, stave);
     beams.forEach((bm) => bm.setContext(ctx).draw());
     tuplets.forEach((t) => t.setContext(ctx).draw());
