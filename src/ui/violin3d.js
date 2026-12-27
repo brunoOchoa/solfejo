@@ -36,19 +36,27 @@ export const VIOLIN_VIEWS = {
 };
 
 /**
+ * Inclinação do arco em cada corda (radianos; + = mão direita e cotovelo no alto): o cavalete é um arco de uns 42 mm de raio,
+ * com 11,5 mm entre as cordas, e o arco encosta nele de raspão. Do Sol ao Mi são uns 47° de diferença.
+ */
+export const BOW_TILT = [0.41, 0.137, -0.137, -0.41];
+/** até onde vão as pontas do arco (talão e ponta) nas cordas de fora */
+const BOW_REACH = [BOW_TILT[0], BOW_TILT[3]].flatMap((t) => [-500, 526].map((l) => [214, l * Math.cos(t), 14 + l * Math.sin(t)]));
+
+/**
  * De frente para quem toca: o arco cruza a moldura na largura e cabe inteiro, do talão à ponta.
  * Tudo em proporção de verdade: câmera longe, para o corpo não encolher atrás do arco, e braço na largura real (slim).
- * lean: quanto da inclinação do arco aparece.
+ * O arco se inclina como no violino de verdade (BOW_TILT); o quadro tem lugar para ele nas quatro cordas.
  */
 export const BOW_VIEW = {
   eye: [1416, 0, 1202], to: [214, 0, 0], roll: 0, size: 1200, pad: [2, 4, 2, 4],
-  keys: [[214, -508, 0], [214, 536, 0], [214, 0, 108], [214, 0, -80]], marker: 0.8, focus: 214, slim: true, lean: 0.25,
+  keys: [[214, -508, 0], [214, 536, 0], ...BOW_REACH], marker: 0.8, focus: 214, slim: true,
 };
 
 /** A mesma coisa numa coluna de w × h: o violino inclinado, como quem toca vê, e o arco na diagonal, onde cabe maior. */
 export const bowColumn = (w, h) => ({
-  ...BOW_VIEW, roll: -Math.max(0.45, Math.min(0.95, Math.atan2(h - 24, w - 24))), size: 1000, pad: [32, 32, 32, 32],
-  keys: [[214, -500, 0], [214, 526, 0]],
+  ...BOW_VIEW, roll: -Math.max(0.45, Math.min(0.95, Math.atan2(h - 24, w - 24))), size: 1000, pad: [16, 16, 16, 16],
+  keys: BOW_REACH,
 });
 
 const DEG = Math.PI / 180;
@@ -398,7 +406,7 @@ export function createViolinScene(which) {
     const l = (x) => S(onString(near, x));
     lit.setAttribute('d', `M${l(0)}L${l(BRIDGE)}`);
     lit.style.opacity = touch.style.opacity = (1 - lift).toFixed(2);
-    const tilt = between([0.28, 0.1, -0.1, -0.28], string) * (view.lean ?? 1); // cada corda pede uma altura do braço direito
+    const tilt = between(view.slim ? BOW_TILT : [0.28, 0.1, -0.1, -0.28], string); // cada corda pede uma altura do braço direito
     const d = [0, Math.cos(tilt), Math.sin(tilt)];
     const up = [-0.5, -Math.sin(tilt) * 0.87, Math.cos(tilt) * 0.87]; // a vareta fica um pouco tombada para o lado do espelho
     const at = (q, h = 0) => add(add(C, d, (pos - q) * BOW_LEN), up, h + lift * 22); // q: 0 = talão (lado da corda Mi), 1 = ponta; h: altura acima da crina

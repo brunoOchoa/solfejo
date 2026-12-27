@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { projector, mixView, orbitOf, orbitView, clampOrbit, violinSize, fingerX, BOW_VIEW, bowColumn, orbitBow, VIOLIN_VIEWS } from '../src/ui/violin3d.js';
+import { projector, mixView, orbitOf, orbitView, clampOrbit, violinSize, fingerX, BOW_VIEW, bowColumn, orbitBow, BOW_TILT, VIOLIN_VIEWS } from '../src/ui/violin3d.js';
 
 for (const [name, view] of Object.entries(VIOLIN_VIEWS)) {
   const { p, box } = projector(view);
@@ -115,4 +115,20 @@ test('câmera do arco: começar a ajustar não dá salto, e em qualquer ângulo 
 test('ajuste da câmera: as voltas dão a volta e o resto para no limite', () => {
   const same = clampOrbit({ az: 190, el: 200, roll: -190, zoom: 999 });
   assert.equal(same.az, -170); assert.equal(same.roll, 170); assert.ok(same.el < 90 && same.zoom <= 250);
+});
+
+test('arco inteiro: inclina como num violino, mais alto do lado da mão direita na corda Sol, e cabe no quadro nas quatro cordas', () => {
+  const deg = BOW_TILT.map((t) => (t * 180) / Math.PI);
+  assert.ok(deg[0] - deg[3] > 40 && deg[0] - deg[3] < 55); // Sol → Mi
+  for (let i = 1; i < 4; i += 1) assert.ok(deg[i - 1] - deg[i] > 12, 'cada corda tem o seu ângulo');
+  for (const base of [BOW_VIEW, bowColumn(240, 260), bowColumn(240, 180)]) {
+    const { p, box } = projector(base);
+    const seen = BOW_TILT.map((t) => {
+      const end = (l) => p([214, l * Math.cos(t), 14 + l * Math.sin(t)]);
+      for (const l of [-495, 520]) { const [x, y] = end(l); assert.ok(x > 0 && x < box[2] && y > 0 && y < box[3], `${t} ${l}`); }
+      const [a, b] = [end(-400), end(400)];
+      return (Math.atan2(a[1] - b[1], b[0] - a[0]) * 180) / Math.PI;
+    });
+    assert.ok(seen[0] - seen[3] > 28, `na tela: ${seen}`);
+  }
 });
