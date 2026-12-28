@@ -12,6 +12,7 @@ import { Mic } from '../music/mic.js';
 import {
   getCtx, scheduleFreq, stopAll, feedbackTick,
 } from '../music/audio.js';
+import { createTuneDial } from '../ui/tuneDial.js';
 import { createTuneTrail } from '../ui/tuneTrail.js';
 import {
   section, row, toggle, segmented, createDrawer,
@@ -59,7 +60,7 @@ function mountTunerCore(root) {
   let tracker = new HoldTracker({ tolCents: cfg.tol, holdMs: 900, graceMs: 250 });
 
   // ---- microfone -------------------------------------------------------------------------------
-  const graph = createTuneTrail({ height: 110 });
+  const graph = createTuneTrail({ height: 72 });
   const mic = new Mic((frame) => onFrame(frame), prof().mic);
   const btnMic = h('button', { class: 'btn', onclick: () => toggleMic() });
   async function toggleMic() {
@@ -93,14 +94,11 @@ function mountTunerCore(root) {
   const noteEl = h('span', { class: 'nm', text: '—' });
   const octEl = h('sub', { class: 'oc' });
   const subEl = h('div', { class: 'tn-sub' });
-  const needle = h('div', { class: 'needle-bar' });
-  const zone = h('div', { class: 'gauge-zone' });
-  const gauge = h('div', { class: 'gauge', role: 'img', 'aria-label': 'Medidor de afinação, de −50 a +50 cents' }, zone, needle,
-    h('span', { class: 'g-lbl l', text: '♭ grave' }), h('span', { class: 'g-lbl c', text: '0' }), h('span', { class: 'g-lbl r', text: 'aguda ♯' }));
+  const dial = createTuneDial();
   const adviceEl = h('div', { class: 'tn-advice', 'aria-live': 'polite' });
   const holdFill = h('div', { class: 'hold-fill' });
   const hold = h('div', { class: 'hold-bar', role: 'progressbar', 'aria-label': 'Tempo afinada' }, holdFill);
-  const display = h('div', { class: 'tn-display idle' }, h('div', { class: 'tn-note' }, noteEl, octEl), subEl, gauge, graph.el, adviceEl, hold);
+  const display = h('div', { class: 'tn-display idle' }, h('div', { class: 'tn-note' }, noteEl, octEl), subEl, dial.el, graph.el, adviceEl, hold);
   const mainCard = h('section', { class: 'card tn-card' }, chips, display);
 
   const listEl = h('div', { class: 'str-list' });
@@ -248,13 +246,12 @@ function mountTunerCore(root) {
   function paintLive({
     midi, cents, shown, f, heard, progress,
   }) {
-    const c = Math.max(-50, Math.min(50, shown));
-    needle.style.left = `${50 + c}%`;
+    dial.set(shown, fmtHz(f));
     const isTuned = Math.abs(cents) <= cfg.tol;
     if (heard != null) {
       display.className = 'tn-display far';
       setNote(heard);
-      subEl.textContent = `${fmtHz(f)} · isso soa como ${pitchClassName(heard)}${octaveNumber(heard)}`;
+      subEl.textContent = `Isso soa como ${pitchClassName(heard)}${octaveNumber(heard)}`;
       const s = chromatic() ? null : strings().find((x) => x.midi === heard);
       adviceEl.textContent = chromatic()
         ? `Você escolheu ${pitchClassName(midi)}${octaveNumber(midi)}. Toque essa nota, ou toque nela de novo na lista para voltar ao automático.`
@@ -266,14 +263,14 @@ function mountTunerCore(root) {
     const a = advice(cents, cfg.tol, !chromatic());
     display.className = `tn-display ${a.kind}${display.classList.contains('done') ? ' done' : ''}`;
     setNote(midi);
-    subEl.textContent = `${fmtHz(f)} · ${sgn(cents)} cents`;
+    subEl.textContent = `${sgn(cents)} cents`;
     adviceEl.textContent = (!chromatic() && tuned.size === strings().length && isTuned) ? '🎉 Todas as cordas afinadas!' : a.text;
     holdFill.style.width = `${Math.round(progress * 100)}%`;
     holdFill.classList.toggle('in', isTuned);
   }
 
   function paintIdle() {
-    needle.style.left = '50%';
+    dial.set(null, `Lá = ${cfg.refA} Hz`);
     holdFill.style.width = '0%';
     holdFill.classList.remove('in');
     display.className = 'tn-display idle';
@@ -406,6 +403,7 @@ function mountTunerCore(root) {
     mic.detect = prof().mic;
     lastTargetKey = '';
     graph.setTol(cfg.tol);
+    dial.setTol(cfg.tol);
     persist();
     paintTabs();
     buildSettings();
@@ -414,8 +412,6 @@ function mountTunerCore(root) {
     mainCard.classList.toggle('no-chips', !cfg.showChips);
     drawList();
     paintIdle();
-    zone.style.left = `${50 - cfg.tol}%`;
-    zone.style.width = `${2 * cfg.tol}%`;
   }
 
   // ---- teclado -----------------------------------------------------------------------------------
@@ -438,6 +434,7 @@ function mountTunerCore(root) {
     stopPlay();
     mic.stop();
     graph.destroy();
+    dial.destroy();
     clearTimeout(allDoneTimer);
     document.removeEventListener('keydown', onKey);
   };

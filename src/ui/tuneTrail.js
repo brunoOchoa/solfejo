@@ -1,4 +1,4 @@
-// Rastro da afinação (afinador): fica logo abaixo do medidor e usa o mesmo eixo horizontal — o centro é
+// Rastro da afinação (afinador): fica logo abaixo do mostrador e tem os mesmos lados: o centro é
 // "afinada", a esquerda é grave e a direita é aguda. O tempo corre para baixo: a ponta de cima é agora e o
 // rastro vai sumindo em ~3 s. Sem som, não desenha nada além da faixa verde (o espaço fica reservado).
 import { h } from '../dom.js';
