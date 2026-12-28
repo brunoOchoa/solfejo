@@ -1,3 +1,4 @@
+import { createPlayhead } from './playhead.js';
 import { Renderer, Stave, StaveNote, Voice, Formatter, Accidental, Annotation, Barline } from 'vexflow';
 import { drawNameRow } from './nameRow.js';
 import { placeByTime } from './timeLayout.js';
@@ -89,26 +90,15 @@ export function renderMelody(el, { notes, keyN, grades = null, names = true, act
   svg.setAttribute('aria-label', 'Melodia para solfejar');
 
   // barra de posição (no lugar do destaque colorido da nota atual)
-  const NS = 'http://www.w3.org/2000/svg';
-  const ph = document.createElementNS(NS, 'g');
-  ph.setAttribute('class', 'playhead');
-  ph.style.display = 'none';
-  const glow = document.createElementNS(NS, 'rect');
-  glow.setAttribute('class', 'ph-glow'); glow.setAttribute('width', '22'); glow.setAttribute('x', '-11'); glow.setAttribute('rx', '11');
-  const bar = document.createElementNS(NS, 'rect');
-  bar.setAttribute('class', 'ph-bar'); bar.setAttribute('width', '2.5'); bar.setAttribute('x', '-1.25'); bar.setAttribute('rx', '1.25');
-  ph.append(glow, bar);
-  svg.appendChild(ph);
+  const ph = createPlayhead(svg, width, rows * ROW_H + 20);
   el.__playhead = (i, frac) => {
     const x0 = xs[i];
     const box = boxes[rowOfNote[i]];
-    if (x0 == null || !box) { ph.style.display = 'none'; return; }
+    if (x0 == null || !box) { ph.hide(); return; }
     const nx = rowOfNote[i + 1] === rowOfNote[i] ? xs[i + 1] : null;
     const x1 = nx ?? Math.min(box.end, x0 + 30);
     const x = x0 + Math.max(0, Math.min(1, frac)) * (x1 - x0);
-    ph.style.display = '';
-    ph.setAttribute('transform', `translate(${x.toFixed(1)},0)`);
-    for (const r of [bar, glow]) { r.setAttribute('y', box.top); r.setAttribute('height', box.bottom - box.top); }
+    ph.move(x, box);
   };
   if (active >= 0) el.__playhead(active, 0);
 }

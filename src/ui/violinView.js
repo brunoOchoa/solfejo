@@ -3,7 +3,6 @@
 import { h } from '../dom.js';
 import { isLite } from '../perf.js';
 import { createCameraPanel, iconLabel } from './cameraPanel.js';
-import { VIOLIN_STRINGS } from '../music/fingering.js';
 import { BOW_VIEW, bowColumn, createViolinScene, orbitBow, orbitOf, sv, VIOLIN_VIEWS } from './violin3d.js';
 
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -94,16 +93,10 @@ export function createViolinView({ board, cfg, persist, marks = false, onChange,
   const strip = h('div', { class: 'bow-strip' }, h('div', { class: 'strip-bar' }, bowPanel.zoom, bowPanel.btn), bowDraw, bowPanel.box);
   function aimBow(cam = bowCam()) { bowScene.aim(orbitBow(bowBase(), cam)); frame(); if (lastPose) bowScene.setBow(lastPose); }
   new ResizeObserver(() => { const t = strip.offsetHeight - BAR; if (asColumn && t > 60 && Math.abs(t - tall0) > 4) { tall0 = t; aimBow(); if (!bowCam()) bowPanel.paint(); } }).observe(strip);
-  // nomes das cordas num canto fixo: acende a que está tocando
-  const tags = VIOLIN_STRINGS.names.map((name) => h('span', { text: name }));
-  board.el.querySelector('.fb-stack').append(h('div', { class: 'string-tags', 'aria-hidden': 'true' }, tags));
   if (bowCam()) aimBow();
   bowPanel.setCustom(!!bowCam());
-  let lit = -1;
   board.followBow((pose) => {
     if (!strip.hidden) bowScene.setBow(pose); // também enquanto a faixa se fecha
-    const n = Math.round(pose.string);
-    if (n !== lit) { lit = n; tags.forEach((t, i) => t.classList.toggle('on', i === n)); }
     lastPose = pose;
   });
 

@@ -83,7 +83,8 @@ nav a.active { color: var(--brand-ink); background: transparent; }
 
 /* ---- efeitos de recompensa (fx.js) ---- */
 .fx-layer { position: fixed; inset: 0; z-index: 90; pointer-events: none; overflow: hidden; }
-.fx-p { position: absolute; border-radius: 50%; box-shadow: 0 0 10px currentColor; will-change: transform, opacity; }
+.fx-dots { position: absolute; will-change: transform; }
+.fx-ring { position: absolute; box-sizing: border-box; border: 3px solid; border-radius: var(--r-lg); opacity: 0; will-change: transform, opacity; }
 .fx-pop { position: absolute; font: 800 1.25rem var(--font-display); white-space: nowrap; text-shadow: 0 2px 14px #0009; will-change: transform, opacity; }
 .hud-chip.combo { color: var(--brand-2); border-color: color-mix(in srgb, var(--brand-2) 55%, var(--line)); animation: combo-pop .35s var(--ease-spring); }
 .hud-chip.combo[hidden] { display: none; }

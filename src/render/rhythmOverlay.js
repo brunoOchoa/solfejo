@@ -1,4 +1,6 @@
 // Camada animada sobre a partitura rítmica: guias de tempo, linha de reprodução e marcadores de acerto.
+import { createPlayhead } from './playhead.js';
+
 const NS = 'http://www.w3.org/2000/svg';
 const COLORS = { perfect: '#22c55e', good: '#65a30d', ok: '#f59e0b', miss: '#f43f5e', listen: '#5ad6ff', extra: '#f43f5e' };
 
@@ -58,15 +60,10 @@ export function createOverlay(svg, layout, { showBeats = true, showMs = true } =
     }
   }
 
-  // mesma barra elegante das outras pautas: fina, translúcida, com brilho suave na cor do tema
-  const glowLine = node('line', { 'stroke-width': 18, 'stroke-linecap': 'round', visibility: 'hidden', opacity: 0.14 });
-  glowLine.style.stroke = 'var(--brand)';
-  glowLine.style.filter = 'blur(5px)';
-  const playhead = node('line', {
-    'stroke-width': 2.5, 'stroke-linecap': 'round', visibility: 'hidden', opacity: 0.55,
-  });
-  playhead.style.stroke = 'var(--brand)';
-  g.append(glowLine, playhead);
+  // a mesma barra das outras pautas, numa camada própria
+  const { width, height } = svg.viewBox.baseVal;
+  const ph = createPlayhead(svg, width, height);
+  const boxes = new Map(layout.rowLineY.map((y) => [y, { top: y - 46, bottom: y + 56 }]));
 
   const markers = layout.onsets.map((o) => {
     const y = layout.rowLineY[o.row] + 36;
@@ -86,19 +83,9 @@ export function createOverlay(svg, layout, { showBeats = true, showMs = true } =
   return {
     /** u em ticks (ou null para esconder). */
     setPlayhead(u) {
-      if (u === null) {
-        playhead.setAttribute('visibility', 'hidden');
-        glowLine.setAttribute('visibility', 'hidden');
-        return;
-      }
+      if (u === null) { ph.hide(); return; }
       const p = posAt(u);
-      for (const l of [playhead, glowLine]) {
-        l.setAttribute('x1', p.x);
-        l.setAttribute('x2', p.x);
-        l.setAttribute('y1', p.lineY - 46);
-        l.setAttribute('y2', p.lineY + 56);
-        l.setAttribute('visibility', 'visible');
-      }
+      ph.move(p.x, boxes.get(p.lineY));
     },
     /** Marca uma nota esperada: grade perfect|good|ok|miss, delta em ms (tap − esperado). */
     markOnset(i, grade, delta = null) {

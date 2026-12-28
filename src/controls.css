@@ -78,10 +78,19 @@ html.lite .btn.primary, html.lite .btn.act-stop { box-shadow: none; }
 .loop-sum[hidden] { display: none; }
 .loop-sum button { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
 .loop-sum button:hover { background: color-mix(in srgb, var(--brand) 20%, transparent); }
-.passes { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
-.pass { display: inline-flex; align-items: baseline; gap: 5px; padding: 3px 11px; border-radius: var(--r-pill); background: var(--card-2); border: 1px solid var(--line); font-size: .85rem; }
-.pass small { color: var(--muted); }
-.pass.best { border-color: var(--ok); }
-.pass.best b { color: var(--ok); }
+.lr-cols { display: flex; align-items: flex-end; gap: 4px; margin: 8px 0; overflow-x: auto; scrollbar-width: none; }
+.lr-all { flex: none; min-height: 34px; margin-right: 8px; padding: 4px 14px; font-size: .82rem; }
+.lr-all[aria-pressed='true'] { border-color: var(--brand); background: var(--brand-soft); }
+.lr-col { flex: 0 0 auto; display: grid; justify-items: center; gap: 2px; min-width: 40px; margin: 0; padding: 4px 4px 3px; border: 1px solid transparent; border-radius: var(--r-sm); background: none; color: var(--ink); font: inherit; cursor: pointer; transition: background var(--dur-base), border-color var(--dur-base); }
+.lr-col:hover { background: var(--brand-soft); }
+.lr-col[aria-pressed='true'] { border-color: var(--brand); background: var(--brand-soft); }
+.lr-plot { display: grid; align-content: end; justify-items: center; gap: 2px; height: 64px; }
+.lr-plot b { font: 600 .74rem var(--font-num); color: var(--muted); }
+.lr-plot i { display: block; width: 18px; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--brand) 45%, var(--card)); }
+.lr-col.best .lr-plot i { background: var(--brand); }
+.lr-col.best .lr-plot b { color: var(--ink); font-weight: 800; }
+.lr-col small { font-size: .7rem; color: var(--muted); }
+.lr-weak { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; font-size: .88rem; }
+.lr-note { padding: 3px 11px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--card-2); font-size: .82rem; }
 @media (min-width: 761px) { .ps-more.open ~ .loop-sum { display: none; } }
 @media (max-width: 760px) { .loop-sum { flex: none; align-self: center; white-space: nowrap; } }

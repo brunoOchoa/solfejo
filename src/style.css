@@ -163,10 +163,12 @@ input[type=checkbox] { width: 22px; height: 22px; }
 .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 14px; border-radius: var(--r-pill); font-size: .85rem; font-weight: 700; background: var(--bg); border: 1px solid var(--line); color: var(--muted); }
 .pill[hidden], .tb-name[hidden] { display: none; }
 .pill.listen, .pill.count { color: var(--brand-2); border-color: color-mix(in srgb, var(--brand) 33%, transparent); }
-.pill.sing { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); animation: pulse 1.4s ease-in-out infinite; }
+.pill.sing { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+.pill.sing { position: relative; }
+.pill.sing::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; box-shadow: 0 0 0 5px color-mix(in srgb, var(--ok) 13%, transparent); opacity: 0; pointer-events: none; animation: ring 1.4s ease-in-out infinite; }
 .pill.ok { background: var(--ok); color: #fff; border-color: var(--ok); }
-@keyframes pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--ok) 13%, transparent); } }
-@media (prefers-reduced-motion: reduce) { .pill.sing { animation: none; } }
+@keyframes ring { 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .pill.sing::after { animation: none; } }
 
 .dots { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; min-height: 14px; }
 .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--line); }
@@ -217,11 +219,12 @@ html.lite .seg-pill { transition: none; box-shadow: none; }
 .rd-tool { display: flex; width: fit-content; margin: 4px auto 10px; }
 
 /* barra de posição sobre a pauta: acompanha o tempo, no lugar do destaque azul da nota */
-.staff svg .playhead { pointer-events: none; }
-.staff svg .playhead .ph-bar { fill: var(--brand); opacity: .55; }
-.staff svg .playhead .ph-glow { fill: var(--brand); opacity: .14; filter: blur(5px); }
-.staff svg .playhead.glide { transition: transform .16s ease-out; }
-@media (prefers-reduced-motion: reduce) { .staff svg .playhead.glide { transition: none; } }
+.sheet { position: relative; width: 100%; }
+.ph-track { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.playhead { position: absolute; left: 0; width: 100%; will-change: transform; }
+.ph-bar { position: absolute; top: 0; bottom: 0; left: 0; transform: translateX(-50%); background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--brand) 16%, transparent) 44%, color-mix(in srgb, var(--brand) 60%, transparent) 44% 56%, color-mix(in srgb, var(--brand) 16%, transparent) 56%, transparent); }
+.playhead.glide { transition: transform .16s ease-out; }
+@media (prefers-reduced-motion: reduce) { .playhead.glide { transition: none; } }
 
 /* Leitura de notas: a pauta usa a largura do cartão (era uma caixa pequena no meio) */
 .staff.paper.reading-staff { max-width: 760px; width: 100%; padding: 8px 0; }

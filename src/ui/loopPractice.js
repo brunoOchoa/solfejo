@@ -72,12 +72,3 @@ export function createLoopSummary(onClear) {
     },
   };
 }
-
-/** uma ficha por volta, com a nota dela; a melhor em destaque */
-export function passesRow(scores) {
-  if (scores.length < 2) return null;
-  const best = Math.max(...scores);
-  const first = Math.max(0, scores.length - 12); // sem parar: só as últimas
-  return h('div', { class: 'passes', role: 'list', 'aria-label': 'Resultado de cada volta' }, ...scores.slice(first).map((s, i) => h('span', { role: 'listitem', class: `pass${s === best ? ' best' : ''}` }, h('small', { text: `${first + i + 1}ª` }), h('b', { text: `${Math.round(s * 100)}%` }))));
-}
-export const average = (list) => list.reduce((a, b) => a + b, 0) / (list.length || 1);

@@ -1,3 +1,5 @@
+import { paintNote } from './paintNote.js';
+import { createPlayhead } from './playhead.js';
 import {
   Renderer, Stave, StaveNote, Voice, Formatter, Accidental, Annotation, Beam, Fraction, Barline,
 } from 'vexflow';
@@ -41,6 +43,9 @@ export function exerciseRows(count, figure, width, names) {
 export function renderExercise(el, {
   notes, keyN, clef = 'treble', figure = 'q', grades = null, active = -1, names = true, labels = null, big = false, zoom = 1, firstBar = 0, repeat = false,
 }) {
+  // durante a prática só mudam as cores, os rótulos e a posição: se a pauta é a mesma, ela é repintada sem ser desenhada de novo
+  const same = JSON.stringify([notes.map(vexKey), keyN, clef, figure, names, !!labels, zoom, firstBar, repeat, el.clientWidth]);
+  if (el.__marks?.key === same && el.__marks.svg.isConnected) { el.__marks.paint(grades, labels, active); return; }
   el.innerHTML = '';
   const keySig = vexKeySignature(keyN);
   const perMeasure = Math.round(4 / FIGURE_BEATS[figure]);
@@ -70,6 +75,7 @@ export function renderExercise(el, {
 
   let idx = 0;
   const xs = [];
+  const noteEls = [];
   const rowOfNote = [];
   const boxes = [];
   let noteStart0 = null;
@@ -98,11 +104,6 @@ export function renderExercise(el, {
     pending = [];
     const vexNotes = group.map((pitch) => {
       const n = new StaveNote({ keys: [vexKey(pitch)], duration: figure, clef });
-      const color = grades && grades[idx] ? COLORS[grades[idx]] : null;
-      if (color) {
-        n.setStyle({ fillStyle: color, strokeStyle: color });
-        n.setKeyStyle(0, { fillStyle: color, strokeStyle: color }); // cabeça da nota
-      }
       pending.push({ pitch, i: idx });
       idx++;
       return n;
@@ -118,7 +119,7 @@ export function renderExercise(el, {
     vexNotes.forEach((n) => {
       let cx = null;
       try { cx = (n.getNoteHeadBeginX() + n.getNoteHeadEndX()) / 2; } catch { /* sem posição */ }
-      xs.push(cx); rowOfNote.push(row);
+      xs.push(cx); rowOfNote.push(row); noteEls.push(n.getSVGElement?.() ?? null);
     });
     vexNotes.forEach((n, k) => {
       const p = pending[k];
@@ -129,22 +130,11 @@ export function renderExercise(el, {
     boxes[row] = { top: stave.getYForLine(0) - 16, bottom: stave.getYForLine(4) + 16, end: x + staveW - 6 };
   });
 
+  const labelBase = [];
   rowItems.forEach((items, r) => {
     if (!items) return;
-    const sv = el.querySelector('svg');
     const bottom = boxes[r].bottom - 16;
-    const base = names ? drawNameRow(sv, items.map((i) => ({ x: i.x, headY: i.headY, text: noteName(i.pitch) })), bottom) : bottom + 36;
-    const lbs = items.filter((i) => labels?.[i.i]).map((i) => ({ x: i.x, headY: i.headY, text: labels[i.i] }));
-    if (lbs.length) drawNameRow(sv, lbs, bottom, { size: 10, family: 'JetBrains Mono, monospace', weight: '700', minBaseline: names ? base + 15 : base });
-  });
-
-  // rótulos de resultado: a regra de CSS da pauta pinta todo texto da cor da tinta; aqui recolorimos pelo símbolo
-  const LABEL_COLOR = {
-    '✓': COLORS.perfect, '~': COLORS.ok, '✗': COLORS.wrong, '≈': COLORS.tune,
-  };
-  el.querySelectorAll('svg text').forEach((t) => {
-    const c = LABEL_COLOR[t.textContent?.[0]];
-    if (c && t.textContent.length > 1) { t.style.fill = c; t.style.fontWeight = '700'; }
+    labelBase[r] = names ? drawNameRow(el.querySelector('svg'), items.map((i) => ({ x: i.x, headY: i.headY, text: noteName(i.pitch) })), bottom) + 15 : bottom + 36;
   });
 
   el.style.removeProperty('width'); // o VexFlow fixa a largura do contêiner em px; o SVG escala por viewBox
@@ -159,30 +149,36 @@ export function renderExercise(el, {
   svg.setAttribute('aria-label', 'Partitura do exercício');
 
   // barra de posição (no lugar do destaque colorido da nota atual)
-  const NS = 'http://www.w3.org/2000/svg';
-  const ph = document.createElementNS(NS, 'g');
-  ph.setAttribute('class', 'playhead');
-  ph.style.display = 'none';
-  const glow = document.createElementNS(NS, 'rect');
-  glow.setAttribute('class', 'ph-glow'); glow.setAttribute('width', '22'); glow.setAttribute('x', '-11'); glow.setAttribute('rx', '11');
-  const bar = document.createElementNS(NS, 'rect');
-  bar.setAttribute('class', 'ph-bar'); bar.setAttribute('width', '2.5'); bar.setAttribute('x', '-1.25'); bar.setAttribute('rx', '1.25');
-  ph.append(glow, bar);
-  svg.appendChild(ph);
+  const ph = createPlayhead(svg, width, height);
   const easeBeat = (f) => Math.max(0, Math.min(1, f)); // movimento contínuo, sem parar sobre a nota
   el.__playhead = (i, frac, wait) => {
     const x0 = xs[i];
     const box = boxes[rowOfNote[i]];
-    if (x0 == null || !box) { ph.style.display = 'none'; return; }
+    if (x0 == null || !box) { ph.hide(); return; }
     const nx = rowOfNote[i + 1] === rowOfNote[i] ? xs[i + 1] : null;
     const x1 = nx ?? Math.min(box.end, x0 + 30);
     const x = x0 + easeBeat(frac) * (x1 - x0);
-    ph.classList.toggle('wait', !!wait);
-    ph.style.display = '';
-    ph.setAttribute('transform', `translate(${x.toFixed(1)},0)`);
-    for (const r of [bar, glow]) { r.setAttribute('y', box.top); r.setAttribute('height', box.bottom - box.top); }
+    ph.move(x, box, { wait: !!wait });
   };
-  if (active >= 0) el.__playhead(active, 0);
+  // rótulos de resultado: a regra de CSS da pauta pinta todo texto da cor da tinta; a cor deles vem do símbolo
+  const LABEL_COLOR = { '✓': COLORS.perfect, '~': COLORS.ok, '✗': COLORS.wrong, '≈': COLORS.tune };
+  let written = '';
+  const paint = (g, l, at) => {
+    noteEls.forEach((n, i) => paintNote(n, g?.[i] ? COLORS[g[i]] : null));
+    const text = JSON.stringify(l ?? []);
+    if (text !== written) {
+      written = text;
+      svg.querySelectorAll('.res-nota').forEach((t) => t.remove());
+      rowItems.forEach((items, r) => {
+        const lbs = (items ?? []).filter((i) => l?.[i.i]).map((i) => ({ x: i.x, headY: i.headY, text: l[i.i] }));
+        if (lbs.length) drawNameRow(svg, lbs, boxes[r].bottom - 16, { size: 10, family: 'JetBrains Mono, monospace', weight: '700', minBaseline: labelBase[r], cls: 'res-nota' });
+      });
+      svg.querySelectorAll('.res-nota').forEach((t) => { t.style.fill = LABEL_COLOR[t.textContent[0]] ?? ''; });
+    }
+    if (at >= 0) el.__playhead(at, 0); else ph.hide();
+  };
+  el.__marks = { key: same, svg, paint };
+  paint(grades, labels, active);
 }
 
 /** Move a barra de posição da pauta já desenhada: nota `i` e fração (0–1) percorrida dela. */

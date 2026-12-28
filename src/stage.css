@@ -28,6 +28,9 @@ main:has(.pl) .tn-body, main:has(.pl) .rd-body { min-width: 0; }
 /* desenho que ocupa todo o espaço livre, na proporção dele */
 .pl-stage > .staff.pl-fit { position: relative; margin: 0; flex: 1 1 0; min-height: 190px; width: 100%; max-width: none; box-sizing: border-box; padding: 0; }
 .pl-stage .pl-fit > svg { position: absolute; inset: 0; margin: auto !important; width: min(96%, var(--fit-w, 1000px)) !important; height: 94% !important; max-width: none !important; max-height: none; }
+/* com barra de posição, quem se encaixa é a folha (desenho + barra), na proporção exata do desenho */
+.pl-stage .pl-fit:has(> .sheet) { container-type: size; }
+.pl-stage .pl-fit > .sheet { position: absolute; inset: 0; margin: auto; width: min(96cqw, var(--fit-w, 1000px), 94cqh * var(--ratio)); height: fit-content; aspect-ratio: var(--ratio); }
 
 @media (min-width: 761px) {
   .pl { grid-template-columns: 256px minmax(0, 1fr); gap: 14px; height: calc(100dvh - var(--hud-h) - 28px); min-height: 440px; }

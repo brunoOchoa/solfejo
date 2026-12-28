@@ -27,6 +27,7 @@ import { planBowing, bowPose } from '../music/bowing.js';
 import { placeNote } from '../music/fingering.js';
 import { spellMap } from '../music/fingering.js';
 import { createTargetBadge, createDots } from '../ui/targetBadge.js';
+import { createLoopReport, loopSession } from '../ui/loopReport.js';
 import { load, save, recordSession } from '../storage.js';
 import { swap } from '../ui/motion.js';
 import { hit } from '../ui/fx.js';
@@ -46,7 +47,7 @@ import { mountSong, SONG_DEFAULTS } from './songPractice.js';
 import { createPracticeStage, iconButton, narrow, staffOnlyButton } from '../ui/practiceStage.js';
 import { labelled, setLabel, setMicLabel } from '../ui/stage.js';
 import {
-  average, clampRange, createLoopSummary, createRangeField, hasNext, loopField, loopTotal, passLabel, passesRow, rangeText,
+  clampRange, createLoopSummary, createRangeField, hasNext, loopField, loopTotal, passLabel, rangeText,
 } from '../ui/loopPractice.js';
 
 const DEFAULTS = {
@@ -518,6 +519,7 @@ function mountNotes(root, { remount }) {
 
   /** Opções de desenho da pauta com o resultado do último exercício (cores + rótulos). */
   function finishedOpts() {
+    if (finished?.marks) return finished.marks; // repetição: o resumo ou a volta escolhida
     if (finished?.ev) {
       const dense = cfg.figure === '8' || cfg.figure === '16';
       return { grades: finished.ev.results.map(gradeOf), labels: finished.ev.results.map((x) => resultLabel(x, dense)) };
@@ -539,8 +541,30 @@ function mountNotes(root, { remount }) {
 
   // ---- voltas (repetir) ------------------------------------------------------------------
   const passSub = () => { const t = run && passLabel(cfg, run.pass ?? 1); return t ? ` · ${t}` : ''; };
-  /** resultado das voltas numa sessão só: a média das notas e a soma do que foi tocado */
-  const sessionOf = (passes, one) => (passes.length < 2 ? one : { score: average(passes.map((p) => p.score)), total: passes.length * one.total });
+  const asMap = (grades) => Object.fromEntries(grades.map((g, i) => [i, g]));
+  /** resultado de uma repetição: todas as voltas juntas. Cada volta traz score, grades e labels (um por nota). */
+  function presentLoop(passes, kind, words, extra = []) {
+    finished = { mode: kind };
+    const per = ex.notes.length / (ex.range[1] - ex.range[0] + 1);
+    const notes = ex.notes.map((p, i) => ({ idx: i, name: noteName(p), bar: ex.range[0] + Math.floor(i / per + 1e-9) }));
+    const report = createLoopReport({
+      passes: passes.map((p) => ({ score: p.score, grades: asMap(p.grades) })), notes, words, extra: extra.filter(Boolean),
+      show(k, rates) {
+        const sign = { perfect: '✓', ok: '~', wrong: '✗' };
+        finished.marks = k == null
+          ? { grades: rates.map((r) => r.grade), labels: rates.map((r) => `${sign[r.grade]} ${r.hits}/${r.of}`) }
+          : { grades: passes[k].grades, labels: passes[k].labels };
+        draw(finished.marks);
+      },
+    });
+    resultBox.replaceChildren(...report.el);
+    report.open();
+    status.textContent = `${ex.name}: ${report.pct}% em ${passes.length} voltas`;
+    celebrate(report.scoreEl, report.pct);
+    recordSession({
+      mode: 'instrument', kind, instr: cfg.instr, ...loopSession(passes, notes.length), scale: ex.name, pattern: cfg.pattern, ...(kind === 'timed' ? { bpm: cfg.bpm, figure: cfg.figure } : {}),
+    });
+  }
   /** Parar no meio de uma repetição: as voltas completas valem; a que ficou pela metade é descartada. */
   function halt() {
     const r = run;
@@ -722,7 +746,11 @@ function mountNotes(root, { remount }) {
     presentFree(r.passes);
   }
   function presentFree(passes) {
-    const r = passes.at(-1);
+    if (passes.length > 1) {
+      presentLoop(passes.map((p) => ({ score: p.score, grades: p.items.map((x) => x.grade), labels: p.items.map(freeLabel) })), 'free', { perfect: 'de primeira', ok: 'depois de errar', none: 'puladas' });
+      return;
+    }
+    const r = passes[0];
     finished = { mode: 'free', items: r.items };
     const n = ex.notes.length;
     const done = r.items.filter((x) => !x.skipped);
@@ -734,12 +762,11 @@ function mountNotes(root, { remount }) {
     resultBox.replaceChildren(
       h('div', { class: 'score-row' }, scoreEl,
         h('p', { text: `de primeira · ${r.mistakes} nota${r.mistakes === 1 ? '' : 's'} errada${r.mistakes === 1 ? '' : 's'} no caminho · ${avg}s por nota` })),
-      ...[passesRow(passes.map((p) => p.score))].filter(Boolean),
       h('p', { class: 'hint', text: 'Sob cada nota: ✓ de primeira (tempo gasto) · ~ errou antes de acertar (tentativas erradas) · ✗ pulou.' }),
     );
     celebrate(scoreEl, pct);
     recordSession({
-      mode: 'instrument', kind: 'free', instr: cfg.instr, ...sessionOf(passes, { score: r.hits / n, total: n }), hits: passes.reduce((k, p) => k + p.hits, 0), scale: ex.name, pattern: cfg.pattern,
+      mode: 'instrument', kind: 'free', instr: cfg.instr, score: r.hits / n, total: n, hits: r.hits, scale: ex.name, pattern: cfg.pattern,
     });
   }
 
@@ -1040,16 +1067,32 @@ function mountNotes(root, { remount }) {
     r.passes.push({ score: ev.score, ev });
     presentTimed(r.passes);
   }
+  /** atraso (ou adianto) sempre igual: oferece compensar */
+  function latencyBox(ev) {
+    const med = ev.medianDelta;
+    if (ev.matched < 4 || Math.abs(med) < 25) return null;
+    return h('div', { class: 'calib-box' },
+      h('p', { class: 'hint', text: 'Se você sempre erra para o mesmo lado, pode ser o atraso do microfone/áudio do seu equipamento, não o seu tempo.' }),
+      h('button', { class: 'btn', onclick: () => {
+        update({ offset: Math.max(-100, Math.min(400, round5(cfg.offset + med))) }, false);
+        resultBox.querySelector('.calib-box')?.replaceChildren(h('p', { class: 'hint', text: `✓ Ajuste de ${cfg.offset} ms aplicado. Tente de novo.` }));
+      } }, `⚙ Compensar ${Math.round(Math.abs(med))} ms (${med > 0 ? 'você atrasa' : 'você adianta'})`),
+    );
+  }
   function presentTimed(passes) {
     const { ev } = passes.at(-1);
-    finished = { mode: 'timed', ev };
     setFeedback(['', '']);
-    draw({ grades: ev.results.map(gradeOf), labels: ev.results.map((x) => resultLabel(x, cfg.figure === '8' || cfg.figure === '16')) });
+    const dense = cfg.figure === '8' || cfg.figure === '16';
+    if (passes.length > 1) {
+      presentLoop(passes.map((p) => ({ score: p.score, grades: p.ev.results.map(gradeOf), labels: p.ev.results.map((x) => resultLabel(x, dense)) })), 'timed', { perfect: 'no tempo', ok: 'fora do tempo', tune: 'desafinadas', miss: 'outra nota', none: 'sem nota' }, [latencyBox(ev)]);
+      return;
+    }
+    finished = { mode: 'timed', ev };
+    draw({ grades: ev.results.map(gradeOf), labels: ev.results.map((x) => resultLabel(x, dense)) });
     const pct = Math.round(ev.score * 100);
     status.textContent = `${ex.name}: ${pct}%`;
 
     const med = ev.medianDelta;
-    const consistentTiming = ev.matched >= 4 && Math.abs(med) >= 25;
     const cents = ev.meanCents;
     const sm = summarizeTimed(ev);
     const scoreEl = h('div', { class: 'big-score', text: '0%' });
@@ -1071,7 +1114,6 @@ function mountNotes(root, { remount }) {
       h('div', { class: 'score-row' }, scoreEl,
         h('p', { class: 'score-sub' }, h('b', { text: `${sm.rightNotes} de ${sm.total}` }), ` ${pl(sm.rightNotes, 'nota certa', 'notas certas')}`,
           h('br'), h('span', { text: `${sm.onTime} no tempo` }))),
-      passesRow(passes.map((p) => p.score)),
       h('div', { class: 'stack-bar', role: 'img', 'aria-label': 'Distribuição do resultado' }, cats.map((c) => h('span', {
         class: `seg ${c.cls}`, style: `flex:${c.n}`, title: `${c.n} ${c.text}`,
       }))),
@@ -1082,20 +1124,12 @@ function mountNotes(root, { remount }) {
           ' sem nota na pauta: repetição, ruído ou nota fora do tempo.')
         : null,
       h('div', { class: 'tiles' }, [timeTile, tuneTile].map(([k, ic, name, val]) => h('div', { class: `tile ${k}` }, h('span', { class: 't-ic', text: ic }), h('small', { text: name }), h('b', { text: val })))),
-      consistentTiming
-        ? h('div', { class: 'calib-box' },
-          h('p', { class: 'hint', text: 'Se você sempre erra para o mesmo lado, pode ser o atraso do microfone/áudio do seu equipamento, não o seu tempo.' }),
-          h('button', { class: 'btn', onclick: () => {
-            update({ offset: Math.max(-100, Math.min(400, round5(cfg.offset + med))) }, false);
-            resultBox.querySelector('.calib-box')?.replaceChildren(h('p', { class: 'hint', text: `✓ Ajuste de ${cfg.offset} ms aplicado. Tente de novo.` }));
-          } }, `⚙ Compensar ${Math.round(Math.abs(med))} ms (${med > 0 ? 'você atrasa' : 'você adianta'})`),
-        )
-        : null,
+      latencyBox(ev),
       h('p', { class: 'hint', text: 'Sob cada nota: ✓ no tempo · ~ fora do tempo · ≈ desafinada (cents) · ✗ outra nota ou nada. Em ms: − adiantou, + atrasou.' }),
     );
     celebrate(scoreEl, pct);
     recordSession({
-      mode: 'instrument', kind: 'timed', instr: cfg.instr, ...sessionOf(passes, { score: ev.score, total: ex.notes.length }), scale: ex.name, pattern: cfg.pattern, bpm: cfg.bpm, figure: cfg.figure,
+      mode: 'instrument', kind: 'timed', instr: cfg.instr, score: ev.score, total: ex.notes.length, scale: ex.name, pattern: cfg.pattern, bpm: cfg.bpm, figure: cfg.figure,
     });
   }
 
@@ -1228,6 +1262,13 @@ function mountNotes(root, { remount }) {
     setRunning(false);
     badge.set();
     setFeedback(['', '']);
+    graph.setNext(null);
+    if (r.passes.length > 1) {
+      const all = r.passes.map((p) => { const { results } = openAlign(p.onsets); return { score: p.score, grades: results.map((x) => OPEN_GRADE[x.status]), labels: results.map(openLabel) }; });
+      graph.freeze();
+      presentLoop(all, 'open', { perfect: 'certas e afinadas', tune: 'desafinadas', miss: 'outra nota', none: 'não tocadas' });
+      return;
+    }
     const al = openAlign(r.onsets);
     const n = ex.notes.length;
     const count = (s) => al.results.filter((x) => x.status === s).length;
@@ -1236,7 +1277,6 @@ function mountNotes(root, { remount }) {
     const wrong = count('wrong');
     const miss = count('miss');
     finished = { mode: 'open', al };
-    graph.setNext(null);
     draw({ grades: al.results.map((x) => OPEN_GRADE[x.status]), labels: al.results.map(openLabel) });
     graph.setMarkers(openMarkers(r.onsets, al));
     graph.setConfig({ back: Math.min(60000, Math.max(14000, performance.now() - r.startedAt + 1500)) });
@@ -1263,7 +1303,6 @@ function mountNotes(root, { remount }) {
     fill(resultBox,
       h('div', { class: 'score-row' }, scoreEl,
         h('p', { class: 'score-sub' }, h('b', { text: verdict }), h('br'), h('span', { text: `${ok + tune} de ${n} ${pl(ok + tune, 'nota tocada', 'notas tocadas')}` }))),
-      passesRow(r.passes.map((p) => p.score)),
       h('div', { class: 'stack-bar', role: 'img', 'aria-label': 'Distribuição do resultado' }, cats.map((c) => h('span', { class: `seg ${c.cls}`, style: `flex:${c.n}`, title: `${c.n} ${c.text}` }))),
       h('div', { class: 'legend' }, cats.map((c) => h('span', { class: `lg ${c.cls}`, title: c.tip }, h('i', { text: c.icon }), h('b', { text: c.n }), ` ${c.text}`))),
       al.extras
@@ -1276,7 +1315,7 @@ function mountNotes(root, { remount }) {
     );
     celebrate(scoreEl, pct);
     recordSession({
-      mode: 'instrument', kind: 'open', instr: cfg.instr, ...sessionOf(r.passes, { score, total: n }), hits: ok, scale: ex.name, pattern: cfg.pattern,
+      mode: 'instrument', kind: 'open', instr: cfg.instr, score, total: n, hits: ok, scale: ex.name, pattern: cfg.pattern,
     });
   }
 

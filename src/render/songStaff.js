@@ -1,4 +1,6 @@
 // Pauta de uma música inteira: vários compassos por linha, durações variadas, pausas, ligação de colcheias, dedilhado e nomes das notas.
+import { paintNote } from './paintNote.js';
+import { createPlayhead } from './playhead.js';
 import {
   Renderer, Stave, StaveNote, Voice, Formatter, Accidental, Beam, Fraction, Dot, Barline, GhostNote, Tuplet,
 } from 'vexflow';
@@ -262,30 +264,10 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
   svg.setAttribute('aria-label', `Partitura de ${song.title}`);
 
   // colorir uma nota sem redesenhar a pauta (redesenhar a cada nota pesa e zera a rolagem)
-  const paint = (idx, color) => {
-    const g = noteEls.get(idx);
-    if (!g) return;
-    // no VexFlow 5 a cabeça é um glifo de texto e a haste é um retângulo; os dedos e nomes (anotações) ficam como estão
-    const parts = [g.querySelector(':scope > .vf-notehead > text'), g.querySelector(':scope > rect'), ...g.querySelectorAll(':scope > .vf-flag text')];
-    parts.forEach((p) => {
-      if (!p) return;
-      if (color) { p.style.fill = color; if (p.tagName !== 'text') p.style.stroke = color; } else { p.style.removeProperty('fill'); p.style.removeProperty('stroke'); }
-    });
-  };
+  const paint = (idx, color) => paintNote(noteEls.get(idx), color);
   // destaque da nota atual: cor viva (azul, que não se confunde com as cores de acerto)
   // barra de posição: fina, com brilho suave, desliza sobre a pauta acompanhando o tempo
-  const NS = 'http://www.w3.org/2000/svg';
-  const ph = document.createElementNS(NS, 'g');
-  ph.setAttribute('class', 'playhead');
-  ph.style.display = 'none';
-  const phGlow = document.createElementNS(NS, 'rect');
-  phGlow.setAttribute('class', 'ph-glow');
-  const phBar = document.createElementNS(NS, 'rect');
-  phBar.setAttribute('class', 'ph-bar');
-  phBar.setAttribute('width', '2.5'); phBar.setAttribute('x', '-1.25'); phBar.setAttribute('rx', '1.25');
-  phGlow.setAttribute('width', '22'); phGlow.setAttribute('x', '-11'); phGlow.setAttribute('rx', '11');
-  ph.append(phGlow, phBar);
-  svg.appendChild(ph);
+  const ph = createPlayhead(svg, width, height);
   const easeBeat = (f) => Math.max(0, Math.min(1, f)); // movimento contínuo, sem parar sobre a nota
   const place = (idx, frac, glide, wait) => {
     const row = rowOfIdx.get(idx);
@@ -295,15 +277,12 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
     const nx = rowOfIdx.get(idx + 1) === row ? xOf.get(idx + 1) : null;
     const x1 = nx ?? Math.min(box.end, x0 + 30);
     const x = x0 + (glide ? Math.max(0, Math.min(1, frac)) : easeBeat(frac)) * (x1 - x0);
-    ph.classList.toggle('glide', !!glide);
-    ph.classList.toggle('wait', !!wait);
-    ph.style.display = '';
-    ph.setAttribute('transform', `translate(${x.toFixed(1)},0)`);
-    for (const r of [phBar, phGlow]) { r.setAttribute('y', box.top); r.setAttribute('height', box.bottom - box.top); }
+    ph.move(x, box, { glide: !!glide, wait: !!wait });
   };
   let active = -1;
   let grades = {};
   let detailG = null;
+  const spot = new Map(); // nota → onde escrever os detalhes dela
   let strokeNow = -1;
   const colorOf = (idx) => (grades[idx] ? GRADE_COLOR[grades[idx]] : null);
   return {
@@ -312,7 +291,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
       active = idx;
       if (prev >= 0) paint(prev, colorOf(prev));
       if (idx >= 0) paint(idx, colorOf(idx));
-      if (idx >= 0) place(idx, 0, true, wait); else ph.style.display = 'none';
+      if (idx >= 0) place(idx, 0, true, wait); else ph.hide();
     },
     /** acende o sinal (e a ligadura) do golpe atual */
     setStroke(i) {
@@ -323,7 +302,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
     },
     /** posição por tempo: a nota idx e a fração (0–1) já percorrida dela; a barra desliza até a próxima nota */
     /** aparece aos poucos (0–1) durante a contagem */
-    fadePlayhead(p) { ph.style.opacity = String(Math.max(0, Math.min(1, p))); },
+    fadePlayhead(p) { ph.fade(p); },
     setPlayhead(idx, frac) { if (idx >= 0) place(idx, frac, false); },
     setGrades(map) {
       const old = grades;
@@ -354,12 +333,17 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
         const g = noteEls.get(Number(k));
         const d = map[k];
         if (!g || !d) return;
-        let bb; let hb;
-        try { bb = g.getBBox(); hb = g.querySelector(':scope > .vf-notehead')?.getBBox() ?? bb; } catch { return; }
-        const cx = hb.x + hb.width / 2;
-        const headY = staveNoteOf.get(Number(k))?.getYs?.()[0] ?? (hb.y + hb.height / 2);
-        const low = (nameY.has(Number(k)) ? nameY.get(Number(k)) + 4 : headY + 14); // abaixo da linha de nomes, se houver
-        const y = low + 10;
+        let at = spot.get(k);
+        if (!at) {
+          let bb; let hb;
+          try { bb = g.getBBox(); hb = g.querySelector(':scope > .vf-notehead')?.getBBox() ?? bb; } catch { return; }
+          const headY = staveNoteOf.get(Number(k))?.getYs?.()[0] ?? (hb.y + hb.height / 2);
+          const low = (nameY.has(Number(k)) ? nameY.get(Number(k)) + 4 : headY + 14); // abaixo da linha de nomes, se houver
+          at = { cx: hb.x + hb.width / 2, y: low + 10 };
+          spot.set(k, at); // medir o desenho a cada nota tocada custa caro: uma vez basta
+        }
+        const { cx, y } = at;
+        if (d.text) { txt(cx, y, d.text, GRADE_COLOR[d.grade]); return; } // resumo das voltas: "4/5"
         if (d.cents == null) { txt(cx, y, '—', GRADE_COLOR.none); return; }
         const a = Math.abs(d.cents);
         txt(cx, y, `${sgnS(d.cents)}¢`, a <= 15 ? GRADE_COLOR.perfect : a <= 30 ? GRADE_COLOR.ok : GRADE_COLOR.wrong);

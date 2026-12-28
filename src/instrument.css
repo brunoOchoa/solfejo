@@ -32,7 +32,8 @@ main.wide { max-width: 1280px; padding: 10px 16px 24px; gap: 10px; }
 .tb-name { animation: pop .3s cubic-bezier(.3,1.6,.5,1); }
 .dot { transition: background .2s, box-shadow .2s; }
 .dot.ok, .dot.warn, .dot.skip { animation: pop .35s cubic-bezier(.3,1.6,.5,1); }
-.dot.cur { animation: pulse 1.2s ease-in-out infinite; }
+.dot.cur { animation: dotnow 1.2s ease-in-out infinite; }
+@keyframes dotnow { 50% { transform: scale(1.25); } }
 .feedback.bump { animation: bump .3s ease-out; }
 .hold-fill { background-image: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); background-size: 60px 100%; background-repeat: no-repeat; }
 .hold-fill.in { animation: shimmer 1s linear infinite; }
@@ -100,7 +101,7 @@ main.wide { max-width: 1280px; padding: 10px 16px 24px; gap: 10px; }
 .cal-dot .cd-n { font-size: .9rem; }
 .cal-dot .cd-ms { position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%); font-size: .62rem; font-weight: 700; white-space: nowrap; color: var(--muted); }
 .cal-dots { padding-bottom: 14px; }
-.cal-dot.now { border-color: var(--brand); color: var(--brand); transform: scale(1.18); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 25%, transparent); animation: pulse 0.75s ease-in-out infinite; }
+.cal-dot.now { border-color: var(--brand); color: var(--brand); transform: scale(1.18); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 25%, transparent); }
 .cal-dot.hit { background: var(--ok); border-color: var(--ok); color: #fff; animation: pop .3s cubic-bezier(.3,1.6,.5,1); }
 .cal-dot.hit .cd-ms { color: var(--ok); }
 .cal-dot.miss { border-color: var(--err); color: var(--err); }

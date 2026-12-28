@@ -34,13 +34,14 @@ import {
 import { planBowing, bowPose } from '../music/bowing.js';
 import { spellMap } from '../music/fingering.js';
 import { pitchClassName } from '../music/theory.js';
+import { createLoopReport, loopSession } from '../ui/loopReport.js';
 import { load, save, recordSession } from '../storage.js';
 import { hit } from '../ui/fx.js';
 import { instrumentField } from './singShared.js';
 import { createPracticeStage, iconButton, narrow, staffOnlyButton } from '../ui/practiceStage.js';
 import { labelled, setLabel, setMicLabel } from '../ui/stage.js';
 import {
-  average, createLoopSummary, createRangeField, hasNext, loopField, loopTotal, passLabel, passesRow,
+  createLoopSummary, createRangeField, hasNext, loopField, loopTotal, passLabel,
 } from '../ui/loopPractice.js';
 
 export const SONG_DEFAULTS = {
@@ -317,7 +318,7 @@ export function mountSong(root, { defaults, remount }) {
 
   // ---- pauta e braço ------------------------------------------------------------------------------
   function drawStaff(settled = false) {
-    ctrl = renderSong(staff, song(), { names: cfg.songNames || !!finished, fingers: cfg.songFingers, big: cfg.showBoard === false, details: cfg.songMode === 'timed', bowing: bowPlan(), zoom, bars: rangeBars(), repeat: loopTotal(cfg) > 1 });
+    ctrl = renderSong(staff, song(), { names: cfg.songNames || !!finished, fingers: cfg.songFingers, big: cfg.showBoard === false, details: cfg.songMode === 'timed' || Object.keys(details).length > 0, bowing: bowPlan(), zoom, bars: rangeBars(), repeat: loopTotal(cfg) > 1 });
     ctrl.setGrades(grades);
     ctrl.setDetails(details);
     ctrl.setActive(activeIdx);
@@ -538,8 +539,35 @@ export function mountSong(root, { defaults, remount }) {
     const snap = { ...r, ...r.closing };
     r.closing = null;
     const ev = evaluateSong({ ...evalOpts(snap), onsets: snap.onsets, upTo: Infinity });
-    r.passes.push({ score: ev.score, res: resultOf(snap, ev), ev, run: snap });
+    const before = r.passes.at(-1);
+    if (before) before.run = null; // só a última serve ao diagnóstico; sem parar, guardar todas encheria a memória
+    r.passes.push({ score: ev.score, ...marksOf(ev), ev, run: snap });
     status.textContent = `Volta ${r.passes.length}: ${Math.round(ev.score * 100)}%`;
+  }
+  /** cores e desvios de cada nota, para a pauta */
+  function marksOf(ev) {
+    const out = { grades: {}, details: {} };
+    ev.results.forEach((x, i) => { if (x) { out.grades[i] = x.grade; out.details[i] = { cents: x.cents, ms: x.deltaMs }; } });
+    return out;
+  }
+  /** resultado de uma repetição: todas as voltas juntas */
+  function presentLoop(passes, kind, extra = []) {
+    finished = { mode: kind === 'free' ? 'follow' : 'timed' };
+    const notes = rangeEvents().filter((e) => !e.rest).map((e) => ({ idx: e.idx, name: spellMap([e.pitch]).get(e.midi), bar: e.bar + 1 }));
+    const report = createLoopReport({
+      passes, notes, extra: extra.filter(Boolean), words: { perfect: kind === 'free' ? 'de primeira' : 'no tempo', ok: kind === 'free' ? 'depois de errar' : 'fora do tempo', miss: 'outra nota', none: kind === 'free' ? 'puladas' : 'sem som' },
+      show(k, rates) {
+        const p = passes[k];
+        grades = p ? p.grades : Object.fromEntries(rates.map((r) => [r.idx, r.grade]));
+        details = p ? p.details ?? {} : Object.fromEntries(rates.map((r) => [r.idx, { text: `${r.hits}/${r.of}`, grade: r.grade }]));
+        drawStaff();
+      },
+    });
+    fill(resultBox, ...report.el);
+    report.open();
+    status.textContent = `${song().title}: ${report.pct}% em ${passes.length} voltas`;
+    celebrate(report.scoreEl, report.pct);
+    saveProgress(loopSession(passes, notes.length), kind);
   }
   /** pauta limpa para a volta nova */
   function clearMarks() {
@@ -548,10 +576,6 @@ export function mountSong(root, { defaults, remount }) {
     ctrl?.clear();
     activeIdx = -1;
   }
-  /** resultado das voltas: guarda uma sessão só, com a média; a melhor volta conta para a melhor nota */
-  const sumPasses = (passes) => (passes.length < 2 ? null : {
-    score: average(passes.map((p) => p.score)), best: Math.max(...passes.map((p) => p.score)), total: passes.reduce((n, p) => n + p.res.total, 0), hits: passes.reduce((n, p) => n + p.res.hits, 0),
-  });
   /** Parar no meio de uma repetição: as voltas completas valem; a que ficou pela metade é descartada. */
   function halt() {
     const r = run;
@@ -560,7 +584,7 @@ export function mountSong(root, { defaults, remount }) {
     stop(true);
     setActive(-1);
     const last = r.passes.at(-1);
-    if (r.mode === 'follow') presentFollow(last, r.passes); else presentTimed(last.run, last.ev, { save: true, passes: r.passes });
+    if (r.mode === 'follow') presentFollow(r.passes); else presentTimed(last.run, last.ev, { save: true, passes: r.passes });
   }
 
   // ---- iniciar e parar ------------------------------------------------------------------------------------
@@ -768,14 +792,16 @@ export function mountSong(root, { defaults, remount }) {
     setFeedback(['', '']);
     holdFill.style.width = '0%';
     setActive(-1);
-    presentFollow(r.passes.at(-1), r.passes);
+    presentFollow(r.passes);
   }
-  function presentFollow(last, passes) {
+  function presentFollow(passes) {
+    if (passes.length > 1) { presentLoop(passes, 'free'); return; }
+    const last = passes[0];
     finished = { mode: 'follow' };
     grades = last.grades;
     drawStaff();
     status.textContent = `${song().title}: ${last.res.hits} de ${last.res.total} notas de primeira`;
-    showResult(last.res, 'free', { passes });
+    showResult(last.res, 'free');
   }
 
   // ---- tocar junto: no tempo ---------------------------------------------------------------------------------
@@ -897,7 +923,7 @@ export function mountSong(root, { defaults, remount }) {
     cancelAnimationFrame(raf);
     if (r.closing) closePass(r);
     const ev = evalNow(Infinity);
-    r.passes.push({ score: ev.score, res: resultOf(r, ev) });
+    r.passes.push({ score: ev.score, ...marksOf(ev) });
     run = null;
     setRunning(false);
     badge.set();
@@ -946,17 +972,20 @@ export function mountSong(root, { defaults, remount }) {
       med: ev.medianDelta,
     };
   }
+  const guideHint = '🎻 Com o violino guia tocando, use fones: pelo alto-falante o microfone ouve o guia como se fosse você.';
   function presentTimed(r, ev, { save, note = null, passes = [] }) {
+    if (passes.length > 1) {
+      presentLoop(passes, 'timed', [latencyHint(ev.medianDelta), r.guide ? h('p', { class: 'hint', text: guideHint }) : null]);
+      return;
+    }
     finished = { mode: 'timed', ev };
-    grades = {};
-    details = {};
-    ev.results.forEach((x, i) => { if (x) { grades[i] = x.grade; details[i] = { cents: x.cents, ms: x.deltaMs }; } });
+    ({ grades, details } = marksOf(ev));
     drawStaff();
     status.textContent = `${song().title}: ${Math.round(ev.score * 100)}%`;
     const res = resultOf(r, ev);
     if (note) res.lines.unshift(note);
-    if (r.guide) res.lines.push('🎻 Com o violino guia tocando, use fones: pelo alto-falante o microfone ouve o guia como se fosse você.');
-    showResult(res, 'timed', { save, passes });
+    if (r.guide) res.lines.push(guideHint);
+    showResult(res, 'timed', { save });
     resultBox.append(h('button', { class: 'btn', type: 'button', onclick: (e) => copyDiag(e.currentTarget, r, ev) }, '📋 Copiar diagnóstico'));
   }
   // relatório para entender o que o microfone ouviu em relação ao que era esperado (nota a nota)
@@ -979,21 +1008,21 @@ export function mountSong(root, { defaults, remount }) {
   }
 
   // ---- resultado e progresso --------------------------------------------------------------------------------------
-  function showResult(res, kind, { save = true, passes = [] } = {}) {
+  const latencyHint = (med) => (med != null && Math.abs(med) >= 120 ? h('p', { class: 'hint', text: `Você ${med > 0 ? 'atrasa' : 'adianta'} cerca de ${Math.round(Math.abs(med))} ms: se for sempre assim, calibre a latência em Ajustes.` }) : null);
+  function showResult(res, kind, { save = true } = {}) {
     const pct = Math.round(res.score * 100);
     const stars = starsFor(res.score);
     const scoreEl = h('div', { class: 'big-score', text: '0%' });
     fill(resultBox,
       h('div', { class: 'score-row' }, scoreEl, h('p', { class: 'score-sub' }, h('b', { text: `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}` }), h('br'), h('span', { text: `${res.hits} de ${res.total} notas certas` }))),
-      passesRow(passes.map((p) => p.score)),
       res.cats ? h('div', { class: 'stack-bar', role: 'img', 'aria-label': 'Distribuição do resultado' }, res.cats.filter((c) => c[0] > 0).map((c) => h('span', { class: `seg ${c[1]}`, style: `flex:${c[0]}`, title: `${c[0]} ${c[3]}` }))) : null,
       res.cats ? h('div', { class: 'legend' }, res.cats.filter((c) => c[0] > 0).map((c) => h('span', { class: `lg ${c[1]}` }, h('i', { text: c[2] }), h('b', { text: c[0] }), ` ${c[3]}`))) : null,
       ...(res.lines ?? []).filter(Boolean).map((t) => h('p', { class: 'hint', text: t })),
-      res.med != null && Math.abs(res.med) >= 120 ? h('p', { class: 'hint', text: `Você ${res.med > 0 ? 'atrasa' : 'adianta'} cerca de ${Math.round(Math.abs(res.med))} ms: se for sempre assim, calibre a latência em Ajustes.` }) : null,
+      latencyHint(res.med),
       h('p', { class: 'hint', text: 'Cores na pauta: verde certa · âmbar fora do tempo · vermelho errada ou sem som. Sob cada nota: ¢ = cents (− baixo, + alto) e ms = tempo (− adiantado, + atrasado).' }),
     );
     celebrate(scoreEl, pct);
-    if (save) saveProgress(sumPasses(passes) ?? res, kind);
+    if (save) saveProgress(res, kind);
   }
   /** Guarda o resultado (melhor nota e estrelas da música, sessão para o Progresso). */
   function saveProgress(res, kind) {
@@ -1004,7 +1033,7 @@ export function mountSong(root, { defaults, remount }) {
     pr[song().id] = { best: Math.max(old.best, best), stars: Math.max(old.stars, stars), plays: old.plays + 1, last: Date.now() };
     save(PROGRESS_KEY, pr);
     recordSession({
-      mode: 'instrument', kind: kind === 'timed' ? 'timed' : 'free', instr: 'violin', score: res.score, total: res.total, hits: res.hits, scale: song().title, pattern: exMode ? 'exercise' : 'song', bpm: tempo(),
+      mode: 'instrument', kind: kind === 'timed' ? 'timed' : 'free', instr: 'violin', score: res.score, total: res.total, ...(res.passes ? { best: res.best, passes: res.passes } : { hits: res.hits }), scale: song().title, pattern: exMode ? 'exercise' : 'song', bpm: tempo(),
     });
   }
 

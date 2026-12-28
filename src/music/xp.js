@@ -3,6 +3,9 @@
 export const DAILY_GOAL = 100;
 export const NOTE_NAMES = ['Dó', 'Ré', 'Mi', 'Fá', 'Sol', 'Lá', 'Si'];
 
+/** Repetir um trecho rende pouco e tem teto: 2 pontos por volta a mais, na medida da média, até 10. */
+const loopXp = (s) => (s.passes > 1 ? Math.min(10, Math.round(2 * (s.passes - 1) * s.score)) : 0);
+
 /** XP ganho em uma sessão concluída (o mesmo objeto gravado em recordSession). */
 export function sessionXp(s) {
   if (!s) return 0;
@@ -16,7 +19,8 @@ export function sessionXp(s) {
   } else if (s.mode === 'sing' && s.kind === 'melody') {
     xp = Math.round((s.score || 0) * 100);
   } else if (typeof s.score === 'number' && s.total) {
-    xp = Math.round(s.score * s.total * (s.mode === 'sing' ? 15 : 10)) + bonus(s.score, s.total);
+    const score = s.best ?? s.score; // com repetição vale a melhor volta, contada uma vez só
+    xp = Math.round(score * s.total * (s.mode === 'sing' ? 15 : 10)) + bonus(score, s.total) + loopXp(s);
   }
   return Math.max(0, xp);
 }

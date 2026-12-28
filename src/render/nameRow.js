@@ -3,7 +3,7 @@
 const NS = 'http://www.w3.org/2000/svg';
 
 /** items: [{ x, headY, text, gap? }]; staveBottom: y da última linha da pauta. Devolve o y da linha de nomes. */
-export function drawNameRow(svg, items, staveBottom, { size = 12, family = 'Sora, sans-serif', weight = '600', minBaseline = 0 } = {}) {
+export function drawNameRow(svg, items, staveBottom, { size = 12, family = 'Sora, sans-serif', weight = '600', minBaseline = 0, cls = 'nome-nota' } = {}) {
   if (!items.length) return Math.max(staveBottom + 36, minBaseline);
   const baseline = Math.max(staveBottom + 36, minBaseline, ...items.map((i) => i.headY + (i.gap ?? 28))); // abaixo das hastes para baixo e das linhas suplementares
   items.forEach((i) => {
@@ -11,7 +11,7 @@ export function drawNameRow(svg, items, staveBottom, { size = 12, family = 'Sora
     t.setAttribute('x', i.x); t.setAttribute('y', baseline);
     t.setAttribute('text-anchor', 'middle'); t.setAttribute('font-size', size); t.setAttribute('font-weight', weight);
     t.setAttribute('font-family', family);
-    t.setAttribute('class', 'nome-nota');
+    t.setAttribute('class', cls);
     t.style.stroke = 'none';
     t.textContent = i.text;
     svg.appendChild(t);

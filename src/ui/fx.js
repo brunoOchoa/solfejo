@@ -1,5 +1,6 @@
 // Efeitos de recompensa: partículas, texto flutuante, tremida e combo. Só usa transform/opacity (leve, não atrapalha a escuta).
 import { sfx } from './sfx.js';
+import { isLite } from '../perf.js';
 
 const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -33,23 +34,48 @@ function spawn(cls, x, y) {
   return e;
 }
 
+// As partículas vivem numa tela (canvas) só, pequena e em volta do ponto: uma camada para o navegador juntar, e não uma por
+// bolinha (em notas rápidas eram mais de 40 ao mesmo tempo).
+let dots = null; // { el, g, size, raf }
+let live = [];
+function drawDots(now) {
+  const { el, g, size } = dots;
+  g.clearRect(0, 0, size, size);
+  live = live.filter((p) => now < p.t0 + p.ms);
+  for (const p of live) {
+    const t = Math.max(0, (now - p.t0) / p.ms);
+    const e = 1 - (1 - t) ** 3;
+    g.globalAlpha = 1 - t;
+    g.fillStyle = p.color;
+    g.beginPath();
+    g.arc(size / 2 + p.dx * e, size / 2 + p.dy * e, p.r * (1 - 0.8 * e), 0, Math.PI * 2);
+    g.fill();
+  }
+  dots.raf = live.length ? requestAnimationFrame(drawDots) : 0;
+  if (!live.length) el.style.display = 'none';
+}
+
 /** Explosão de partículas ao redor de um elemento. */
 export function burst(anchor, kind = 'ok', { n = 16, spread = 70 } = {}) {
-  if (reduced()) return;
+  if (reduced() || isLite()) return;
   const { x, y } = center(anchor);
+  const size = Math.ceil(spread * 2.6 + 40);
+  if (!dots) { const el = document.createElement('canvas'); el.className = 'fx-dots'; dots = { el, g: el.getContext('2d'), size: 0, raf: 0 }; }
+  const { el, g } = dots;
+  if (!live.length || size > dots.size) { el.width = el.height = size; dots.size = size; }
+  if (el.parentNode !== getLayer()) getLayer().append(el);
+  el.style.display = '';
+  el.style.left = `${x - dots.size / 2}px`;
+  el.style.top = `${y - dots.size / 2}px`;
+  g.canvas.style.color = colorOf(kind);
+  const { color } = getComputedStyle(el);
+  const t0 = performance.now();
   for (let i = 0; i < n; i++) {
-    const p = spawn('fx-p', x, y);
-    p.style.background = colorOf(kind);
     const a = (Math.PI * 2 * i) / n + Math.random() * 0.6;
     const d = spread * (0.55 + Math.random() * 0.75);
-    const s = 4 + Math.random() * 5;
-    p.style.width = `${s}px`;
-    p.style.height = `${s}px`;
-    p.animate([
-      { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
-      { transform: `translate(calc(-50% + ${Math.cos(a) * d}px), calc(-50% + ${Math.sin(a) * d + 14}px)) scale(.2)`, opacity: 0 },
-    ], { duration: 520 + Math.random() * 260, easing: 'cubic-bezier(.16,.8,.3,1)', fill: 'forwards' }).onfinish = () => p.remove();
+    live.push({ t0, ms: 520 + Math.random() * 260, dx: Math.cos(a) * d, dy: Math.sin(a) * d + 14, r: 2 + Math.random() * 2.5, color });
   }
+  if (!dots.raf) dots.raf = requestAnimationFrame(drawDots);
 }
 
 /** Texto que sobe e some ("Perfeito +10"). */
@@ -66,13 +92,19 @@ export function pop(anchor, text, kind = 'ok') {
   ], { duration: 900, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' }).onfinish = () => t.remove();
 }
 
-/** Brilho de borda no painel (acerto ou erro). */
+let ring = null;
+/**
+ * Brilho de borda no painel (acerto ou erro): um aro pronto que cresce e some. Animar a sombra do próprio painel repintava a
+ * tela inteira a cada nota certa.
+ */
 export function flash(el, kind = 'ok') {
-  if (reduced() || !el) return;
-  el.animate([
-    { boxShadow: `0 0 0 0 color-mix(in srgb, ${colorOf(kind)} 70%, transparent)` },
-    { boxShadow: `0 0 0 14px color-mix(in srgb, ${colorOf(kind)} 0%, transparent)` },
-  ], { duration: 520, easing: 'ease-out' });
+  if (reduced() || isLite() || !el?.isConnected) return;
+  const r = el.getBoundingClientRect();
+  if (!ring?.isConnected) { ring = spawn('fx-ring', 0, 0); }
+  ring.getAnimations().forEach((a) => a.cancel());
+  Object.assign(ring.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, borderColor: colorOf(kind) });
+  const grow = `scale(${(1 + 16 / r.width).toFixed(4)}, ${(1 + 16 / r.height).toFixed(4)})`;
+  ring.animate([{ transform: 'scale(1)', opacity: 0.7 }, { transform: grow, opacity: 0 }], { duration: 520, easing: 'ease-out' });
 }
 
 // ---- combo ----
