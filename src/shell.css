@@ -56,7 +56,6 @@ nav a.active { color: var(--brand-ink); background: transparent; }
 .theme-btn:hover { background: var(--card-2); border-color: var(--brand); }
 .theme-btn .tx { display: none; }
 
-
 /* celular: abas viram barra inferior com ícones */
 @media (max-width: 760px) {
   /* backdrop-filter no cabeçalho prenderia o nav fixo dentro dele */
@@ -91,14 +90,7 @@ nav a.active { color: var(--brand-ink); background: transparent; }
 @keyframes combo-pop { from { transform: scale(.7); } }
 
 /* ---- palco: painel da pauta em destaque ---- */
-.staff-card {
-  position: relative; overflow: clip;
-  background:
-    radial-gradient(600px 220px at 50% 0, var(--brand-soft), transparent 70%),
-    linear-gradient(180deg, var(--card-2), var(--card));
-  border-color: color-mix(in srgb, var(--brand) 35%, var(--line));
-  box-shadow: var(--lift), inset 0 1px 0 color-mix(in srgb, var(--ink) 8%, transparent);
-}
+
 .staff.paper {
   background:
     linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 100% 22px,
@@ -123,8 +115,6 @@ nav a.active { color: var(--brand-ink); background: transparent; }
 .feedback { font-family: var(--font-display); }
 .pill { font-family: var(--font-display); }
 @media (prefers-reduced-motion: reduce) { .tb-name.count { animation: none; } }
-.live-top .tb-name.count { font-size: 3.2rem; }
-.rhythm-live .tap-pad.count .pad-main { font-size: 3rem; }
 
 /* ---- nível no HUD, avisos e subida de nível ---- */
 .hud-chip.level { flex-direction: column; justify-content: center; gap: 3px; padding: 0 12px; text-decoration: none; min-width: 64px; }
@@ -187,96 +177,43 @@ nav a .ni .ico { width: 1.15em; height: 1.15em; }
 .focus-btn[aria-pressed='true'] { border-color: var(--brand); color: var(--brand-2); }
 body.focus-mode .top, body.focus-mode nav { display: none !important; }
 body.focus-mode main { max-width: none; padding: 6px 8px 8px; gap: 6px; min-height: 100dvh; align-content: start; animation: none; }
-body.focus-mode .inst-bar { padding-right: 118px; gap: 6px; }
-body.focus-mode .inst-bar .quick-toggle,
-body.focus-mode .inst-bar [aria-haspopup='dialog'],
+
 body.focus-mode .focus-btn,
-body.focus-mode .quick,
 body.focus-mode .info-row,
-body.focus-mode .live-info .status,
 body.focus-mode .pg-msg { display: none !important; }
-body.focus-mode .inst-grid { grid-template-columns: minmax(0, 1fr) 300px; gap: 8px; }
-body.focus-mode .inst-grid .card { padding: 8px; }
-body.focus-mode .inst-side { gap: 8px; top: 4px; }
+
 @media (max-width: 720px) {
-  body.focus-mode .inst-grid { grid-template-columns: minmax(0, 1fr); }
-  body.focus-mode .inst-side { position: static; }
-  body.focus-mode .inst-bar .seg-btn .lbl { display: none; }
-}
-@media (max-width: 720px) {
-  body.focus-mode .inst-bar { padding-right: 46px; }
+
   .focus-exit .lbl { display: none; }
   .focus-exit { padding: 6px 11px; }
-  body.focus-mode .live .hold-bar { display: none; }
-  body.focus-mode .live .feedback { min-height: 1.2em; margin-top: 4px; }
-  body.focus-mode .actions { margin-top: 2px; }
-  body.focus-mode .actions .btn.primary { padding: 9px; }
-  body.focus-mode .inst-bar .btn { padding: 6px 10px; min-height: 38px; font-size: .8rem; }
+
 }
 @media (max-width: 720px) {
-  body.focus-mode .live-top { min-height: 0; gap: 6px; }
-  body.focus-mode .live-info .dots { min-height: 0; }
-  body.focus-mode .live-top:not(:has(.pill:not([hidden]))):not(:has(.tb-name:not([hidden]))) { display: none; }
-  body.focus-mode .inst-bar .seg-btn { min-height: 34px; padding: 4px 10px; }
-  body.focus-mode .inst-bar .btn { min-height: 34px; padding: 4px 10px; }
+
   body.focus-mode main { padding-bottom: 4px; gap: 4px; }
 }
 
 /* foco no desktop: o braço aproveita a altura disponível */
 body.focus-mode .fb-svg { max-height: min(64vh, 460px); }
-body.focus-mode .inst-grid .staff.wide.paper { margin: 0; }
 
 /* ---- ritmo vertical e espaçamento padrão dos painéis (escala --s-*) ---- */
-.inst-grid { gap: var(--s-3); }
-.inst-side { gap: var(--s-3); }
-.inst-grid .card { padding: var(--s-4); }
-.inst-grid .live, .inst-grid .staff-card, .inst-grid .result-card { display: flex; flex-direction: column; gap: var(--s-3); }
-.inst-grid .live > *, .inst-grid .staff-card > *, .inst-grid .result-card > * { margin: 0; }
-.live-top { gap: var(--s-3); }
-.live-top .target-badge { padding: var(--s-2) var(--s-3); }
-.live-info { gap: var(--s-2); }
-.live .hold-bar { margin: 0; height: 8px; }
-.live .feedback { margin: 0; min-height: 1.4em; }
-.actions { gap: var(--s-2); margin: 0; }
-.actions-sub { gap: var(--s-2); }
-.inst-grid .staff.wide.paper, .inst-grid .pgraph { margin: 0; }
-.inst-grid .info-row { margin: 0; }
-.inst-grid .pg-msg { margin: 0; }
-.inst-grid .pg-readout { margin: 0 0 var(--s-1); }
-.inst-bar { gap: var(--s-2); }
+
 main.wide { gap: var(--s-3); }
 /* modo foco: mesmo ritmo, só um passo menor */
-body.focus-mode .inst-grid, body.focus-mode .inst-side { gap: var(--s-2); }
-body.focus-mode .inst-grid .card { padding: var(--s-3); }
-body.focus-mode .inst-grid .live, body.focus-mode .inst-grid .staff-card { gap: var(--s-2); }
+
 /* feedback vazio não ocupa linha (evita um vão grande entre a barra e o botão principal) */
-.live .feedback:empty { display: none; }
 
 /* pauta longa: altura máxima e rolagem própria, para o braço/gráfico nunca sair da tela */
-.inst-grid .staff-card .staff.wide.paper {
-  --staff-max: min(40vh, 340px);
-  max-height: var(--staff-max); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
-  scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--brand) 50%, transparent) transparent;
-}
-body.focus-mode .inst-grid .staff-card .staff.wide.paper { --staff-max: min(34vh, 300px); }
-@media (max-width: 720px) { .inst-grid .staff-card .staff.wide.paper { --staff-max: 34vh; } }
 
 /* o braço/gráfico fica colado na base da tela enquanto a pauta (longa) ainda está sendo vista */
-.inst-grid .staff-card .graph-host {
-  position: sticky; bottom: 8px; z-index: 3; border-radius: var(--r-md); padding: var(--s-1) 0 0;
-  background: color-mix(in srgb, var(--card) 94%, transparent);
-  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-  box-shadow: 0 -14px 16px -10px #0000004d;
-}
 
 /* orçamento de altura: pauta + braço cabem juntos na tela (o que sobra da pauta rola dentro dela) */
-.inst-grid .fb-svg { max-height: min(300px, 34dvh); }
-.inst-grid .staff-card .staff.wide.paper { --staff-max: min(340px, max(130px, calc(66dvh - 310px))); }
+
 body.focus-mode .fb-svg { max-height: min(460px, 46dvh); }
-body.focus-mode .inst-grid .staff-card .staff.wide.paper { --staff-max: min(320px, max(130px, calc(54dvh - 140px))); }
+
 @media (max-width: 720px) {
-  .inst-grid .fb-svg, body.focus-mode .fb-svg { max-height: none; }
-  .inst-grid .staff-card .staff.wide.paper, body.focus-mode .inst-grid .staff-card .staff.wide.paper { --staff-max: 32dvh; }
+  body.focus-mode .fb-svg { max-height: none; }
+
 }
 
 /* modo leve (aparelhos que não acompanham): sem desfoque de fundo, sem partículas e sem brilhos grandes */
@@ -285,7 +222,7 @@ html.lite .top { background: var(--bg); }
 html.lite .fx-layer { display: none; }
 html.lite .brand-mark, html.lite .nav-pill, html.lite .btn.primary, html.lite .cc.cur, html.lite .tp-mode[aria-checked='true'] { box-shadow: none !important; }
 html.lite .lvlup { background: #050612e6; }
-html.lite .inst-grid .staff-card .graph-host { background: var(--card); box-shadow: none; }
+
 @media (max-width: 760px) { html.lite nav { background: var(--card); } }
 
 /* aba "Leitura e solfejo": no celular a barra inferior usa o nome curto */
@@ -296,13 +233,7 @@ nav a { white-space: nowrap; }
 @media (min-width: 761px) and (max-width: 1499px) { nav a .nl-full { display: none; } nav a .nl-short { display: inline; } }
 
 /* "Só pauta": sem o instrumento, a pauta ocupa a altura que sobra na tela e fica grande e legível */
-.staff-card.no-board .graph-host { display: none; }
-.inst-grid .staff-card.no-board .staff.wide.paper,
-body.focus-mode .inst-grid .staff-card.no-board .staff.wide.paper { --staff-max: max(280px, calc(100dvh - 300px)); }
-body.focus-mode .inst-grid .staff-card.no-board .staff.wide.paper { --staff-max: max(300px, calc(100dvh - 120px)); }
-@media (max-width: 720px) {
-  .inst-grid .staff-card.no-board .staff.wide.paper, body.focus-mode .inst-grid .staff-card.no-board .staff.wide.paper { --staff-max: max(260px, calc(100dvh - 330px)); }
-}
+
 .staff-only-btn.active { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
 
 /* selo Beta na aba */
@@ -316,3 +247,11 @@ nav a.active .nbeta { background: rgba(255,255,255,.28); color: inherit; }
 
 /* telas estreitas: o cabeçalho tem mais botões; o nome sai (a marca fica) para tudo caber */
 @media (max-width: 420px) { .top h1 { display: none; } .top { padding: 0 10px; } .hud { gap: 6px; } }
+
+/* tablet: o cabeçalho inteiro cabe na largura (sem o nome do app e sem o selo Beta) */
+@media (min-width: 761px) and (max-width: 1060px) {
+  .top h1, nav a .nbeta { display: none; }
+  .top { padding-inline: 12px; gap: 8px; } .hud { gap: 5px; }
+  nav a { padding: 7px 8px; gap: 4px; font-size: .76rem; }
+}
+@media (min-width: 761px) and (max-width: 880px) { nav a .ico, nav a svg { display: none; } }

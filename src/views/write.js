@@ -1,6 +1,7 @@
 // Escrever: toque o violino com o metrônomo e a partitura aparece na pauta, no tempo em que você toca.
 import { COUNT_BEATS } from '../count.js';
-import { h, select, isFormTarget } from '../dom.js';
+import { h, field, select, isFormTarget } from '../dom.js';
+import { createStage, setLabel } from '../ui/stage.js';
 import { Mic } from '../music/mic.js';
 import { INSTRUMENT_PROFILES } from '../music/instrument.js';
 import { getCtx, scheduleClick, scheduleFreq, stopAll, outputLatencyMs, loadBank, enqueue } from '../music/audio.js';
@@ -49,19 +50,18 @@ export function mountWrite(root) {
 
   // ---- tela ----------------------------------------------------------------------------------------
   const status = h('div', { class: 'wr-status', role: 'status' });
-  const btnGo = h('button', { class: 'btn primary wr-go', type: 'button', onclick: () => (run ? stop() : start()) });
-  const bpmLbl = h('span', { class: 'wr-bpm' });
+  const btnGo = h('button', { class: 'btn primary', type: 'button', onclick: () => (run ? stop() : start()) });
   const slider = createSlider({
-    label: 'Andamento', min: 40, max: 160, step: 1, value: cfg.bpm, compact: true, format: () => '',
+    label: 'Andamento', min: 40, max: 160, step: 1, value: cfg.bpm, icon: '🥁', tap: true, format: (v) => `${v} bpm`, caption: tempoName,
     onInput: (v) => setBpm(v), onChange: (v) => setBpm(v),
   });
-  slider.el.querySelector('.sl-val')?.remove();
   const meterSel = select(METERS, cfg.meter, (v) => { cfg.meter = v; persist(); });
-  const vol = createVolumeControl({ inst: false, iconOnly: true });
+  const vol = createVolumeControl({ inst: false });
   const staff = h('div', { class: 'staff paper wide wr-staff' });
   const empty = h('div', { class: 'wr-empty' }, 'Aperte “Gravar”, escute a contagem e toque. As notas aparecem na pauta conforme você toca, no tempo do metrônomo.');
   const out = h('textarea', { class: 'wr-out', readonly: true, rows: 3, 'aria-label': 'Notação escrita' });
-  const btnPlay = h('button', { class: 'btn wr-go wr-play', type: 'button', onclick: () => (play ? stopPlay() : startPlay()) }, '▶ Ouvir');
+  const btnPlay = h('button', { class: 'btn', type: 'button', onclick: () => (play ? stopPlay() : startPlay()) });
+  setLabel(btnPlay, '▶ Ouvir');
   const btnCopy = h('button', { class: 'btn', type: 'button', onclick: copy }, 'Copiar notação');
   const resultBox = h('details', { class: 'wr-result' }, h('summary', { text: 'Texto da partitura (avançado)' }), h('div', { class: 'wr-result-h' }, h('span', { class: 'wr-edit-hint', text: 'O mesmo formato das músicas do app, para copiar e guardar.' }), btnCopy), out);
   btnPlay.hidden = true;
@@ -121,13 +121,12 @@ export function mountWrite(root) {
     if (!e.rest) board.setTargets([{ t0: -Infinity, t1: Infinity, midi: e.midi }]);
   }
 
-  root.append(h('section', { class: 'card wr-card' },
-    h('div', { class: 'wr-top' },
-      h('div', {}, h('h2', { class: 'wr-title', text: 'Escrever partitura' }), h('p', { class: 'wr-sub', text: 'Toque o violino e a pauta se escreve sozinha.' })),
-      h('div', { class: 'wr-heard-box' }, h('span', { class: 'wr-heard-l', text: 'Ouvindo' }), heard)),
-    h('div', { class: 'wr-ctl' }, h('div', { class: 'wr-tempo' }, h('div', { class: 'wr-tr' }, slider.el, vol.el), bpmLbl), meterSel, h('div', { class: 'wr-btns' }, btnGo, btnPlay))),
-  // a tela entra em dois blocos, como as outras abas (barra de controles + área de trabalho): a animação de troca fica igual
-  h('section', { class: 'card wr-card' }, banner, status, staff, boardHost, empty, editBar, resultBox), dr.scrim, dr.drawer, btnCfg);
+  const stage = createStage({
+    title: '✏️ Escrever', fields: [field('Compasso', meterSel), slider.el], live: [h('div', { class: 'wr-heard-box' }, h('span', { class: 'wr-heard-l', text: 'Ouvindo' }), heard)],
+    actions: [btnGo, btnPlay], ext: [vol.el], cls: 'wr-stage',
+    main: [banner, status, staff, empty, boardHost, editBar, resultBox],
+  });
+  root.append(stage.el, dr.scrim, dr.drawer, btnCfg);
 
   // trilha vinda do Separar: vira partitura a partir do áudio (andamento estimado)
   const incoming = takeForWrite();
@@ -146,7 +145,7 @@ export function mountWrite(root) {
         } catch { status.textContent = 'Analisando a trilha (detector simples)…'; }
         const r = await transcribeAudio(incoming.mono, incoming.sr, { noteFinder, meter: meter(), bpm: incoming.bpm ? Math.max(40, Math.min(160, incoming.bpm)) : null, keyN: incoming.keyN ?? null, detect: detectFor(incoming.label), yieldFn: () => new Promise((res) => setTimeout(res)) });
         if (!alive) return;
-        cfg.bpm = Math.max(40, Math.min(160, r.bpm)); persist(); slider.set(cfg.bpm); paintBpm();
+        cfg.bpm = Math.max(40, Math.min(160, r.bpm)); persist(); slider.set(cfg.bpm);
         result = r; sel = -1;
         status.textContent = r.notes ? `Pronto: ${r.bars} ${r.bars === 1 ? 'compasso' : 'compassos'}, ${r.notes} notas, andamento ${r.estimated ? 'estimado em ' : ''}${cfg.bpm} bpm. Havia nota em ${Math.round(Math.min(1, r.stats.voiced / Math.max(1, r.stats.frames)) * 100)}% do trecho. Confira e ajuste: o andamento e as notas podem precisar de correção.` : 'Não encontrei notas nessa trilha.';
         draw(true);
@@ -155,10 +154,9 @@ export function mountWrite(root) {
     banner.append(info, bTr);
     banner.hidden = false;
   }
-  function setBpm(v) { cfg.bpm = Math.round(v); persist(); paintBpm(); }
-  function paintBpm() { bpmLbl.textContent = `${cfg.bpm} bpm · ${tempoName(cfg.bpm)}`; }
-  function paintBtn() { btnGo.textContent = run ? '■ Parar' : '● Gravar'; btnGo.classList.toggle('on', !!run); btnGo.setAttribute('aria-pressed', String(!!run)); }
-  paintBpm(); paintBtn();
+  function setBpm(v) { cfg.bpm = Math.round(v); persist(); }
+  function paintBtn() { setLabel(btnGo, run ? '■ Parar' : '● Gravar'); btnGo.classList.toggle('on', !!run); btnGo.setAttribute('aria-pressed', String(!!run)); }
+  paintBtn();
 
   // ---- gravação ------------------------------------------------------------------------------------
   async function start() {
@@ -262,11 +260,11 @@ export function mountWrite(root) {
     const c = getCtx();
     c.resume?.();
     const bank = vbank();
-    btnPlay.textContent = 'Carregando o som…';
+    setLabel(btnPlay, '⏳ Carregando…');
     btnPlay.disabled = true;
     await loadBank(bank); // sem isso a primeira vez toca o sintetizador simples
     btnPlay.disabled = false;
-    if (!song || run) { btnPlay.textContent = '▶ Ouvir'; return; }
+    if (!song || run) { setLabel(btnPlay, '▶ Ouvir'); return; }
     const b = beatMs() / 1000;
     const t0 = c.currentTime + 0.35;
     enqueue(song.events.filter((e) => !e.rest).map((e) => {
@@ -275,7 +273,7 @@ export function mountWrite(root) {
     }));
     const total = song.bars * song.barBeats;
     play = { raf: 0, end: t0 + total * b + 0.3 };
-    btnPlay.textContent = '■ Parar';
+    setLabel(btnPlay, '■ Parar');
     const step = () => {
       if (!play) return;
       const now = c.currentTime;
@@ -296,7 +294,7 @@ export function mountWrite(root) {
     stopAll();
     ctrl?.fadePlayhead?.(0);
     ctrl?.setActive?.(-1);
-    btnPlay.textContent = '▶ Ouvir';
+    setLabel(btnPlay, '▶ Ouvir');
   }
   // ---- edição: escolher a nota na pauta e ajustar -------------------------------------------------------------
   function paintSel() {

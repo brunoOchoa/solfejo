@@ -1,7 +1,7 @@
 import { useHeaderSettings } from '../ui/settingsHub.js';
 import { COUNT_BEATS } from '../count.js';
 import { h, field, select, isFormTarget } from '../dom.js';
-import { kbd, narrow } from '../ui/practiceBar.js';
+import { createStage, setLabel } from '../ui/stage.js';
 import {
   TIME_SIGNATURES, FIGURES, PRESETS, RIGOR, presetFigures, presetOf,
   generateMeasures, onsetsOf, evaluateTaps, windowsFor, gradeFor,
@@ -12,7 +12,6 @@ import { createVolumeControl } from '../ui/volume.js';
 import {
   section, row, toggle, segmented, createDrawer,
 } from '../ui/drawer.js';
-import { quickToggle } from './singShared.js';
 import { createSlider, tempoName } from '../ui/slider.js';
 import { getCtx, scheduleClick, scheduleBeat, stopAll, outputLatencyMs } from '../music/audio.js';
 import { load, save, recordSession } from '../storage.js';
@@ -44,58 +43,39 @@ export function mountRhythm(root) {
   let hasRun = false;
   let padKey = '';
 
-  const howto = h('div', { class: 'howto' },
-    h('strong', { text: 'Como funciona' }),
-    h('ol', {},
-      h('li', {}, 'Aperte ', h('b', { text: '▶ Começar' }), ' e ouça a contagem (1, 2, 3).'),
-      h('li', {}, 'Toque no botão ', h('b', { text: 'TOQUE AQUI' }), ' (ou a barra de espaço) exatamente em cada nota. Nas pausas, silêncio.'),
-      h('li', {}, 'A linha azul mostra onde você está. As bolinhas sob as notas acendem a cada batida: verde = no ritmo, laranja = quase, vermelho = perdida.'),
-    ),
-  );
-  const info = h('div', { class: 'info-row' });
   const status = h('div', { class: 'status big', 'aria-live': 'polite' });
-  const staff = h('div', { class: 'staff wide paper' });
+  const staff = h('div', { class: 'staff wide paper pl-fit' });
   const resultBox = h('div', { class: 'result' });
   const padMain = h('span', { class: 'pad-main' });
   const padFb = h('span', { class: 'pad-fb', 'aria-live': 'polite' });
   const pad = h('button', { class: 'tap-pad idle', 'aria-label': 'Toque aqui no ritmo (ou barra de espaço)' }, padMain, padFb);
-  const btnPlay = h('button', { class: 'btn primary', onclick: () => start('play') }, kbd('▶ Começar (Enter)'));
-  const btnListen = h('button', { class: 'btn', onclick: () => start('listen') }, '🔊 Ouvir');
-  const btnStop = h('button', { class: 'btn', onclick: () => stop(), disabled: true }, '■ Parar');
-  const btnNew = h('button', { class: 'btn', onclick: () => newExercise(), 'title': 'Novo ritmo' }, narrow() ? '↻ Novo' : '↻ Novo ritmo');
-  const quick = h('div', { class: 'quick' });
-  const metroRow = h('div', { class: 'metro-row one' });
+  const btnPlay = h('button', { class: 'btn primary', onclick: () => start('play') });
+  setLabel(btnPlay, '▶ Começar (Enter)');
+  const btnListen = h('button', { class: 'btn', onclick: () => start('listen') });
+  setLabel(btnListen, '🔊 Ouvir');
+  const btnStop = h('button', { class: 'btn act-stop', onclick: () => stop(), disabled: true });
+  setLabel(btnStop, '■ Parar');
+  const btnNew = h('button', { class: 'btn', onclick: () => newExercise() });
+  setLabel(btnNew, '↻ Novo');
   const btnCfg = h('button', { class: 'btn', 'aria-haspopup': 'dialog', onclick: () => dr.set(true) }, '⚙ Ajustes');
   const dr = createDrawer('Ajustes do ritmo', btnCfg);
   useHeaderSettings(btnCfg);
-  const staffCard = h('section', { class: 'card staff-card rhythm-staff' }, info, staff, status);
-  const liveCard = h('section', { class: 'card live rhythm-live' },
-    pad,
-    h('div', { class: 'actions' }, btnPlay, h('div', { class: 'actions-sub' }, btnListen, btnStop, btnNew)));
-  root.classList.add('wide');
-  root.append(
-    h('div', { class: 'inst-bar' }, h('b', { class: 'bar-title', text: '🥁 Ritmo' }), h('span', { class: 'grow' }),
-      createVolumeControl({ inst: false }).el, quickToggle(quick, metroRow), btnCfg),
-    quick, metroRow,
-    h('div', { class: 'inst-grid rhythm-grid' }, staffCard, h('div', { class: 'inst-side' }, liveCard, howto, h('section', { class: 'card result-card' }, resultBox))),
-    dr.scrim, dr.drawer,
-  );
+  const vol = createVolumeControl({ inst: false });
+  const stage = createStage({
+    title: '🥁 Ritmo', actions: [btnPlay, btnStop, btnListen, btnNew], ext: [vol.el], cls: 'rh-stage',
+    main: [staff, status, resultBox, pad],
+  });
+  root.append(stage.el, dr.scrim, dr.drawer, btnCfg);
 
   const sig = () => TIME_SIGNATURES[cfg.timeSig];
   const beatMs = () => 60000 / cfg.bpm;
   const tickMs = () => beatMs() / sig().beatTicks;
   const scale = () => RIGOR[cfg.rigor] ?? 1;
-  const presetName = () => (PRESETS[cfg.preset] ? `Nível ${cfg.preset} · ${PRESETS[cfg.preset].name}` : 'Personalizado');
 
   // ---- visual -------------------------------------------------------------
   function drawStaff(grades = null) {
     const r = renderRhythm(staff, { measures: ex.measures, timeSig: cfg.timeSig, grades });
     overlay = createOverlay(r.svg, r.layout, { showBeats: cfg.showBeats, showMs: cfg.showMs });
-  }
-
-  function drawInfo() {
-    const chip = (text) => h('span', { class: 'info-chip', text });
-    info.replaceChildren(chip(presetName()), chip(cfg.timeSig), chip(`${cfg.bpm} bpm`), chip(`${cfg.measures} compasso${cfg.measures > 1 ? 's' : ''}`));
   }
 
   function setPad(state, main) {
@@ -144,8 +124,6 @@ export function mountRhythm(root) {
     result = null;
     resultBox.replaceChildren();
     status.textContent = '';
-    howto.hidden = hasRun;
-    drawInfo();
     drawStaff();
     padKey = '';
     setPad('idle', 'Aperte ▶ Começar');
@@ -155,7 +133,6 @@ export function mountRhythm(root) {
   function start(mode) {
     stop(true);
     hasRun = true;
-    howto.hidden = true;
     const c = getCtx();
     const lead = 0.2;
     const s = sig();
@@ -281,7 +258,6 @@ export function mountRhythm(root) {
     const mean = result.medianDelta;
     const consistent = result.matched >= 4 && result.consistency >= 0.65 && Math.abs(mean) >= 25;
     fill(resultBox,
-      h('div', { class: 'big-score', text: `${pct}%` }),
       h('div', { class: 'chips' },
         ['perfect', 'good', 'ok', 'miss'].map((g) => h('span', { class: `chip ${g}${counts[g] ? '' : ' zero'}`, text: `${counts[g] || 0} ${GRADE_LABEL[g].toLowerCase()}` })),
         result.extra ? h('span', { class: 'chip extra', text: `× ${result.extra} a mais` }) : null,
@@ -386,16 +362,15 @@ export function mountRhythm(root) {
   const presetOptions = () => [...Object.entries(PRESETS).map(([id, p]) => [id, `${id} · ${p.name}`]), ['custom', 'Personalizado']];
   function buildQuick() {
     presetSel = select(presetOptions(), cfg.preset, (v) => setPreset(v));
-    quick.replaceChildren(
+    stage.fields.replaceChildren(
       field('Nível', presetSel),
       field('Compasso', select(Object.keys(TIME_SIGNATURES).map((k) => [k, k]), cfg.timeSig, (v) => update({ timeSig: v }))),
       field('Compassos', select([1, 2, 3, 4].map((n) => [n, n]), cfg.measures, (v) => update({ measures: Number(v) }))),
-      field('Quantidade de pausas', select([['few', 'Poucas'], ['normal', 'Normal'], ['many', 'Muitas']], cfg.rests, (v) => update({ rests: v }))),
-    );
-    metroRow.replaceChildren(createSlider({
+      field('Pausas', select([['few', 'Poucas'], ['normal', 'Normal'], ['many', 'Muitas']], cfg.rests, (v) => update({ rests: v }))),
+      createSlider({
       label: 'Andamento', icon: '🥁', min: 40, max: 160, step: 2, value: cfg.bpm, tap: true, format: (v) => `${v} bpm`,
       caption: tempoName, onChange: (v) => update({ bpm: v }, false),
-    }).el);
+      }).el);
   }
 
   function buildSettings() {
@@ -433,7 +408,6 @@ export function mountRhythm(root) {
     buildSettings();
     if (regenerate) newExercise();
     else if (ex && !run) {
-      drawInfo();
       if (result) paintResult();
       else drawStaff();
     }
@@ -458,6 +432,5 @@ export function mountRhythm(root) {
     stop(true);
     document.removeEventListener('keydown', onKey);
     resizeObs.disconnect();
-    root.classList.remove('wide');
   };
 }

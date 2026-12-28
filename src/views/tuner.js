@@ -1,7 +1,9 @@
 // Afinador: violão, violino e teclado. Automático (reconhece a corda/nota) ou corda escolhida;
 // ouve você afinando e/ou toca a nota de referência.
 import { useHeaderSettings } from '../ui/settingsHub.js';
-import { h, select, isFormTarget } from '../dom.js';
+import { h, field, select, isFormTarget } from '../dom.js';
+import { createStage, setLabel, setMicLabel, toolTabs } from '../ui/stage.js';
+import { instrumentPicker } from '../ui/instrumentPicker.js';
 import { pitchClassName } from '../music/theory.js';
 import {
   TUNERS, stringsOf, freqOfMidi, centsTo, octaveNumber, nearestString, nearestNote,
@@ -17,7 +19,6 @@ import { createTuneTrail } from '../ui/tuneTrail.js';
 import {
   section, row, toggle, segmented, createDrawer,
 } from '../ui/drawer.js';
-import { createSlider } from '../ui/slider.js';
 import { createVolumeControl } from '../ui/volume.js';
 import { load, save } from '../storage.js';
 import { swap, movers } from '../ui/motion.js';
@@ -25,7 +26,7 @@ import { swap, movers } from '../ui/motion.js';
 const DEFAULTS = {
   instr: 'guitar', mode: 'auto', tuning: 'standard', sel: 0, pianoMidi: 69,
   refA: 440, tol: 5, tone: 'instrument', hear: false,
-  showGraph: true, showChips: false, // o que aparece na tela (dá para ocultar para caber tudo sem rolar)
+  showGraph: true, // o rastro embaixo do mostrador (dá para ocultar)
 };
 const BANK = { piano: 'piano', violin: 'violin', guitar: 'guitar' };
 const PIANO_NOTES = Array.from({ length: 12 }, (_, i) => i); // classes de altura a partir de Dó
@@ -33,7 +34,7 @@ const fmtHz = (f) => `${f.toFixed(1).replace('.', ',')} Hz`;
 const sgn = (c) => { const r = Math.round(c); return `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r)}`; }; // nunca “−0”
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-function mountTunerCore(root) {
+function mountTunerCore(root, tools) {
   const cfg = load('cfg.tuner', DEFAULTS);
   cfg.mode = 'auto'; // começa reconhecendo a corda sozinho; clicar numa corda/nota da lista foca nela
   const persist = () => save('cfg.tuner', cfg);
@@ -81,16 +82,10 @@ function mountTunerCore(root) {
     drawMic();
     paintIdle();
   }
-  function drawMic() {
-    btnMic.textContent = mic.active ? '🎤 Mic ligado' : '🎤 Ligar mic';
-    btnMic.classList.toggle('active', mic.active);
-    btnMic.classList.toggle('mic-off', !mic.active); // no celular o botão grande do cartão já liga o mic
-  }
+  const drawMic = () => setMicLabel(btnMic, mic.active);
 
   // ---- elementos -------------------------------------------------------------------------------
-  const instrTabs = h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Instrumento' }, Object.entries(TUNERS).map(([id, p]) =>
-    h('button', { class: 'seg-btn', role: 'tab', 'data-instr': id, onclick: () => update({ instr: id }) }, h('span', { text: p.icon }), h('span', { class: 'lbl', text: ` ${p.label}` }))));
-  const chips = h('div', { class: 'info-row' });
+  const picker = instrumentPicker({ items: TUNERS, get: () => cfg.instr, onPick: (id) => update({ instr: id }) });
   const noteEl = h('span', { class: 'nm', text: '—' });
   const octEl = h('sub', { class: 'oc' });
   const subEl = h('div', { class: 'tn-sub' });
@@ -99,26 +94,29 @@ function mountTunerCore(root) {
   const holdFill = h('div', { class: 'hold-fill' });
   const hold = h('div', { class: 'hold-bar', role: 'progressbar', 'aria-label': 'Tempo afinada' }, holdFill);
   const display = h('div', { class: 'tn-display idle' }, h('div', { class: 'tn-note' }, noteEl, octEl), subEl, dial.el, graph.el, adviceEl, hold);
-  const mainCard = h('section', { class: 'card tn-card' }, chips, display);
 
-  const listEl = h('div', { class: 'str-list' });
-  const btnPlay = h('button', { class: 'btn primary', onclick: () => playRef() }, '🔊 Tocar a nota');
-  const btnAll = h('button', { class: 'btn', onclick: () => playAll() }, '🎼 Todas');
-  const side = h('section', { class: 'card tn-side' },
-    h('div', { class: 'side-title' }, h('b', { class: 'st-name' }), h('span', { class: 'st-count' })),
-    listEl,
-    h('div', { class: 'actions' }, btnPlay, h('div', { class: 'actions-sub' }, btnAll)));
-  const sideName = side.querySelector('.st-name');
-  const sideCount = side.querySelector('.st-count');
-
+  const listEl = h('section', { class: 'card pl-strip str-list', 'aria-label': 'Cordas ou notas' });
+  const btnPlay = h('button', { class: 'btn primary', onclick: () => playRef() });
+  const btnAll = h('button', { class: 'btn', onclick: () => playAll() });
   const btnCfg = h('button', { class: 'btn', 'aria-haspopup': 'dialog', onclick: () => dr.set(true) }, '⚙ Ajustes');
   const dr = createDrawer('Ajustes do afinador', btnCfg);
   useHeaderSettings(btnCfg);
-  root.append(
-    h('div', { class: 'inst-bar tuner-bar' }, instrTabs, h('span', { class: 'grow' }), btnMic, createVolumeControl({ click: false }).el, btnCfg),
-    h('div', { class: 'inst-grid tuner-grid' }, mainCard, side),
-    dr.scrim, dr.drawer,
-  );
+  const stage = createStage({
+    tools, pick: picker, actions: [btnPlay, btnAll], ext: [btnMic, createVolumeControl({ click: false }).el],
+    main: [display], strip: listEl, cls: 'tn-stage',
+  });
+  const mainCard = stage.card;
+  mainCard.classList.add('tn-card');
+  root.append(stage.el, dr.scrim, dr.drawer, btnCfg);
+  function drawFields() {
+    const p = prof();
+    const refs = Array.from({ length: 21 }, (_, i) => [430 + i, `${430 + i} Hz`]);
+    stage.fields.replaceChildren(...[
+      chromatic() ? null : field('Afinação', select(Object.entries(p.tunings).map(([k, v]) => [k, v.label]), cfg.tuning, (v) => update({ tuning: v }))),
+      field('Lá de referência', select(refs, cfg.refA, (v) => update({ refA: Number(v) }))),
+      field('Precisão', select([[3, '±3 cents'], [5, '±5 cents'], [10, '±10 cents']], cfg.tol, (v) => update({ tol: Number(v) }))),
+    ].filter(Boolean));
+  }
 
   // ---- alvo atual -------------------------------------------------------------------------------
   /** Corda/nota que o app considera "alvo" agora (para tocar a referência e para a lista). */
@@ -137,9 +135,9 @@ function mountTunerCore(root) {
   }
   // um toque inicia, outro toque para
   function paintPlay() {
-    btnPlay.textContent = playing ? '■ Parar' : playText;
+    setLabel(btnPlay, playing ? '■ Parar' : playText);
     btnPlay.classList.toggle('on', playing);
-    btnAll.textContent = playing ? '■ Parar' : '🎼 Todas';
+    setLabel(btnAll, playing ? '■ Parar' : '🎼 Tocar todas');
   }
   function stopPlay() {
     clearTimeout(playTimer);
@@ -287,23 +285,10 @@ function mountTunerCore(root) {
     }
   }
 
-  function drawChips() {
-    const p = prof();
-    const tn = chromatic() ? 'cromático' : p.tunings[cfg.tuning].label;
-    chips.replaceChildren(
-      h('span', { class: 'info-chip', text: `${p.icon} ${p.label}` }),
-      h('span', { class: 'info-chip', text: tn }),
-      h('span', { class: 'info-chip', text: `Lá = ${cfg.refA} Hz` }),
-      h('span', { class: 'info-chip', text: `±${cfg.tol} cents` }),
-    );
-  }
-
   function drawList() {
     const p = prof();
     const manual = cfg.mode === 'manual';
     if (chromatic()) {
-      sideName.textContent = 'Notas';
-      sideCount.textContent = '';
       const oct = octaveNumber(cfg.pianoMidi);
       const pc = ((cfg.pianoMidi % 12) + 12) % 12;
       listEl.replaceChildren(
@@ -314,15 +299,12 @@ function mountTunerCore(root) {
         h('div', { class: 'oct-row' }, h('span', { text: 'Oitava' }), segmented([2, 3, 4, 5, 6].map((o) => [o, o]), oct, (v) => {
           cfg.pianoMidi = 12 * (Number(v) + 1) + pc; persist(); lastTargetKey = ''; drawList(); paintIdle();
         })),
-        h('p', { class: 'hint pad', text: manual ? 'Foco na nota escolhida. Toque nela de novo para voltar ao automático.' : 'Toque uma tecla e o afinador reconhece a nota. Escolha uma nota aqui para focar nela e ouvir a referência.' }),
       );
       playText = manual ? `🔊 Tocar ${pitchClassName(cfg.pianoMidi)}${octaveNumber(cfg.pianoMidi)}` : '🔊 Tocar o Lá';
       paintPlay();
       return;
     }
     const s = strings();
-    sideName.textContent = `Cordas do ${p.label.toLowerCase()}`;
-    sideCount.textContent = `${tuned.size}/${s.length} afinadas`;
     const cur = manual ? Math.min(cfg.sel, s.length - 1) : lastIdx;
     listEl.replaceChildren(...s.map((st, i) => h('div', {
       class: `str pick${i === cur ? (manual ? ' sel' : ' hit') : ''}${tuned.has(i) ? ' tuned' : ''}`,
@@ -357,19 +339,8 @@ function mountTunerCore(root) {
   function buildSettings() {
     const p = prof();
     dr.body.replaceChildren(
-      section('🎯', 'Afinação',
-        !chromatic() ? row('Afinação das cordas', p.tunings && Object.keys(p.tunings).length > 1 ? 'Troque para afinações alternativas.' : 'Afinação padrão do violino.',
-          select(Object.entries(p.tunings).map(([k, v]) => [k, v.label]), cfg.tuning, (v) => update({ tuning: v }))) : null,
-        row('Lá de referência', '440 Hz é o padrão; orquestras costumam usar 440–442.', createSlider({
-          label: 'Lá', compact: true, min: 430, max: 450, step: 1, value: cfg.refA, mark: 440,
-          format: (v) => `${v} Hz`, onChange: (v) => update({ refA: v }),
-        }).el),
-        row('Precisão', 'Quantos cents de erro contam como afinada (1 semitom = 100 cents).',
-          segmented([[3, '±3'], [5, '±5'], [10, '±10']], cfg.tol, (v) => update({ tol: Number(v) }))),
-      ),
       section('👁', 'Na tela',
         row('Gráfico da afinação', 'A linha que mostra como a nota variou nos últimos segundos.', toggle(cfg.showGraph, (v) => update({ showGraph: v }))),
-        row('Detalhes da afinação', 'Instrumento, afinação, Lá de referência e precisão, acima da nota.', toggle(cfg.showChips, (v) => update({ showChips: v }))),
       ),
       section('🔊', 'Som de referência',
         row('Timbre', 'O tom puro é o melhor para afinar de ouvido (sem harmônicos).',
@@ -385,12 +356,9 @@ function mountTunerCore(root) {
   }
 
   function paintTabs() {
-    instrTabs.querySelectorAll('.seg-btn').forEach((b) => {
-      const on = b.dataset.instr === cfg.instr;
-      b.classList.toggle('active', on);
-      b.setAttribute('aria-selected', on);
-    });
+    picker.paint();
     btnAll.hidden = chromatic();
+    drawFields();
   }
 
   function update(patch) {
@@ -407,9 +375,7 @@ function mountTunerCore(root) {
     persist();
     paintTabs();
     buildSettings();
-    drawChips();
     mainCard.classList.toggle('no-graph', !cfg.showGraph);
-    mainCard.classList.toggle('no-chips', !cfg.showChips);
     drawList();
     paintIdle();
   }
@@ -431,6 +397,7 @@ function mountTunerCore(root) {
   update({});
 
   return () => {
+    picker.close();
     stopPlay();
     mic.stop();
     graph.destroy();
@@ -446,29 +413,24 @@ function mountTunerCore(root) {
 export function mountTuner(root) {
   const tools = [['tuner', 'Afinador'], ['metro', 'Metrônomo']];
   let tool = load('pref.tunerTool', 'tuner') === 'metro' ? 'metro' : 'tuner';
-  const seg = h('div', { class: 'seg tn-tool', role: 'tablist', 'aria-label': 'Ferramenta' });
+  const seg = toolTabs(tools, () => tool, (id) => { tool = id; save('pref.tunerTool', tool); show(); });
   const body = h('div', { class: 'tn-body' });
-  root.append(seg, body);
+  root.append(body);
   let off = null;
   let token = 0;
   let shownTool = null;
   async function show() {
     const my = ++token;
     const dir = shownTool ? Math.sign(tools.findIndex(([id]) => id === tool) - tools.findIndex(([id]) => id === shownTool)) : 0;
-    const paintSeg = () => seg.replaceChildren(...tools.map(([id, label]) => h('button', {
-      class: `seg-btn${id === tool ? ' active' : ''}`, role: 'tab', type: 'button', 'aria-selected': String(id === tool),
-      onclick: () => { if (id === tool) return; tool = id; save('pref.tunerTool', tool); show(); },
-    }, label)));
-    paintSeg(); // a pílula do seletor já desliza para a ferramenta nova
+    seg.paint(); // a pílula do seletor já desliza para a ferramenta nova
     const change = async () => {
       off?.();
       off = null;
       body.replaceChildren();
-      root.classList.toggle('wide', tool === 'tuner');
-      if (tool === 'tuner') off = mountTunerCore(body);
+      if (tool === 'tuner') off = mountTunerCore(body, seg);
       else {
         const { mountMetronome } = await import('./metronome.js');
-        if (my === token) off = mountMetronome(body);
+        if (my === token) off = mountMetronome(body, seg);
       }
     };
     const first = !shownTool;
@@ -477,5 +439,5 @@ export function mountTuner(root) {
     else await swap(body, dir, change, () => movers(body));
   }
   show();
-  return () => { token += 1; off?.(); root.classList.remove('wide'); };
+  return () => { token += 1; off?.(); };
 }

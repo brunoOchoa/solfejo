@@ -3,11 +3,17 @@
 import { isLite } from '../perf.js';
 
 const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-const SKIP = '.psub, .drawer, .scrim, .focus-exit, .seg';
-/** Elementos de um contêiner que devem se mover (os fixos e o submenu flutuante ficam parados). */
-export function movers(root) {
-  return [...root.children].filter((el) => !el.matches(SKIP) && getComputedStyle(el).position !== 'fixed');
+const FIXED = '.drawer, .scrim, .focus-exit, .pl-dock';
+/** Os elementos que ficam no fluxo dentro de `el`. Quem guarda algo fixo (gaveta, botões do celular) não se move: o transform o prenderia dentro dele. */
+export function flow(el, out = []) {
+  const css = getComputedStyle(el);
+  if (css.position === 'fixed' || css.display === 'none') return out;
+  if (!el.matches(FIXED) && el.querySelector(FIXED)) [...el.children].forEach((c) => flow(c, out));
+  else out.push(el);
+  return out;
 }
+/** Elementos de um contêiner que devem se mover na troca de sub-abas (as próprias abas ficam paradas). */
+export const movers = (root) => [...root.children].flatMap((el) => flow(el)).filter((el) => !el.matches('.pl-tools, .pl-grab, .seg'));
 
 const play = (els, frames, opts) => els.map((el) => el.animate(frames, opts));
 // espera o fim das animações, mas nunca mais que `ms` (aba em segundo plano congela os relógios: a tela não pode ficar vazia)

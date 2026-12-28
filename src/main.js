@@ -16,12 +16,11 @@ import './select.css';
 import './themepicker.css';
 import './chords.css';
 import './audio.css';
-import './pbar.css';
-import './psub.css';
 import './dock.css';
 import './write.css';
 import './separate.css';
 import './mobile.css';
+import './stage.css';
 import { setAudioTab, primeAudio } from './music/audio.js';
 // o 1º toque na tela acorda a saída de áudio (evita o 1º clique da contagem sumir)
 addEventListener('pointerdown', () => { try { primeAudio(); } catch { /* sem áudio */ } }, { once: true, capture: true });
@@ -36,10 +35,8 @@ import { levelInfo, BADGES, DAILY_GOAL } from './music/xp.js';
 import { initTheme, getTheme, THEME_LABEL, getPaletteId, PALETTES } from './theme.js';
 import { toggleThemePicker } from './ui/themePicker.js';
 import { initPerf, isLite, sampleFrames } from './perf.js';
-import { initCtrlGrab } from './ui/ctrlGrab.js';
-import { initDockSize } from './ui/dockSize.js';
 import { initSegPill } from './ui/segPill.js';
-import { initHoverSub } from './ui/hoverSub.js';
+import { flow } from './ui/motion.js';
 
 // cada tela é carregada sob demanda (o VexFlow e o resto só vêm quando a aba é aberta)
 const ROUTES = {
@@ -60,15 +57,7 @@ let unmount = null;
 let token = 0;
 let current = null;
 
-// anima só os filhos que ficam no fluxo: a gaveta e outros elementos fixos não podem herdar transform (viram posicionados pela tela errada)
-const FIXED = '.drawer, .scrim, .focus-exit';
-function collect(el, out) {
-  if (getComputedStyle(el).position === 'fixed') return out;
-  if (el.querySelector(FIXED)) [...el.children].forEach((c) => collect(c, out)); // não anima quem guarda a gaveta: o transform a prenderia dentro dele
-  else out.push(el);
-  return out;
-}
-const movers = () => [...view.children].reduce((acc, el) => collect(el, acc), []);
+const movers = () => [...view.children].flatMap((el) => flow(el));
 const play = (frames, opts) => movers().map((el) => el.animate(frames, opts));
 
 // troca de aba: a tela atual sai deslizando para o lado da aba, a nova entra do lado oposto (mesma mola da pílula do menu)
@@ -187,7 +176,6 @@ for (const [name, r] of Object.entries(ROUTES)) {
   nav.append(a);
 }
 nav.prepend(pill);
-initHoverSub(nav, view); // submenus de Praticar e de Leitura e solfejo só com o mouse sobre a aba (no computador)
 
 // botões do HUD: efeitos (som + vibração) e tema
 const THEME_ICON_NAME = { auto: 'auto', light: 'sol', dark: 'lua' };
@@ -230,8 +218,6 @@ fxBtn.addEventListener('click', () => { setFxEnabled(!fxEnabled()); paintFxBtn()
 initPerf();
 initTheme();
 initSegPill();
-initCtrlGrab();
-initDockSize();
 
 // celular: cabeçalho e abas inferiores saem da frente ao rolar para baixo e voltam ao rolar para cima
 (() => {

@@ -19,7 +19,7 @@ import {
 import {
   renderExercise, exerciseRows, MIN_DRAW, movePlayhead, fadePlayhead, clefFor, FIGURES, FIGURE_BEATS, FIGURE_NAME,
 } from '../render/exerciseStaff.js';
-import { fitStaff, growStaff } from '../ui/staffZoom.js';
+import { fitStaff } from '../ui/staffZoom.js';
 import { createPitchGraph } from '../ui/pitchGraph.js';
 import { createFingerboard } from '../ui/fingerboard.js';
 import { createViolinView, VIEWS, VIEW_HINT } from '../ui/violinView.js';
@@ -30,7 +30,6 @@ import { createTargetBadge, createDots } from '../ui/targetBadge.js';
 import { load, save, recordSession } from '../storage.js';
 import { swap } from '../ui/motion.js';
 import { hit } from '../ui/fx.js';
-import { createFocusMode } from '../ui/focusMode.js';
 import { awakeSupported, awakeEnabled, setAwakeEnabled } from '../ui/wake.js';
 import { instrumentField } from './singShared.js';
 import {
@@ -41,12 +40,11 @@ import { createSlider, tempoName } from '../ui/slider.js';
 import { createMicMeter } from '../ui/micMeter.js';
 import { openAudioPanel } from '../ui/audioPanel.js';
 import { openEchoCalibration } from '../ui/echoCalibration.js';
-import {
-  createPracticeBar, createExerciseRows, iconButton, micGroup, staffOnlyButton, kbd, narrow } from '../ui/practiceBar.js';
 import { activeProfile, practiceNotice, saveProfile, calStats, extraTolerance, clickLeak, leakText } from '../music/audioProfile.js';
 import { mountChords, wantsChords, CHORD_DEFAULTS } from './chordPractice.js';
 import { mountSong, SONG_DEFAULTS } from './songPractice.js';
-import { createPracticeNav } from '../ui/practiceNav.js';
+import { createPracticeStage, iconButton, narrow, staffOnlyButton } from '../ui/practiceStage.js';
+import { labelled, setLabel, setMicLabel } from '../ui/stage.js';
 
 const DEFAULTS = {
   instr: 'piano', mode: 'free', type: 'major', pattern: 'scale', direction: 'up', octaves: 1,
@@ -223,9 +221,11 @@ function mountNotes(root, { remount }) {
         graph.setMessage('');
         syncProfile();
       } catch (err) {
-        graph.setMessage(err.name === 'NotSupportedError'
+        const why = err.name === 'NotSupportedError'
           ? 'Este navegador não permite microfone (use HTTPS ou localhost).'
-          : 'Microfone bloqueado. Permita o acesso no ícone de cadeado da barra de endereço e tente de novo.');
+          : 'Microfone bloqueado. Permita o acesso no ícone de cadeado da barra de endereço e tente de novo.';
+        graph.setMessage(why);
+        if (cfg.instr === 'violin') setFeedback(['err', why]); // o violino não tem o gráfico, onde a mensagem aparece
         drawMicButton();
         return false;
       }
@@ -276,24 +276,12 @@ function mountNotes(root, { remount }) {
     }
   } });
   function drawMicButton() {
-    btnMic.replaceChildren('🎤', h('span', { class: 'mic-lbl', text: mic.active ? ' Mic ligado' : ' Ligar mic' }));
-    btnMic.classList.toggle('active', mic.active);
+    setMicLabel(btnMic, mic.active);
     graph.el.classList.toggle('mic-off', cfg.instr === 'violin' && !mic.active); // sem microfone não há leitura de afinação para mostrar
     idleOpen();
   }
 
   // ---- elementos da tela -----------------------------------------------------------------
-  // submenu flutuante: instrumento (lista) e área (violino: Escalas ou Músicas; outros: Acordes ou Notas soltas)
-  const nav = createPracticeNav({
-    instruments: INSTRUMENT_PROFILES,
-    getCfg: () => cfg,
-    onInstrument: (id) => update({ instr: id }),
-    onArea: (id) => {
-      if (cfg.instr === 'violin') { cfg.area = id; persist(); remount(); } else update({ content: id });
-    },
-  });
-  const modeTabs = h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Modo' }, [['free', 'Guiado'], ['open', 'Livre'], ['timed', 'Metrônomo']].map(([id, label]) =>
-    h('button', { class: 'seg-btn', role: 'tab', 'data-mode': id, onclick: () => update({ mode: id }) }, label)));
   const chips = h('div', { class: 'info-row' });
   const status = h('div', { class: 'status big', 'aria-live': 'polite' });
   const badge = createTargetBadge();
@@ -304,44 +292,40 @@ function mountNotes(root, { remount }) {
   const feedback = h('div', { class: 'feedback', 'aria-live': 'polite' });
   const resultBox = h('div', { class: 'result' });
   const btnStart = h('button', { class: 'btn primary', onclick: () => start() });
-  const btnListen = h('button', { class: 'btn', onclick: () => listen() }, '🔊 Ouvir');
-  const btnSkip = h('button', { class: 'btn', onclick: () => skip() }, '⏭ Pular');
-  const btnStop = h('button', { class: 'btn', onclick: () => (run?.mode === 'open' ? finishOpen() : stop()), disabled: true }, '■ Parar (Enter)');
-  const btnNew = h('button', { class: 'btn', onclick: () => newExercise() }, '↻ Novo');
-  const btnQuick = h('button', { class: 'btn quick-toggle', 'aria-expanded': 'false', onclick: () => {
-    const open = quick.classList.toggle('open');
-    btnQuick.setAttribute('aria-expanded', open);
-  } }, '🎼 Exercício');
+  const btnListen = labelled(h('button', { class: 'btn', onclick: () => listen() }), '🔊 Ouvir');
+  const btnSkip = labelled(h('button', { class: 'btn', onclick: () => skip() }), '⏭ Pular');
+  const btnStop = labelled(h('button', { class: 'btn act-stop', onclick: () => (run?.mode === 'open' ? finishOpen() : stop()), disabled: true }), '■ Parar (Enter)');
+  const btnNew = labelled(h('button', { class: 'btn', onclick: () => newExercise() }), '↻ Novo');
   const btnCfg = iconButton('ajustes', 'Ajustes', () => toggleDrawer(true), { 'aria-haspopup': 'dialog' });
   useHeaderSettings(btnCfg);
-  const focus = createFocusMode({ iconOnly: true });
-  const rows = createExerciseRows();
-  const quick = rows.el;
-  const metroRow = h('div'); // o andamento agora fica na faixa do exercício; o elemento só guarda o estado "escondido"
-  const staffCard = h('section', { class: 'card staff-card' }, chips, staff, graph.el, violin.strip);
   const staffOnly = () => cfg.showBoard === false && !cfg.names;
   const btnStaff = staffOnlyButton(staffOnly, (v) => withStaffTransition(() => update(v ? { showBoard: false, names: false } : { showBoard: true, names: true }, false)));
-  const liveCard = h('section', { class: 'card live' },
-    h('div', { class: 'live-top' }, badge.el, h('div', { class: 'live-info' }, dots.el, status)),
-    hold, feedback,
-    h('div', { class: 'actions' }, btnStart, h('div', { class: 'actions-sub' }, btnListen, btnSkip, btnStop, btnNew)),
-  );
-  const result = h('section', { class: 'card result-card' }, resultBox);
   const drawerBody = h('div', { class: 'drawer-body' });
   const drawer = h('aside', { class: 'drawer card', 'aria-label': 'Ajustes da prática', inert: true },
     h('div', { class: 'drawer-head' }, h('b', { text: 'Ajustes da prática' }),
       h('button', { class: 'btn', 'aria-label': 'Fechar ajustes', onclick: () => toggleDrawer(false) }, '✕')),
     drawerBody);
   const scrim = h('div', { class: 'scrim', onclick: () => toggleDrawer(false) });
-  root.classList.add('wide');
-  root.append(
-    nav.el,
-    createPracticeBar([modeTabs], [micGroup(btnMic, meter.el), createVolumeControl({ iconOnly: true }).el, focus.btn, btnStaff, rows.btn, btnQuick, btnCfg]),
-    quick,
-    rows.fab,
-    h('div', { class: `inst-grid${cfg.instr === 'violin' ? ' song-grid' : ''}` }, staffCard, h('div', { class: 'inst-side' }, liveCard, result)),
-    scrim, drawer, focus.exit,
-  );
+  const ps = createPracticeStage({
+    instruments: INSTRUMENT_PROFILES,
+    getCfg: () => cfg,
+    onInstrument: (id) => update({ instr: id }),
+    onArea: (id) => { if (cfg.instr === 'violin') { cfg.area = id; persist(); remount(); } else update({ content: id }); },
+    modes: [['free', 'Guiado'], ['open', 'Livre'], ['timed', 'Metrônomo']],
+    getMode: () => cfg.mode,
+    onMode: (id) => update({ mode: id }),
+    live: [badge.el, dots.el, hold, feedback, status],
+    actions: [btnStart, btnStop, btnListen, btnSkip, btnNew],
+    mic: btnMic,
+    meter: meter.el,
+    volume: createVolumeControl().el,
+    staffOnly: btnStaff,
+    main: [chips, staff, graph.el, violin.strip],
+    resultBox,
+    onRoom: () => fitBoard({ force: true }),
+    cls: cfg.instr === 'violin' ? 'vs' : 'ns',
+  });
+  root.append(ps.stage.el, scrim, drawer, btnCfg, ps.focus.exit);
 
   function toggleDrawer(open) {
     settingsOpen = open;
@@ -367,7 +351,7 @@ function mountNotes(root, { remount }) {
     feedback.className = `feedback ${kind}`;
     feedback.textContent = text;
     if (kind === 'ok' || kind === 'err') replay(feedback, 'bump');
-    if (kind === 'ok' || kind === 'warn' || kind === 'err') hit(staff, kind, kind === 'ok' ? 'Certo' : kind === 'warn' ? 'Quase' : 'Errou', staffCard);
+    if (kind === 'ok' || kind === 'warn' || kind === 'err') hit(staff, kind, kind === 'ok' ? 'Certo' : kind === 'warn' ? 'Quase' : 'Errou', ps.card);
   }
 
   // ---- violino em 3D: visão, câmera e arco -------------------------------------------------
@@ -381,29 +365,27 @@ function mountNotes(root, { remount }) {
   let lastDraw = {};
   let zoom = 1; // notas maiores com os controles ocultos (fitStaff)
   function fitBoard({ force = false } = {}) {
-    if (cfg.instr !== 'violin' || narrow() || graph.el.hidden) { resetStaff(); return; }
     if ((run && !force) || !ex) return;
-    const min = violin.minHeight();
     const names = cfg.names || !!finished;
     const figure = cfg.mode === 'timed' ? cfg.figure : 'q';
     const box = staff.querySelector('svg')?.viewBox.baseVal;
-    if (!box?.width) return;
-    const layout = (z) => { const n = exerciseRows(ex.notes.length, figure, Math.max(MIN_DRAW[figure], Math.min(staff.clientWidth, 1400) / z), names); return { rows: n, perRow: n }; };
+    if (!box?.width || !staff.clientWidth) return;
+    const layout = (z, w = staff.clientWidth) => { const n = exerciseRows(ex.notes.length, figure, Math.max(MIN_DRAW[figure], Math.min(w, 1400) / z), names); return { rows: n, perRow: n }; };
     const drawn = exerciseRows(ex.notes.length, figure, box.width, names);
-    const line = ((box.height - 20) / drawn) * (staff.clientWidth / box.width / zoom); // uma linha sem zoom
-    const tops = rows.tops();
-    // até 960 px o painel fica embaixo do violino: reserva a altura dele em execução (~340 px), para o botão Parar caber na tela
-    const left = window.innerHeight - violin.panel.offsetHeight - violin.stripHeight() - (window.innerWidth > 960 ? 49 : 340);
-    const plain = Math.min(layout(1).rows * line + 26, 340, Math.max(130, 0.66 * window.innerHeight - 310)); // altura da pauta com os controles à vista (o teto é o --staff-max do shell.css)
-    const fb = Math.round(Math.max(min - 30, Math.min(300, left - tops.full - plain)));
-    graph.el.style.setProperty('--fb-h', `${fb}px`);
-    if (!rows.off()) { resetStaff(); return; }
-    // controles ocultos: o violino e o arco ficam como estavam, e o espaço ganho é todo da pauta
-    const free = Math.max(plain, left - tops.now - fb);
-    staff.style.maxHeight = `${Math.round(free)}px`;
-    setZoom(fitStaff({ free, line: line + (cfg.names && !lastDraw.labels ? 16 : 0), layout }).zoom); // 16: a linha do resultado sob cada nota, que aparece ao tocar
+    const line = ((box.height - 20) / drawn) * (staff.clientWidth / Math.max(MIN_DRAW[figure], Math.min(staff.clientWidth, 1400))); // uma linha sem zoom
+    const bow = cfg.instr === 'violin';
+    const { room, violinH, min } = violin.room(ps, bow ? { on: !graph.el.hidden } : { on: false, others: chips.offsetHeight + (graph.el.offsetHeight || 0) + 24 });
+    const free = room - 26; // 26: a folga embaixo do desenho
+    const full = layout(1, staff.clientWidth - ps.railGain()).rows;
+    const fit = Math.max(1, Math.floor((free - min) / line));
+    const fb = violinH(free - line * Math.min(fit, full)); // com a conta feita na largura com os controles à vista, o violino não muda quando eles somem
+    const least = narrow() && full > 1 && 2 * line <= free - fb + ps.scrollRoom() ? 2 : 1; // no celular a página pode subir: duas linhas da pauta valem mais que o cabeçalho
+    const space = Math.max(120, free - fb, least * line + 26);
+    const got = fitStaff({ free: space, line: line + (cfg.names && !lastDraw.labels ? 16 : 0), layout, least }); // 16: a linha do resultado sob cada nota, que aparece ao tocar
+    staff.style.maxHeight = layout(got.zoom).rows <= got.shown ? 'none' : `${Math.round(space)}px`;
+    staff.classList.toggle('roomy', layout(got.zoom).rows <= got.shown);
+    setZoom(narrow() ? 1 : got.zoom); // no celular a pauta já ocupa a largura toda
   }
-  function resetStaff() { staff.style.maxHeight = ''; setZoom(1); }
   function setZoom(z) { if (z !== zoom) { zoom = z; draw(lastDraw); } }
   let bowKey = '';
   let bowEvents = [];
@@ -461,11 +443,12 @@ function mountNotes(root, { remount }) {
     draw();
     paintViolin();
     moveBow(0);
-    status.textContent = {
+    status.textContent = '';
+    ps.setIntro({
       free: 'Toque a primeira nota: o app espera cada nota e confirma quando estiver certa.',
       open: 'Prática livre: toque a escala do seu jeito, sem metrônomo e sem pressa. No fim você vê o que acertou.',
       timed: 'O app toca a tônica, dá a contagem (1, 2, 3) e você toca uma nota por pulso.',
-    }[cfg.mode];
+    }[cfg.mode]);
     armedAt = performance.now() + 600;
     idleOpen();
   }
@@ -528,10 +511,9 @@ function mountNotes(root, { remount }) {
   }
 
   function setRunning(on) {
-    if (on && narrow() && quick.classList.contains('open')) { quick.classList.remove('open'); btnQuick.setAttribute('aria-expanded', 'false'); } // celular: as opções fecham ao tocar, para a pauta subir
     btnStart.disabled = on;
-    liveCard.classList.toggle('running', on);
-    staffCard.classList.toggle('running', on);
+    ps.setRunning(on);
+    
     btnNew.disabled = on;
     btnStop.disabled = !on;
     btnSkip.hidden = !(on && run?.mode === 'free');
@@ -664,7 +646,7 @@ function mountNotes(root, { remount }) {
     feedback.className = `feedback ${clean ? 'ok' : 'warn'}`;
     lastFeedback = 'done';
     replay(feedback, 'bump');
-    replay(liveCard, clean ? 'flash-ok' : 'flash-warn');
+    replay(ps.live, clean ? 'flash-ok' : 'flash-warn');
     feedback.textContent = clean ? `✓ ${noteName(ex.notes[r.i])}` : `✓ ${noteName(ex.notes[r.i])} (depois de ${r.errors} tentativa${r.errors > 1 ? 's' : ''} errada${r.errors > 1 ? 's' : ''})`;
     graph.setTargets([{ t0: -Infinity, t1: Infinity, midi: ex.targets[r.i], grade: 'perfect' }]);
     draw({ grades: r.items.map((x) => x.grade), active: -1, labels: r.items.map(freeLabel) });
@@ -1250,10 +1232,9 @@ function mountNotes(root, { remount }) {
     format: (v) => `${v} bpm`, onChange: (v) => update({ bpm: v }, false),
   });
   const bpmField = field('Andamento', bpmSlider.el);
-  const btnCal = h('button', { class: 'btn cal-btn', onclick: () => openCal() });
   const figField = field('Figura (metrônomo)', select(FIGURES, cfg.figure, (v) => update({ figure: v })));
   function buildQuick() {
-    rows.set(
+    ps.setFields(
       [
         field('Tonalidade', select([['auto', 'Sorteada'], ...tonicOptions(cfg.type)], cfg.tonic, (v) => update({ tonic: v }))),
         field('Escala', select(Object.entries(SCALE_TYPES).map(([k, v]) => [k, v.label]), cfg.type, (v) => update({ type: v }))),
@@ -1342,22 +1323,15 @@ function mountNotes(root, { remount }) {
   function paintTabs() {
     const hideBoard = cfg.instr === 'violin' && cfg.showBoard === false; // só pauta: o instrumento sai e a pauta ganha o espaço
     graph.el.hidden = hideBoard;
-    staffCard.classList.toggle('no-board', hideBoard);
+    ps.stage.el.classList.toggle('no-board', hideBoard);
     btnStaff.hidden = cfg.instr !== 'violin';
-    btnStaff.paint();
-    nav.paint();
-    modeTabs.querySelectorAll('.seg-btn').forEach((b) => {
-      const on = b.dataset.mode === cfg.mode;
-      b.classList.toggle('active', on);
-      b.setAttribute('aria-selected', on);
-    });
-    btnStart.textContent = kbd({ free: '▶ Começar (Enter)', open: '▶ Começar a tocar (Enter)', timed: '▶ Tocar no tempo (Enter)' }[cfg.mode]);
-    btnStop.textContent = kbd(cfg.mode === 'open' ? '✓ Terminar' : '■ Parar (Enter)');
+    ps.paint();
+    setLabel(btnStart, { free: '▶ Começar (Enter)', open: '▶ Começar (Enter)', timed: '▶ Tocar no tempo (Enter)' }[cfg.mode]);
+    setLabel(btnStop, cfg.mode === 'open' ? '✓ Terminar (Enter)' : '■ Parar (Enter)');
     btnSkip.hidden = true;
     bpmField.hidden = cfg.mode !== 'timed';
     figField.hidden = cfg.mode !== 'timed';
     paintViolin();
-    btnCal.textContent = `🎯 Calibrar latência (${cfg.offset > 0 ? '+' : ''}${cfg.offset} ms)`;
   }
 
   function update(patchIn, regenerate = true) {
@@ -1391,14 +1365,7 @@ function mountNotes(root, { remount }) {
   });
   resizeObs.observe(staff);
   window.addEventListener('resize', paintViolin);
-  // na primeira abertura os controles de cima ainda podem mudar de altura: refaz a conta quando a página assenta
-  rows.watch({
-    read: () => { let top = 0; for (let n = staff; n; n = n.offsetParent) top += n.offsetTop; return top; }, // sem contar a animação de entrada da tela
-    before: () => staff.offsetHeight,
-    after: (from) => { fitBoard({ force: true }); growStaff(staff, from); followActive(); },
-  });
-  const pageObs = new ResizeObserver(() => fitBoard());
-  pageObs.observe(document.body);
+  ps.stage.onOff(() => { draw(lastDraw); fitBoard({ force: true }); followActive(); });
 
   drawMicButton();
   graph.setMessage('Use fones de ouvido para a referência e o metrônomo não entrarem no microfone.');
@@ -1409,10 +1376,9 @@ function mountNotes(root, { remount }) {
   if (cfg.mode === 'open') ensureMic();
 
   return () => {
-    focus.destroy();
+    ps.destroy();
     stop(true);
     meter.destroy();
-    nav.destroy();
     audioPanel?.close();
     echo?.close();
     navigator.mediaDevices?.removeEventListener?.('devicechange', onDevChange);
@@ -1421,8 +1387,6 @@ function mountNotes(root, { remount }) {
     graph.destroy();
     document.removeEventListener('keydown', onKey);
     resizeObs.disconnect();
-    pageObs.disconnect();
     window.removeEventListener('resize', paintViolin);
-    root.classList.remove('wide');
   };
 }

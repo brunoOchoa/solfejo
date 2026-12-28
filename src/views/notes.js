@@ -1,12 +1,12 @@
 import { useHeaderSettings } from '../ui/settingsHub.js';
 import { h, field, select, isFormTarget } from '../dom.js';
-import { kbd } from '../ui/practiceBar.js';
+import { createStage, setLabel } from '../ui/stage.js';
 import {
   CLEFS, SOLFEGE, LETTERS, MAX_ACCIDENTALS, keyAccidentals, keyLabel, letterOf, noteName, randomPitch,
 } from '../music/theory.js';
 import { renderNote } from '../render/staff.js';
 import { playPitch } from '../music/audio.js';
-import { instrumentField, quickToggle } from './singShared.js';
+import { instrumentField } from './singShared.js';
 import { createVolumeControl } from '../ui/volume.js';
 import {
   section, row, toggle, createDrawer,
@@ -17,7 +17,7 @@ import { hit } from '../ui/fx.js';
 const DEFAULTS = { clef: 'treble', range: 'basic', maxAcc: 0, chromatic: 0, strict: true, len: 20, cifra: false };
 const ACC_BUTTONS = [[-1, '♭', 'Bemol'], [0, '♮', 'Bequadro'], [1, '♯', 'Sustenido']];
 
-export function mountNotes(root) {
+export function mountNotes(root, tools) {
   const cfg = load('cfg.notes', DEFAULTS);
   let session;
   let q = null;
@@ -26,19 +26,18 @@ export function mountNotes(root) {
   let last = null;
   let nextTimer = null;
 
-  const gameL = h('section', { class: 'card staff-card notes-left' });
-  const gameR = h('section', { class: 'card notes-right' });
-  const quick = h('div', { class: 'quick' });
+  const answers = h('section', { class: 'card pl-strip note-strip', 'aria-label': 'Qual é a nota?' });
   const btnCfg = h('button', { class: 'btn', 'aria-haspopup': 'dialog', onclick: () => dr.set(true) }, '⚙ Ajustes');
   const dr = createDrawer('Ajustes das notas', btnCfg);
   useHeaderSettings(btnCfg);
-  root.classList.add('wide');
-  root.append(
-    h('div', { class: 'inst-bar' }, h('b', { class: 'bar-title', text: '🎼 Leitura de notas' }), h('span', { class: 'grow' }), createVolumeControl({ click: false }).el, quickToggle(quick), btnCfg),
-    quick,
-    h('div', { class: 'inst-grid notes-grid' }, gameL, gameR),
-    dr.scrim, dr.drawer,
-  );
+  const btnNext = h('button', { class: 'btn primary', onclick: () => (session.done ? newSession() : nextQuestion()) });
+  const score = h('div', { class: 'nt-score' });
+  const bar = h('div', { class: 'hold-fill in' });
+  const stage = createStage({
+    tools, live: [score, h('div', { class: 'hold-bar', role: 'progressbar', 'aria-label': 'Progresso da sessão' }, bar)], actions: [btnNext],
+    ext: [createVolumeControl({ click: false }).el], strip: answers, cls: 'nt-stage',
+  });
+  root.append(stage.el, dr.scrim, dr.drawer, btnCfg);
 
   const persist = () => save('cfg.notes', cfg);
 
@@ -85,7 +84,7 @@ export function mountNotes(root) {
     recordNoteAnswer(`clef:${q.clef}`, correct, ms);
     playPitch(q.pitch);
     draw();
-    hit(gameL.querySelector('.staff'), correct ? 'ok' : 'err', correct ? 'Certo' : 'Errou', gameL);
+    hit(stage.card.querySelector('.staff'), correct ? 'ok' : 'err', correct ? 'Certo' : 'Errou', stage.card);
     if (correct) nextTimer = setTimeout(nextQuestion, 1000);
   }
 
@@ -123,36 +122,29 @@ export function mountNotes(root) {
   }
 
   function draw() {
-    gameL.replaceChildren();
-    gameR.replaceChildren();
-    if (session.done) return drawSummary();
-
     const acc = session.n ? Math.round((session.correct / session.n) * 100) : 0;
-    const pctDone = Math.round((session.n / cfg.len) * 100);
-    gameL.append(
-      h('div', { class: 'status' },
-        h('span', { text: `Pergunta ${Math.min(session.n + 1, cfg.len)}/${cfg.len}` }),
-        h('span', { text: `Acertos: ${session.correct}${session.n ? ` (${acc}%)` : ''}` }),
-      ),
-      h('div', { class: 'hold-bar', role: 'progressbar', 'aria-label': 'Progresso da sessão' }, h('div', { class: 'hold-fill in', style: `width:${pctDone}%` })),
-    );
-    const staff = h('div', { class: 'staff paper reading-staff' });
-    gameL.append(staff);
-    renderNote(staff, { ...q, maxWidth: 640 });
-
+    score.replaceChildren(
+      h('span', {}, h('b', { text: `${Math.min(session.n + (session.done || answered ? 0 : 1), cfg.len)}/${cfg.len}` }), h('small', { text: 'pergunta' })),
+      h('span', {}, h('b', { text: String(session.correct) }), h('small', { text: 'acertos' })),
+      h('span', {}, h('b', { text: session.n ? `${acc}%` : '—' }), h('small', { text: 'precisão' })));
+    bar.style.width = `${Math.round((session.n / cfg.len) * 100)}%`;
+    answers.hidden = session.done;
+    btnNext.hidden = !session.done && !(answered && !q.result);
+    setLabel(btnNext, session.done ? '↻ Nova sessão' : '▸ Próxima (Enter)');
+    if (session.done) { drawSummary(); return; }
+    const staff = h('div', { class: 'staff paper reading-staff pl-fit' });
     const fb = h('div', { class: `feedback ${answered ? (q.result ? 'ok' : 'err') : ''}`, 'aria-live': 'polite' });
     if (answered) {
       fb.append(q.result
         ? `✓ Correto! ${describe(q.pitch)}`
-        : `✗ Era ${describe(q.pitch)}. Você respondeu ${noteName(q.picked)}.`);
-      if (!q.result) fb.append(h('div', { class: 'hint', text: `Armadura: ${keyLabel(q.keyN)}` }));
+        : `✗ Era ${describe(q.pitch)}. Você respondeu ${noteName(q.picked)}.${q.keyN ? ` Armadura: ${keyLabel(q.keyN)}.` : ''}`);
     } else {
-      fb.append(cfg.strict && q.keyN !== 0 ? 'Atenção à armadura de clave: informe a alteração se houver.' : ' ');
+      fb.append(cfg.strict && q.keyN !== 0 ? 'Atenção à armadura de clave: informe a alteração se houver.' : 'Qual é a nota?');
     }
-    gameL.append(fb);
+    stage.card.replaceChildren(staff, fb);
+    renderNote(staff, q);
 
-    gameR.append(...[
-      h('div', { class: 'side-title' }, h('b', { text: 'Qual é a nota?' }), h('span', { class: 'st-count kbd-hint', text: 'atalhos 1–7' })),
+    answers.replaceChildren(
       h('div', { class: 'acc-row', role: 'group', 'aria-label': 'Alteração' },
         ACC_BUTTONS.map(([value, sym, name]) =>
           h('button', {
@@ -173,32 +165,27 @@ export function mountNotes(root) {
             h('kbd', { text: String(i + 1) }));
         }),
       ),
-      answered && !q.result ? h('button', { class: 'btn primary', onclick: nextQuestion }, kbd('Próxima ▸ (Enter)')) : null,
-    ].filter(Boolean)); // append(null) escreveria "null" na tela
+    );
   }
 
   function drawSummary() {
     const pct = session.n ? Math.round((session.correct / session.n) * 100) : 0;
     const avg = session.n ? (session.ms / session.n / 1000).toFixed(1) : '0.0';
     const worst = Object.entries(session.wrong).sort((a, b) => b[1] - a[1]).slice(0, 3);
-    gameL.append(
+    stage.card.replaceChildren(h('div', { class: 'pl-done' },
       h('h2', { text: 'Sessão concluída' }),
       h('div', { class: 'big-score', text: `${pct}%` }),
       h('p', { text: `${session.correct} de ${session.n} acertos · ${avg}s por nota` }),
-      worst.length
-        ? h('p', { class: 'hint', text: `Revisar: ${worst.map(([n, c]) => `${n} (${c}×)`).join(', ')}` })
-        : h('p', { class: 'hint', text: 'Sem erros. Aumente a dificuldade nas configurações.' }),
-      h('button', { class: 'btn primary', onclick: newSession }, 'Nova sessão'),
-    );
+      h('p', { class: 'hint', text: worst.length ? `Revisar: ${worst.map(([n, c]) => `${n} (${c}×)`).join(', ')}` : 'Sem erros. Aumente a dificuldade nas configurações.' })));
   }
 
   // seletores rápidos (criados uma vez, para o foco do teclado não se perder) e gaveta com o restante
   function buildQuick() {
-    quick.replaceChildren(
+    stage.fields.replaceChildren(
       field('Clave', select([['treble', 'Sol'], ['bass', 'Fá'], ['both', 'Ambas']], cfg.clef, (v) => update({ clef: v }))),
       field('Extensão', select([['basic', 'Dentro da pauta'], ['extended', 'Com linhas suplementares']], cfg.range, (v) => update({ range: v }))),
       field('Armaduras', select(
-        Array.from({ length: MAX_ACCIDENTALS + 1 }, (_, n) => [n, n === 0 ? 'Sem armadura' : `Até ${n} alteração(ões)`]),
+        Array.from({ length: MAX_ACCIDENTALS + 1 }, (_, n) => [n, n === 0 ? 'Sem armadura' : `Até ${n} ${n === 1 ? 'alteração' : 'alterações'}`]),
         cfg.maxAcc, (v) => update({ maxAcc: Number(v) }))),
       field('Notas por sessão', select([[10, '10'], [20, '20'], [50, '50']], cfg.len, (v) => update({ len: Number(v) }))),
     );
@@ -230,6 +217,5 @@ export function mountNotes(root) {
   return () => {
     clearTimeout(nextTimer);
     document.removeEventListener('keydown', onKey);
-    root.classList.remove('wide');
   };
 }

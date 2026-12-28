@@ -77,7 +77,7 @@
 /* celular: cartões numa fila que rola de lado (sobra altura para o quadro) e o quadro fica acima da barra de baixo */
 @media (max-width: 760px) {
   .chord-strip { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 74px; overflow-x: auto; overflow-y: hidden; max-height: none; padding-bottom: 6px; }
-  body:not(.focus-mode) .inst-grid .staff-card .graph-host { bottom: calc(var(--tabbar-h) + 8px + env(safe-area-inset-bottom)); }
+
 }
 body.focus-mode .cb-svg { max-height: min(460px, 46dvh); }
 body.focus-mode .cb-svg.piano { max-height: min(320px, 38dvh); }

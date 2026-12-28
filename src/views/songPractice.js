@@ -7,7 +7,7 @@ import { h, field, select, isFormTarget } from '../dom.js';
 import {
   SONGS, getSong, songFamilies, songVariants, volumesOf, EXERCISES, getExercise, exerciseFamilies, variantsOf,
 } from '../music/songs.js';
-import { fitStaff, growStaff } from '../ui/staffZoom.js';
+import { fitStaff } from '../ui/staffZoom.js';
 import { drawWidth, renderSong, songRows } from '../render/songStaff.js';
 import { evaluateSong, starsFor, mergeEvaluations } from '../music/songEval.js';
 import { Mic } from '../music/mic.js';
@@ -21,7 +21,6 @@ import {
 import { createFingerboard } from '../ui/fingerboard.js';
 import { createTargetBadge } from '../ui/targetBadge.js';
 import { createVolumeControl } from '../ui/volume.js';
-import { createFocusMode } from '../ui/focusMode.js';
 import { createSlider, tempoName } from '../ui/slider.js';
 import { createViolinView, VIEWS, VIEW_HINT } from '../ui/violinView.js';
 import { createMicMeter } from '../ui/micMeter.js';
@@ -38,9 +37,8 @@ import { pitchClassName } from '../music/theory.js';
 import { load, save, recordSession } from '../storage.js';
 import { hit } from '../ui/fx.js';
 import { instrumentField } from './singShared.js';
-import { createPracticeNav } from '../ui/practiceNav.js';
-import {
-  createPracticeBar, createExerciseRows, iconButton, micGroup, staffOnlyButton, kbd, narrow } from '../ui/practiceBar.js';
+import { createPracticeStage, iconButton, narrow, staffOnlyButton } from '../ui/practiceStage.js';
+import { labelled, setLabel, setMicLabel } from '../ui/stage.js';
 
 export const SONG_DEFAULTS = {
   area: 'scales', songId: SONGS[0].id, exId: EXERCISES[0].id, songMode: 'timed', songTempo: 0, songAccomp: 'both', songRange: 'all', songVolume: 'all', songNames: true, songFingers: true, showBoard: true,
@@ -200,8 +198,7 @@ export function mountSong(root, { defaults, remount }) {
   }
   const btnMic = h('button', { class: 'btn', onclick: async () => { if (mic.active) { mic.stop(); detector.reset(); board.reset(); drawMic(); } else await ensureMic(); } });
   function drawMic() {
-    btnMic.replaceChildren('🎤', h('span', { class: 'mic-lbl', text: mic.active ? ' Mic ligado' : ' Ligar mic' }));
-    btnMic.classList.toggle('active', mic.active);
+    setMicLabel(btnMic, mic.active);
     boardHost.classList.toggle('mic-off', !mic.active); // sem microfone não há leitura de afinação para mostrar
   }
   function openAudio() {
@@ -230,15 +227,6 @@ export function mountSong(root, { defaults, remount }) {
   navigator.mediaDevices?.addEventListener?.('devicechange', onDevChange);
 
   // ---- elementos --------------------------------------------------------------------------------
-  const nav = createPracticeNav({
-    instruments: INSTRUMENT_PROFILES,
-    getCfg: () => cfg,
-    onInstrument: (id) => { cfg.instr = id; persist(); remount(); }, // outro instrumento: a tela dele abre
-    onArea: (id) => { cfg.area = id; persist(); remount(); },
-  });
-  const modeTabs = h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Modo' }, MODES.map(([id, label]) =>
-    h('button', { class: 'seg-btn', role: 'tab', 'data-mode': id, onclick: () => update({ songMode: id }) }, label)));
-  const chips = h('div', { class: 'info-row' });
   const staff = h('div', { class: 'staff wide paper song-staff' });
   const status = h('div', { class: 'status big', 'aria-live': 'polite' });
   const statusEl = h('div', { class: 'chord-msg' });
@@ -248,9 +236,9 @@ export function mountSong(root, { defaults, remount }) {
   const feedback = h('div', { class: 'feedback', 'aria-live': 'polite' });
   const resultBox = h('div', { class: 'result' });
   const btnStart = h('button', { class: 'btn primary', onclick: () => start() });
-  const btnStop = h('button', { class: 'btn', onclick: () => stop(), disabled: true }, kbd('■ Parar (Enter)'));
-  const btnHear = h('button', { class: 'btn', onclick: () => hearNote() }, '🔊 Ouvir a nota');
-  const btnSkip = h('button', { class: 'btn', onclick: () => skip() }, '⏭ Pular');
+  const btnStop = labelled(h('button', { class: 'btn act-stop', onclick: () => stop(), disabled: true }), '■ Parar (Enter)');
+  const btnHear = labelled(h('button', { class: 'btn', onclick: () => hearNote() }), '🔊 Ouvir');
+  const btnSkip = labelled(h('button', { class: 'btn', onclick: () => skip() }), '⏭ Pular');
   const staffOnly = () => cfg.showBoard === false && !cfg.songNames;
   const btnStaff = staffOnlyButton(staffOnly, (v) => {
     const go = () => update(v ? { showBoard: false, songNames: false } : { showBoard: true, songNames: true });
@@ -258,39 +246,35 @@ export function mountSong(root, { defaults, remount }) {
   });
   const btnCfg = iconButton('ajustes', 'Ajustes', () => toggleDrawer(true), { 'aria-haspopup': 'dialog' });
   useHeaderSettings(btnCfg);
-  const focus = createFocusMode({ iconOnly: true, onChange: () => setTimeout(() => drawStaff(), 60) });
-  const rows = createExerciseRows();
-  const quick = rows.el;
-  quick.classList.add('keep-first'); // no celular a escolha da música/exercício fica sempre à vista; o resto abre em "Opções"
-  const btnQuick = h('button', { class: 'btn quick-toggle', 'aria-expanded': 'false', onclick: () => {
-    const open = quick.classList.toggle('open');
-    btnQuick.setAttribute('aria-expanded', open);
-  } }, '🎼 Opções');
   const boardHost = h('div', { class: 'graph-host' }, violin.panel, board.el, violin.cameraBox);
   const legend = h('p', { class: 'bow-legend' },
     h('span', {}, h('b', { class: 'bow-down', text: '⊓' }), ' arco para baixo'), h('span', {}, h('b', { class: 'bow-up', text: 'V' }), ' arco para cima'),
     h('span', { text: 'mais apagado = sugestão' }));
-  const staffCard = h('section', { class: 'card staff-card song-card' }, chips, staff, legend, boardHost, violin.strip);
-  const liveCard = h('section', { class: 'card live' },
-    h('div', { class: 'live-top' }, badge.el, h('div', { class: 'live-info' }, status)),
-    hold, feedback, statusEl,
-    h('div', { class: 'actions' }, btnStart, h('div', { class: 'actions-sub' }, btnHear, btnSkip, btnStop)),
-  );
-  const result = h('section', { class: 'card result-card' }, resultBox);
   const drawerBody = h('div', { class: 'drawer-body' });
   const drawer = h('aside', { class: 'drawer card', 'aria-label': 'Ajustes da prática', inert: true },
     h('div', { class: 'drawer-head' }, h('b', { text: 'Ajustes da prática' }), h('button', { class: 'btn', 'aria-label': 'Fechar ajustes', onclick: () => toggleDrawer(false) }, '✕')),
     drawerBody);
   const scrim = h('div', { class: 'scrim', onclick: () => toggleDrawer(false) });
-  root.classList.add('wide');
-  root.append(
-    nav.el,
-    createPracticeBar([modeTabs], [micGroup(btnMic, meter.el), createVolumeControl({ iconOnly: true, song: true }).el, focus.btn, btnStaff, rows.btn, btnQuick, btnCfg]),
-    quick,
-    rows.fab,
-    h('div', { class: 'inst-grid song-grid' }, staffCard, h('div', { class: 'inst-side' }, liveCard, result)),
-    scrim, drawer, focus.exit,
-  );
+  const ps = createPracticeStage({
+    instruments: INSTRUMENT_PROFILES,
+    getCfg: () => cfg,
+    onInstrument: (id) => { cfg.instr = id; persist(); remount(); }, // outro instrumento: a tela dele abre
+    onArea: (id) => { cfg.area = id; persist(); remount(); },
+    modes: MODES,
+    getMode: () => cfg.songMode,
+    onMode: (id) => update({ songMode: id }),
+    live: [badge.el, hold, feedback, statusEl, status],
+    actions: [btnStart, btnStop, btnHear, btnSkip],
+    mic: btnMic,
+    meter: meter.el,
+    volume: createVolumeControl({ song: true }).el,
+    staffOnly: btnStaff,
+    main: [staff, legend, boardHost, violin.strip],
+    resultBox,
+    onRoom: () => fitRows(),
+    cls: 'vs',
+  });
+  root.append(ps.stage.el, scrim, drawer, btnCfg, ps.focus.exit);
 
   function toggleDrawer(open) {
     settingsOpen = open;
@@ -310,7 +294,7 @@ export function mountSong(root, { defaults, remount }) {
     feedback.className = `feedback ${kind}`;
     feedback.textContent = text;
     if (kind === 'ok' || kind === 'err') replay(feedback, 'bump');
-    if (kind === 'ok' || kind === 'warn' || kind === 'err') hit(staff, kind, kind === 'ok' ? 'Certo' : kind === 'warn' ? 'Quase' : 'Errou', staffCard);
+    if (kind === 'ok' || kind === 'warn' || kind === 'err') hit(staff, kind, kind === 'ok' ? 'Certo' : kind === 'warn' ? 'Quase' : 'Errou', ps.card);
   }
 
   // ---- arco ----------------------------------------------------------------------------------------
@@ -335,12 +319,12 @@ export function mountSong(root, { defaults, remount }) {
   }
 
   // ---- pauta e braço ------------------------------------------------------------------------------
-  function drawStaff() {
+  function drawStaff(settled = false) {
     ctrl = renderSong(staff, song(), { names: cfg.songNames || !!finished, fingers: cfg.songFingers, big: cfg.showBoard === false, details: cfg.songMode === 'timed', bowing: bowPlan(), zoom });
     ctrl.setGrades(grades);
     ctrl.setDetails(details);
     ctrl.setActive(activeIdx);
-    fitRows();
+    fitRows(settled);
   }
   /** a janela da pauta mostra linhas inteiras (nunca corta uma no meio): duas, ou mais quando a tela tem altura para elas e o painel de baixo */
   const rowPx = () => {
@@ -348,39 +332,29 @@ export function mountSong(root, { defaults, remount }) {
     const vb = svg?.viewBox?.baseVal;
     return svg && vb?.width ? (ctrl.rowH * svg.clientWidth) / vb.width : 0;
   };
-  const pageTop = (e) => { let y = 0; for (let n = e; n; n = n.offsetParent) y += n.offsetTop; return y; }; // sem contar a animação de entrada da tela, que desloca tudo por um instante
   let rowsShown = 2;
   let zoom = 1; // notas maiores com os controles ocultos (fitStaff)
-  function fitRows() {
-    let px = ctrl ? rowPx() / zoom : 0; // uma linha sem zoom
-    if (!px) { staff.style.removeProperty('max-height'); return; }
-    rowsShown = 2;
-    let want = 1;
-    const layout = (z) => songRows(song(), drawWidth(staff.clientWidth, z), cfg.songNames || !!finished);
-    if (!narrow()) {
-      const tops = rows.tops();
-      const side = window.innerWidth > 960; // até 960 px o braço e o painel ficam um sob o outro
-      const min = violin.minHeight();
-      const board0 = cfg.showBoard === false ? 0 : min + violin.panel.offsetHeight + violin.stripHeight();
-      const other = side ? (board0 ? board0 + 20 : liveCard.offsetHeight) + 29 : liveCard.offsetHeight + board0 + 80;
-      const freeAt = (top) => window.innerHeight - top - other - (legend.hidden ? 0 : legend.offsetHeight + 12);
-      const free = freeAt(tops.full);
-      // janela baixa com a faixa do arco aberta: nem subindo a página até o menu do topo (81 px) cabem duas linhas; mostra uma por vez
-      const least = side && violin.stripHeight() && free + 30 + tops.full - 81 < px * 2 ? 1 : 2; // 30: o que o violino pode ceder
-      rowsShown = Math.max(least, Math.min(5, Math.floor(free / px)));
-      // o que sobra de altura vai para o braço
-      const fb = Math.round(Math.max(min - 30, Math.min(300, min + free - px * Math.min(rowsShown, layout(1).rows))));
-      boardHost.style.setProperty('--fb-h', `${fb}px`);
-      // controles ocultos: o violino e o arco ficam como estavam, e o espaço ganho é todo da pauta
-      if (rows.off()) {
-        const got = fitStaff({ free: freeAt(tops.now) + (board0 ? min - fb : 0), line: px, layout, least: rowsShown === 1 ? 1 : 2 });
-        rowsShown = got.shown;
-        if (board0) want = got.zoom; // só pauta: o espaço vira mais linhas, não notas maiores
-      }
-    }
-    if (want !== zoom) { zoom = want; drawStaff(); return; } // drawStaff volta aqui, já no zoom certo
-    px *= zoom;
-    staff.style.maxHeight = ctrl.rows <= rowsShown ? 'none' : `${Math.round(px * rowsShown)}px`;
+  function fitRows(settled = false) {
+    const px1 = ctrl && staff.clientWidth ? (ctrl.rowH * staff.clientWidth) / drawWidth(staff.clientWidth) : 0; // uma linha sem zoom
+    if (!px1) { staff.style.removeProperty('max-height'); return; }
+    const names = cfg.songNames || !!finished;
+    const width = (z, w = staff.clientWidth) => drawWidth(w, z);
+    const layout = (z) => songRows(song(), width(z), names);
+    const { room, violinH, min } = violin.room(ps, { on: cfg.showBoard !== false, legend });
+    const free = room - 10; // 10: a moldura da pauta
+    // o violino fica com o que sobra das linhas inteiras; a conta usa sempre a largura com os controles à vista, para ele não mudar de tamanho quando eles somem
+    const full = songRows(song(), width(1, staff.clientWidth - ps.railGain()), names).rows;
+    const fit = Math.max(1, Math.min(6, Math.floor((free - min) / px1)));
+    const fb = violinH(free - px1 * Math.min(fit, full));
+    const least = narrow() && full > 1 && 2 * px1 <= free - fb + ps.scrollRoom() ? 2 : 1; // no celular a página pode subir: duas linhas da pauta valem mais que o cabeçalho
+    const got = fitStaff({ free: free - fb, line: px1, layout, least });
+    rowsShown = got.shown;
+    const want = narrow() ? 1 : got.zoom; // no celular a pauta já ocupa a largura toda
+    if (!settled && Math.abs(want - zoom) > 0.001) { zoom = want; drawStaff(true); return; } // drawStaff volta aqui, já no zoom certo
+    const px = px1 * zoom;
+    const all = ctrl.rows <= rowsShown;
+    staff.classList.toggle('roomy', all);
+    staff.style.maxHeight = all ? 'none' : `${Math.round(px * rowsShown) + 6}px`;
   }
   /** barra de posição em tempo real: acha o evento (pausas inclusive) do tempo `beat` e a fração percorrida */
   function movePlayhead(evs, beat) {
@@ -436,17 +410,6 @@ export function mountSong(root, { defaults, remount }) {
     if (first) board.setTargets([{ t0: -Infinity, t1: Infinity, midi: first.midi }]);
   }
 
-  function drawChips() {
-    const s = song();
-    const pr = load(PROGRESS_KEY, {})[s.id];
-    fill(chips,
-      h('span', { class: 'info-chip', text: s.title }),
-      h('span', { class: 'info-chip', text: `${s.meter[0]}/${s.meter[1]} · ${tempo()} bpm` }),
-      cfg.songRange !== 'all' ? h('span', { class: 'info-chip', text: rangeLabel() }) : null,
-      pr ? h('span', { class: 'info-chip', title: `Melhor resultado: ${Math.round(pr.best * 100)}%`, text: `${'★'.repeat(pr.stars)}${'☆'.repeat(3 - pr.stars)}` }) : null,
-    );
-  }
-
   function newView() {
     stop(true);
     finished = null;
@@ -455,15 +418,15 @@ export function mountSong(root, { defaults, remount }) {
     resultBox.replaceChildren();
     holdFill.style.width = '0%';
     setFeedback(['', '']);
-    drawChips();
     drawStaff();
     resetBoard();
     badge.set();
-    status.textContent = {
+    status.textContent = '';
+    ps.setIntro({
       listen: `Ouça ${exMode ? 'o exercício' : 'a música'} com acompanhamento. Os dedos e as notas aparecem na pauta e no braço.`,
       follow: 'Guiado: o app espera cada nota e confirma quando estiver afinada. Notas repetidas pedem um novo golpe de arco.',
       timed: 'Tocar junto: o app dá a contagem, toca o acompanhamento e você toca no tempo.',
-    }[cfg.songMode];
+    }[cfg.songMode]);
   }
 
   // ---- som: acompanhamento e melodia ------------------------------------------------------------------
@@ -530,10 +493,9 @@ export function mountSong(root, { defaults, remount }) {
 
   // ---- iniciar e parar ------------------------------------------------------------------------------------
   function setRunning(on) {
-    if (on && narrow() && quick.classList.contains('open')) { quick.classList.remove('open'); btnQuick.setAttribute('aria-expanded', 'false'); } // celular: as opções fecham ao tocar, para a pauta subir
     btnStart.disabled = on;
-    liveCard.classList.toggle('running', on);
-    staffCard.classList.toggle('running', on);
+    ps.setRunning(on);
+    
     btnStop.disabled = !on;
     btnSkip.hidden = !(on && run?.mode === 'follow');
     btnHear.hidden = !(on && run?.mode === 'follow');
@@ -686,7 +648,7 @@ export function mountSong(root, { defaults, remount }) {
     lastFeedback = 'done';
     replay(feedback, 'bump');
     feedback.textContent = clean ? `✓ ${spellMap([e.pitch]).get(e.midi)}` : `✓ ${spellMap([e.pitch]).get(e.midi)} (depois de ${r.errors} tentativa${r.errors > 1 ? 's' : ''} errada${r.errors > 1 ? 's' : ''})`;
-    hit(staff, clean ? 'ok' : 'warn', '', staffCard);
+    hit(staff, clean ? 'ok' : 'warn', '', ps.card);
     if (r.i + 1 >= r.notes.length) { later(finishFollow, 600); return; }
     r.i++;
     later(showTarget, 280);
@@ -770,7 +732,6 @@ export function mountSong(root, { defaults, remount }) {
     const ratio = tempo() / v;
     cfg.songTempo = v;
     persist();
-    drawChips();
     const r = run;
     if (r.mode === 'follow' || ratio === 1) return; // guiado: não há relógio correndo
     const at = getCtx().currentTime + 0.1;
@@ -945,7 +906,6 @@ export function mountSong(root, { defaults, remount }) {
     const old = pr[song().id] ?? { best: 0, stars: 0, plays: 0 };
     pr[song().id] = { best: Math.max(old.best, res.score), stars: Math.max(old.stars, stars), plays: old.plays + 1, last: Date.now() };
     save(PROGRESS_KEY, pr);
-    drawChips();
     recordSession({
       mode: 'instrument', kind: kind === 'timed' ? 'timed' : 'free', instr: 'violin', score: res.score, total: res.total, hits: res.hits, scale: song().title, pattern: exMode ? 'exercise' : 'song', bpm: tempo(),
     });
@@ -1030,7 +990,7 @@ export function mountSong(root, { defaults, remount }) {
     return f;
   }
   function buildQuick() {
-    rows.set(
+    ps.setFields(
       [
       !exMode
         ? field('Volume', select([['all', 'Todos os volumes'], ...volumes.map((v) => [String(v), typeof v === 'number' ? `Volume ${v}` : v === 'celtic' ? 'Celtic' : 'Outras músicas'])], String(cfg.songVolume ?? 'all'), (v) => {
@@ -1096,14 +1056,9 @@ export function mountSong(root, { defaults, remount }) {
   }
   function paintTabs() {
     boardHost.hidden = cfg.showBoard === false;
-    staffCard.classList.toggle('no-board', cfg.showBoard === false);
-    btnStaff.paint();
-    modeTabs.querySelectorAll('.seg-btn').forEach((b) => {
-      const on = b.dataset.mode === cfg.songMode;
-      b.classList.toggle('active', on);
-      b.setAttribute('aria-selected', on);
-    });
-    btnStart.textContent = kbd({ listen: exMode ? '▶ Ouvir o exercício (Enter)' : '▶ Ouvir a música (Enter)', follow: '▶ Começar (Enter)', timed: '▶ Tocar junto (Enter)' }[cfg.songMode]);
+    ps.stage.el.classList.toggle('no-board', cfg.showBoard === false);
+    ps.paint();
+    setLabel(btnStart, { listen: '▶ Ouvir (Enter)', follow: '▶ Começar (Enter)', timed: '▶ Tocar junto (Enter)' }[cfg.songMode]);
     btnSkip.hidden = true;
     btnHear.hidden = true;
   }
@@ -1127,14 +1082,7 @@ export function mountSong(root, { defaults, remount }) {
   });
   let lastW = 0;
   resizeObs.observe(staff);
-  rows.watch({
-    read: () => pageTop(staff),
-    before: () => staff.offsetHeight,
-    after: (from) => { fitRows(); growStaff(staff, from); if (activeIdx >= 0) followStaff(activeIdx); },
-  });
-  // na primeira abertura os controles de cima ainda podem mudar de altura: refaz a conta de linhas quando a página assenta
-  const pageObs = new ResizeObserver(() => { if (!run) fitRows(); });
-  pageObs.observe(document.body);
+  ps.stage.onOff(() => { drawStaff(); if (activeIdx >= 0) followStaff(activeIdx); });
 
   setInstrument(vbank());
   drawMic();
@@ -1144,10 +1092,9 @@ export function mountSong(root, { defaults, remount }) {
   newView();
 
   return () => {
-    focus.destroy();
+    ps.destroy();
     stop(true);
     meter.destroy();
-    nav.destroy();
     audioPanel?.close();
     calib?.close();
     echo?.close();
@@ -1156,8 +1103,6 @@ export function mountSong(root, { defaults, remount }) {
     navigator.mediaDevices?.removeEventListener?.('devicechange', onDevChange);
     document.removeEventListener('keydown', onKey);
     resizeObs.disconnect();
-    pageObs.disconnect();
     window.removeEventListener('resize', paintBow);
-    root.classList.remove('wide');
   };
 }

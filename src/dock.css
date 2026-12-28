@@ -1,96 +1,4 @@
-/* ================= Painel de ação em faixa =================
-   Em telas largas, o painel da direita (nota alvo, feedback, Começar/Parar…) vira uma faixa fina acima da pauta,
-   e a pauta ganha a largura toda. Em telas estreitas segue como antes (empilhado, controles primeiro). */
-@media (min-width: 961px) {
-  .inst-grid:has(> .inst-side) { grid-template-columns: minmax(0, 1fr); }
-  .inst-grid:has(> .inst-side) > .inst-side { display: contents; }
-  .inst-grid > .inst-side > .live { order: -1; position: sticky; top: 8px; z-index: 6; box-shadow: 0 6px 18px -10px rgba(0, 0, 0, .35); }
-  .inst-grid > .inst-side > :not(.live) { order: 1; }
-
-  .inst-grid > .inst-side > .live {
-    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: var(--s-4); row-gap: 0;
-    padding: var(--s-2) var(--s-3);
-  }
-  .inst-grid .live > .live-top { grid-column: 1; grid-row: 1 / span 2; }
-  .inst-grid .live > :not(.live-top):not(.hold-bar):not(.actions) { grid-column: 2; min-width: 0; text-align: left; }
-  .inst-grid .live > .feedback { min-height: 0; }
-  .inst-grid .live > .actions { grid-column: 3; grid-row: 1 / span 2; display: flex; flex-wrap: nowrap; align-items: center; gap: var(--s-2); }
-  .inst-grid .live > .hold-bar { grid-column: 1 / -1; grid-row: 3; height: 6px; margin-top: var(--s-2); }
-  .inst-grid .live .actions-sub { display: contents; }
-  .inst-grid .live .actions .btn.primary { padding: 10px 18px; font-size: .95rem; white-space: nowrap; }
-  .inst-grid .live .actions-sub .btn { flex: none; padding: 9px 12px; font-size: .8rem; }
-  .inst-grid .live .live-top .target-badge { min-width: 0; }
-  .inst-grid .live .live-top .tb-name { font-size: 2rem; }
-
-  /* ---- acabamento: a faixa tem sempre o mesmo tamanho e o mesmo desenho, com ou sem nota, mensagem ou resultado ---- */
-  .inst-grid > .inst-side > .live {
-    grid-template-columns: 120px minmax(0, 1fr) auto; grid-template-rows: auto auto auto 4px; column-gap: var(--s-4); row-gap: 4px;
-    min-height: 120px; padding: var(--s-4) var(--s-4) calc(var(--s-4) + 4px); overflow: hidden; align-content: center;
-  }
-  .inst-grid .live > .live-top { display: contents; }
-  .inst-grid .live .live-top .target-badge {
-    grid-column: 1; grid-row: 1 / span 3; display: grid !important; place-content: center; width: 120px; height: auto; min-height: 88px; padding: 6px 8px; margin: 0; gap: 2px; overflow: hidden;
-    border-radius: 16px; background: var(--bg); border: 1px solid var(--line); align-self: center;
-  }
-  .inst-grid .live .live-top .target-badge:has(.pill[hidden]):has(.tb-name[hidden]) > * { display: none; }
-  .inst-grid .live .live-top .target-badge:has(.pill[hidden]):has(.tb-name[hidden])::before { content: '♪'; font-size: 1.8rem; color: var(--muted); opacity: .45; }
-  .inst-grid .live .live-top .tb-name { font-size: 2rem; line-height: 1.05; }
-  .inst-grid .live .live-top .tb-sub { font-size: .66rem; line-height: 1.2; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .inst-grid .live .live-top .target-badge .pill { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .inst-grid .live > .live-top > .live-info { grid-column: 2; grid-row: 1; align-self: end; min-height: 0; }
-  .inst-grid .live .live-info .status.big { font-size: .92rem; font-weight: 600; color: var(--ink); line-height: 1.35; min-height: 1.35em; }
-  .inst-grid > .inst-side > .live > .feedback, .inst-grid > .inst-side > .live > .feedback:empty {
-    display: block; grid-column: 2; grid-row: 2; align-self: start; min-height: 1.4em; font-size: .95rem; font-weight: 600; line-height: 1.4;
-  }
-  .inst-grid .live > .chord-msg:empty { display: none; }
-  .inst-grid .live > .chord-msg:not(:empty) { grid-column: 2; grid-row: 3; align-self: start; }
-  .inst-grid .live > .actions { grid-column: 3; grid-row: 1 / span 3; align-self: center; gap: var(--s-2); }
-  .inst-grid .live .actions .btn { min-height: 46px; border-radius: 12px; }
-  .inst-grid .live .actions .btn.primary { padding: 0 24px; font-size: 1rem; margin: 0; width: auto; }
-  .inst-grid .live .actions-sub .btn { padding: 0 16px; font-size: .88rem; }
-  .inst-grid .live > .hold-bar { grid-column: 1 / -1; grid-row: 4; height: 4px; margin: 0 calc(-1 * var(--s-4)) calc(-1 * (var(--s-4) + 4px)); border-radius: 0; background: color-mix(in srgb, var(--line) 70%, transparent); align-self: end; }
-}
-
-/* ================= Músicas e exercícios: a pauta em cima, larga; embaixo, numa faixa baixa, o braço com o arco e o painel de tocar ================= */
-.song-grid > .inst-side { order: 0; }
-@media (min-width: 961px) {
-  .inst-grid.song-grid:has(> .inst-side) {
-    grid-template-columns: minmax(0, 1fr) 216px; grid-auto-rows: auto; gap: var(--s-3); align-items: stretch;
-    background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg, 18px); padding: var(--s-3);
-  }
-  .song-grid > .staff-card { display: contents; }
-  .song-grid > .staff-card > .info-row { display: none; } /* nome e andamento já estão nos controles: o espaço é da pauta */
-  .song-grid > .staff-card > .staff.wide.paper { grid-column: 1 / -1; grid-row: 1; max-width: none; width: 100%; margin: 0; }
-  .song-grid > .staff-card > .bow-legend { grid-column: 1 / -1; grid-row: 2; margin: -4px 0; }
-  .song-grid > .staff-card > .graph-host { grid-column: 1; grid-row: 3; position: static; min-width: 0; }
-  .song-grid > .staff-card > .bow-strip { grid-column: 1 / -1; grid-row: 4; }
-  .song-grid > .inst-side > .result-card { grid-column: 1 / -1; grid-row: 5; }
-  .inst-grid.song-grid { scroll-margin-top: 68px; }
-  main:has(.song-grid) { padding-bottom: 4px; }
-  .song-grid:has(.no-board) > .inst-side > .live { grid-column: 1 / -1; grid-row: 3; order: 0; position: relative; top: 0; }
-
-  /* o painel: coluna estreita ao lado do violino, com a nota grande em cima (ocupa o que sobra), a mensagem e os botões embaixo */
-  .inst-grid.song-grid:not(:has(.no-board)) > .inst-side > .live {
-    grid-column: 2; grid-row: 3; position: relative; top: 0; order: 0; box-shadow: none; background: var(--bg);
-    grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(88px, 1fr) auto auto auto; gap: var(--s-2); min-height: 0; padding: 10px 10px 14px; align-content: stretch;
-  }
-  .song-grid:not(:has(.no-board)) .live .live-top .target-badge { grid-column: 1; grid-row: 1; align-self: stretch; width: 100%; box-sizing: border-box; background: var(--card); }
-  .song-grid:not(:has(.no-board)) .live .live-top .tb-name { font-size: clamp(2rem, 6.4vh, 3.6rem); }
-  .song-grid:not(:has(.no-board)) .live .live-top .tb-sub { font-size: .74rem; }
-  .song-grid:not(:has(.no-board)) .live > .live-top > .live-info { grid-column: 1; grid-row: 2; align-self: center; min-height: 0; }
-  .song-grid:not(:has(.no-board)) .live .live-info .dots { justify-content: center; }
-  .song-grid:not(:has(.no-board)) .live .live-info .status.big { font-size: .82rem; text-align: center; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; min-height: 0; }
-  .inst-grid.song-grid:not(:has(.no-board)) > .inst-side > .live > .feedback, .inst-grid.song-grid:not(:has(.no-board)) > .inst-side > .live > .feedback:empty { grid-column: 1; grid-row: 3; text-align: center; font-size: .86rem; min-height: 0; }
-  .song-grid:not(:has(.no-board)) .live > .chord-msg:not(:empty) { grid-column: 1; grid-row: 3; }
-  .song-grid:not(:has(.no-board)) .live > .actions { grid-column: 1; grid-row: 4; align-self: end; flex-wrap: wrap; }
-  .song-grid:not(:has(.no-board)) .live .actions .btn.primary { flex: 1 1 100%; justify-content: center; }
-  .song-grid:not(:has(.no-board)) .live .actions .btn { min-height: 38px; padding: 0 6px; font-size: .8rem; white-space: nowrap; }
-  .song-grid:not(:has(.no-board)) .live > .actions, .song-grid:not(:has(.no-board)) .live .actions { gap: 6px; }
-  .song-grid:not(:has(.no-board)) .live .actions .btn:disabled { display: none; }
-  .song-grid:not(:has(.no-board)) .live .actions-sub .btn { flex: 1 1 auto; }
-  .song-grid:not(:has(.no-board)) .live > .hold-bar { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; }
-}
-
+/* ================= O violino e o arco das telas de prática (o lugar deles no palco está em stage.css) ================= */
 /* câmera do arco inteiro: na faixa deitada, só um botão no canto; o quadro abre por cima do violino */
 .bow-strip.cam-on { overflow: visible; z-index: 7; }
 .bow-strip > .cam-box[hidden] { display: none; }
@@ -102,37 +10,33 @@
 .bow-strip .cam-zoom-in { display: grid; }
 .bow-strip > .cam-box { top: auto; bottom: 8px; right: 52px; }
 
-/* tela larga: a faixa do arco é uma coluna entre o violino e o painel, e a altura que ela ocupava fica para a pauta */
+/* tela larga: a faixa do arco é uma coluna ao lado do violino, e a altura que ela ocupava fica para a pauta */
 @media (min-width: 1200px) {
-  .inst-grid.song-grid:has(.staff-card:not(.no-board) > .bow-strip.on):not(:has(.violin-bar[hidden])) { grid-template-columns: minmax(0, 1fr) 240px 216px; }
-  .song-grid > .staff-card > .bow-strip { grid-column: 2; grid-row: 3; min-width: 0; }
   .bow-strip > .bow-draw { position: absolute; inset: 55px 0 0; overflow: hidden; }
   .bow-strip .bow-strip-svg { width: 238px; height: 100%; margin: auto; }
   .bow-strip > .strip-bar { position: static; display: flex; align-items: center; gap: 10px; height: 55px; padding: 0 10px; box-sizing: border-box; background: var(--card); border-bottom: 1px solid var(--line); border-radius: 11px 11px 0 0; }
   .bow-strip .strip-bar .cam-zoom { display: grid; flex: 1 1 0; }
   .bow-strip .cam-zoom-in { display: none; }
   .bow-strip > .cam-box { top: 0; right: calc(100% + 8px); bottom: auto; } /* ao lado: o arco fica à vista enquanto se ajusta */
-  .inst-grid.song-grid:has(.staff-card:not(.no-board) > .bow-strip.on):not(:has(.violin-bar[hidden])) > .inst-side > .live { grid-column: 3; }
 }
 
 /* ---- braço e arco, na mesma moldura ---- */
-.song-grid .graph-host { --bow-d: var(--warn); --bow-u: var(--brand-2); }
+.vs .graph-host { --bow-d: var(--warn); --bow-u: var(--brand-2); }
 .staff { --bow-d: var(--warn); --bow-u: var(--brand-2); }
 .bow-down { --bow: var(--bow-d); }
 .bow-up { --bow: var(--bow-u); }
-.inst-grid.song-grid .staff-card .graph-host { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; padding: var(--s-2) var(--s-3); box-sizing: border-box; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-.song-grid .staff-card .graph-host .fb-svg { margin: 0; border: 0; border-radius: 0; background: none; }
-.song-grid .graph-host.mic-off .pg-readout { display: none; }
-.song-grid .graph-host .pg-msg { display: none; }
-.song-grid .graph-host .pg-readout { min-height: 1.4rem; margin: 0; }
-.song-grid .graph-host .pg-note { font-size: 1.1rem; }
+.vs .graph-host { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; padding: var(--s-2) var(--s-3); box-sizing: border-box; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.vs .graph-host .fb-svg { margin: 0; border: 0; border-radius: 0; background: none; }
+.vs .graph-host.mic-off .pg-readout { display: none; }
+.vs .graph-host .pg-msg { display: none; }
+.vs .graph-host .pg-readout { min-height: 1.4rem; margin: 0; }
+.vs .graph-host .pg-note { font-size: 1.1rem; }
 .bow-legend { display: flex; flex-wrap: wrap; gap: 2px var(--s-4); margin: 0; font-size: .76rem; line-height: 1.35; color: var(--muted); --bow-d: var(--warn); --bow-u: var(--brand-2); }
 .bow-legend[hidden] { display: none; }
 .bow-legend b { color: var(--bow); }
 /* barra do violino: visões, zoom e ângulo, arco e sinais; presa no topo da moldura. A largura da moldura (não a da tela) decide o que cabe. */
-/* .graph-host duas vezes: ganha da regra do celular que a prendia acima das abas e, com position: relative, a empurrava por cima da pauta */
-.inst-grid.song-grid .staff-card .graph-host.graph-host { position: relative; bottom: auto; padding: 0; container: violin / inline-size; }
-.song-grid .graph-host > .pgraph { padding: var(--s-2) var(--s-3); margin: 0; box-sizing: border-box; }
+.vs .graph-host { position: relative; bottom: auto; padding: 0; container: violin / inline-size; }
+.vs .graph-host > .pgraph { padding: var(--s-2) var(--s-3); margin: 0; box-sizing: border-box; }
 .violin-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2) 10px; padding: 7px 10px; box-sizing: border-box; background: var(--card); border-bottom: 1px solid var(--line); }
 .violin-bar .view-pills { flex: none; }
 .violin-bar .view-pills .seg-btn { font-size: .8rem; padding: 4px 10px; min-height: 32px; white-space: nowrap; }
@@ -151,7 +55,7 @@
 }
 /* faixa do arco inteiro, embaixo do violino */
 .bow-strip { position: relative; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-sizing: border-box; --bow-d: var(--warn); --bow-u: var(--brand-2); }
-.bow-strip[hidden], .no-board > .bow-strip, .graph-host[hidden] ~ .bow-strip, .graph-host:has(.violin-bar[hidden]) ~ .bow-strip { display: none; }
+.bow-strip[hidden], .no-board .bow-strip, .graph-host[hidden] ~ .bow-strip, .graph-host:has(.violin-bar[hidden]) ~ .bow-strip { display: none; }
 .bow-strip-svg { display: block; width: 100%; height: 156px; }
 @media (max-height: 760px) { .bow-strip-svg { height: 112px; } }
 /* nomes das cordas: num canto fixo, fora do caminho dos dedos e do arco */
@@ -178,7 +82,7 @@
   .violin-bar .vb-btn { width: 38px; padding: 0; }
   .vb-ic { font-size: 1.3em; }
 }
-@container violin (max-width: 500px) {
+@container violin (max-width: 580px) {
   .violin-bar .cam-zoom { display: none; }
   .cam-zoom-in { display: grid; }
 }
@@ -211,12 +115,12 @@
 .staff.no-marks svg .bow-mark.on { stroke-width: 1.8; transform: none; }
 @media (prefers-reduced-motion: reduce) { .staff svg .bow-mark { transition: none; } }
 @media (min-width: 761px) {
-  .inst-grid.song-grid .staff-card .graph-host .fb-svg { height: var(--fb-h, 170px); max-height: none; }
+  .vs .graph-host .fb-svg { height: var(--fb-h, 170px); max-height: none; }
 }
 
 /* ocultar/mostrar o braço: transição de tela (View Transitions), o painel e a pauta deslizam para o novo lugar sem tremer */
-html.vt-staff .song-grid .live { view-transition-name: sg-live; }
-html.vt-staff .song-grid .staff { view-transition-name: sg-staff; }
-html.vt-staff .song-grid .graph-host { view-transition-name: sg-board; }
+html.vt-staff .vs .pl-dock { view-transition-name: sg-live; }
+html.vt-staff .vs .staff { view-transition-name: sg-staff; }
+html.vt-staff .vs .graph-host { view-transition-name: sg-board; }
 html.vt-staff::view-transition-group(*) { animation-duration: .42s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
 html.vt-staff::view-transition-old(sg-staff), html.vt-staff::view-transition-new(sg-staff) { height: 100%; object-fit: none; object-position: top left; }

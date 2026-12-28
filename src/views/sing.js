@@ -1,4 +1,5 @@
 import { h } from '../dom.js';
+import { setMicLabel, toolTabs } from '../ui/stage.js';
 import { Mic } from '../music/mic.js';
 import { PitchSmoother, SMOOTHING } from '../music/smooth.js';
 import { createPitchGraph } from '../ui/pitchGraph.js';
@@ -12,7 +13,7 @@ const MODES = {
   note: { label: 'Nota única', mount: mountNoteMode },
 };
 
-export function mountSing(root) {
+export function mountSing(root, tools) {
   const cfg = load('cfg.sing', SING_DEFAULTS);
   const persist = () => save('cfg.sing', cfg);
   const graph = createPitchGraph({ height: 150 });
@@ -55,19 +56,14 @@ export function mountSing(root) {
     }
   } });
   function drawMicButton() {
-    btnMic.textContent = mic.active ? '🎤 Mic ligado' : '🎤 Ligar mic';
-    btnMic.classList.toggle('active', mic.active);
+    setMicLabel(btnMic, mic.active);
   }
 
-  const tabs = h('div', { class: 'seg', role: 'tablist' }, Object.entries(MODES).map(([id, m]) =>
-    h('button', { class: 'seg-btn', role: 'tab', 'data-mode': id, onclick: () => setMode(id) }, m.label)));
-  const host = h('div', { class: 'stack' });
-  const slot = h('span', { class: 'head-slot' }); // cada modo coloca aqui o seu botão de ajustes
-  root.classList.add('wide');
-  root.append(h('div', { class: 'inst-bar' }, tabs, h('span', { class: 'grow' }), btnMic, slot), host);
+  // as abas do solfejo (Melodia ou Nota única) são a primeira opção da coluna; cada modo monta o próprio palco com elas
+  const tabs = toolTabs(Object.entries(MODES).map(([id, m]) => [id, m.label]), () => cfg.mode, (id) => setMode(id), 'Exercício de solfejo');
 
   const ctx = {
-    cfg, persist, graph, ensureMic, slot,
+    cfg, persist, graph, ensureMic, tools, tabs, btnMic,
     setSmoothing(level) {
       cfg.smooth = level;
       persist();
@@ -85,17 +81,12 @@ export function mountSing(root) {
 
   function setMode(id) {
     if (unmountMode) unmountMode();
-    host.replaceChildren();
-    slot.replaceChildren();
+    root.replaceChildren();
     cfg.mode = id;
     persist();
-    tabs.querySelectorAll('.seg-btn').forEach((b) => {
-      const on = b.dataset.mode === id;
-      b.classList.toggle('active', on);
-      b.setAttribute('aria-selected', on);
-    });
+    tabs.paint();
     graph.reset();
-    unmountMode = MODES[id].mount(host, ctx);
+    unmountMode = MODES[id].mount(root, ctx);
   }
 
   drawMicButton();
@@ -106,6 +97,5 @@ export function mountSing(root) {
     if (unmountMode) unmountMode();
     mic.stop();
     graph.destroy();
-    root.classList.remove('wide');
   };
 }

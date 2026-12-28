@@ -1,5 +1,6 @@
 // Separar (Beta): escolha uma música e o app separa voz, bateria, baixo, piano, guitarra e "outros" (onde fica o violino) no próprio aparelho.
-import { h, select } from '../dom.js';
+import { h, field, select } from '../dom.js';
+import { createStage, setLabel } from '../ui/stage.js';
 import {
   MODELS, SAMPLE_RATE, loadSeparator, isModelCached, clearModels, stemLevels, visibleStems,
 } from '../music/separate.js';
@@ -45,7 +46,7 @@ export function mountSeparate(root) {
 
   // ---- controles -----------------------------------------------------------------------------------
   const hasGpu = !!navigator.gpu;
-  const fileLabel = h('span', { class: 'sp-drop-sub', text: 'mp3, wav, m4a ou ogg' });
+  const fileLabel = h('span', { class: 'sp-drop-sub', text: 'mp3, wav, m4a ou ogg · o áudio não sai do seu aparelho' });
   const fileIn = h('input', { type: 'file', accept: 'audio/*,.mp3,.wav,.m4a,.ogg,.flac', hidden: true, onchange: (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) pick(f); } });
   const dropTitle = h('strong', { class: 'sp-drop-title', text: matchMedia('(hover: none)').matches ? 'Escolher a música' : 'Escolher música ou arrastar o arquivo aqui' });
   const btnPick = h('button', { class: 'sp-drop', type: 'button', onclick: () => { if (!busy) fileIn.click(); } },
@@ -55,7 +56,8 @@ export function mountSeparate(root) {
   btnPick.addEventListener('drop', (e) => { const f = e.dataTransfer?.files?.[0]; if (f && !busy) pick(f); });
   const modelSel = select(Object.entries(MODELS).map(([k, m]) => [k, `${m.short.split(' · ')[0]} · ${m.mb} MB`]), cfg.model, (v) => { cfg.model = v; persist(); paintModelNote(); });
   const lenSel = select(LENGTHS, cfg.secs, (v) => { cfg.secs = v; persist(); });
-  const btnGo = h('button', { class: 'btn primary sp-go', type: 'button', onclick: () => run() }, 'Separar');
+  const btnGo = h('button', { class: 'btn primary', type: 'button', onclick: () => run() });
+  setLabel(btnGo, '✂ Separar');
   const bar = h('progress', { class: 'sp-bar', max: 1, value: 0 });
   bar.hidden = true;
   const status = h('div', { class: 'sp-status', role: 'status' });
@@ -70,16 +72,6 @@ export function mountSeparate(root) {
     row('Guardar a separação', 'Abre depois sem separar de novo.', toggle(cfg.keep !== false, (v) => { cfg.keep = v; persist(); })),
     row('Separações guardadas', 'Libera o espaço usado no aparelho.', btnClearAll)));
   useHeaderSettings(btnCfg);
-  const head = h('section', { class: 'card sp-card' },
-    h('div', { class: 'sp-title' }, h('h2', { text: 'Separar instrumentos' }), h('span', { class: 'sp-beta', text: 'Beta' })),
-    h('p', { class: 'sp-sub', text: 'Escolha uma música e o app separa cada instrumento. Tudo acontece no seu aparelho: o áudio não é enviado a ninguém.' }),
-    btnPick, fileIn,
-    h('div', { class: 'sp-grid' },
-      h('div', { class: 'sp-field' }, h('span', { class: 'sp-lbl', text: 'Modelo' }), modelSel),
-      h('div', { class: 'sp-field' }, h('span', { class: 'sp-lbl', text: 'Trecho' }), lenSel),
-      btnGo),
-    modelNote, gpuNote, bar, status);
-
   // ---- mixer ---------------------------------------------------------------------------------------
   const btnPlay = h('button', { class: 'btn primary sp-play', type: 'button', 'aria-label': 'Tocar', onclick: () => { if (!mx) return; if (mx.playing) stopMix(); else startMix(); } }, '▶');
   const seek = h('input', { class: 'sp-seek', type: 'range', min: 0, max: 1, step: 'any', value: 0, 'aria-label': 'Posição', oninput: (e) => onSeek(Number(e.target.value)) }); // fração 0–1 sem passos: a ponta desliza em vez de pular
@@ -178,8 +170,7 @@ export function mountSeparate(root) {
     h('div', { class: 'sp-tone-foot' }, keyInfo, bFix, h('span', { class: 'sp-tone-state', role: 'status' })),
     fixPanel);
   const toneState = toneBar.querySelector('.sp-tone-state');
-  const mixCard = h('section', { class: 'card sp-card' },
-    h('h2', { text: 'Resultado' }),
+  const mixCard = h('div', { class: 'sp-mix' },
     h('div', { class: 'sp-transport' }, btnPlay, timeline, timeEl),
     loopBar,
     toneBar, rows, hiddenNote, showAll);
@@ -187,7 +178,7 @@ export function mountSeparate(root) {
 
   // ---- separações guardadas neste aparelho ---------------------------------------------------------------------
   const savedList = h('div', { class: 'sp-saved-list' });
-  const savedCard = h('section', { class: 'card sp-card sp-saved' }, h('h2', { text: 'Separações guardadas' }), savedList);
+  const savedCard = h('section', { class: 'card pl-strip sp-saved' }, h('b', { text: 'Separações guardadas' }), savedList);
   savedCard.hidden = true;
   const mb = (b) => `${(b / 1048576).toFixed(0)} MB`;
   async function paintSaved() {
@@ -216,7 +207,12 @@ export function mountSeparate(root) {
       status.textContent = `Separação guardada aberta: ${r.name}.`;
     } catch (err) { status.textContent = `Não consegui abrir: ${err?.message || err}`; } finally { busy = false; }
   }
-  root.append(head, mixCard, savedCard, dr.scrim, dr.drawer, btnCfg);
+  const stage = createStage({
+    tools: h('h2', { class: 'pl-title' }, '🎚 Separar ', h('span', { class: 'sp-beta', text: 'Beta' })),
+    fields: [field('Modelo', modelSel), field('Trecho', lenSel)], actions: [btnGo],
+    main: [btnPick, fileIn, modelNote, gpuNote, bar, status, mixCard], strip: savedCard, cls: 'sp-stage',
+  });
+  root.append(stage.el, dr.scrim, dr.drawer, btnCfg);
   paintSaved();
   paintModelNote();
 

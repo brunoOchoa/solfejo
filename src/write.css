@@ -1,16 +1,7 @@
 /* Escrever partitura */
-.wr-card { max-width: 1100px; margin: 4px auto; padding: 16px 18px 18px; display: grid; gap: var(--s-3); }
-.wr-top { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s-4); flex-wrap: wrap; }
-.wr-title { margin: 0; font-size: 1.25rem; }
-.wr-sub { margin: 2px 0 0; color: var(--muted); font-size: .92rem; }
 .wr-heard-box { display: grid; justify-items: end; gap: 2px; min-width: 76px; }
 .wr-heard-l { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .wr-heard { font: 800 1.5rem/1 'JetBrains Mono', monospace; min-width: 3ch; text-align: right; }
-.wr-ctl { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; }
-.wr-tempo { display: grid; gap: 2px; flex: 1 1 220px; min-width: 200px; }
-.wr-bpm { font-size: .82rem; color: var(--muted); }
-.wr-go { min-height: 48px; min-width: 130px; font-weight: 800; }
-.wr-go.on { background: var(--err); border-color: var(--err); }
 .wr-status { min-height: 1.4em; font-size: .92rem; color: var(--muted); }
 .wr-opts { display: flex; gap: var(--s-4); flex-wrap: wrap; font-size: .9rem; }
 .wr-opt { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
@@ -29,32 +20,15 @@
 .wr-staff { cursor: pointer; }
 .wr-selbox { fill: var(--brand); opacity: .16; stroke: var(--brand); stroke-opacity: .6; stroke-width: 1.5; pointer-events: none; }
 .wr-result summary { cursor: pointer; font-size: .86rem; color: var(--muted); }
-.wr-tr { display: flex; align-items: center; gap: var(--s-2); }
-.wr-tr .slider, .wr-tr > :first-child { flex: 1 1 auto; min-width: 0; }
-.wr-btns { display: flex; gap: var(--s-2); flex: 1 1 260px; }
-.wr-btns .btn { flex: 1 1 0; }
-/* Gravar e Ouvir: mesma altura, mesmo peso, centralizados */
-.wr-btns { align-items: center; }
-.wr-btns .btn { box-sizing: border-box; height: 52px; min-height: 52px; margin: 0; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; font-size: 1.05rem; font-weight: 800; }
-.wr-tr .vol, .wr-tr > :last-child { flex: 0 0 auto; }
-.wr-card { width: 100%; box-sizing: border-box; margin: 0 auto; }
-.wr-card [hidden], .wr-btns [hidden], .wr-edit[hidden], .wr-result[hidden] { display: none !important; }
 
 .wr-incoming { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--brand) 40%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--brand) 10%, transparent); }
 .wr-incoming[hidden] { display: none; }
 .wr-in-t { flex: 1 1 200px; min-width: 0; }
 
-/* celular */
-.wr-card > * { min-width: 0; }
 .wr-staff { max-width: 100%; box-sizing: border-box; overflow-x: auto; }
 .wr-edit { box-sizing: border-box; max-width: 100%; }
 @media (hover: none) { .wr-keys { display: none; } }
 @media (max-width: 560px) {
-  .wr-card { padding: 14px; }
-  .wr-top { flex-wrap: nowrap; align-items: flex-start; gap: 10px; }
-  .wr-top > div:first-child { flex: 1 1 0; min-width: 0; }
-  .wr-heard-box { min-width: 0; flex: 0 0 auto; }
-  .wr-heard { font-size: 1.25rem; }
   .wr-empty { padding: 16px 12px; font-size: .9rem; }
   .wr-key { flex: 1 1 100%; justify-content: space-between; margin-left: 0; }
   .wr-key select, .wr-key [data-select] { max-width: 72%; }
@@ -63,3 +37,13 @@
 /* braço do violino */
 .wr-board { position: relative; width: 100%; height: auto; padding: 8px 10px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--bg) 60%, transparent); }
 .wr-board[hidden] { display: none !important; }
+
+/* no palco */
+.wr-stage .wr-heard-box { display: flex; justify-content: space-between; align-items: baseline; }
+.wr-stage .wr-empty { flex: 1; display: grid; place-content: center; border-style: solid; background: color-mix(in srgb, var(--bg) 60%, transparent); font-size: 1rem; line-height: 1.6; padding: 24px max(16px, 18%); }
+.pl-stage > .staff.wr-staff { flex: 1 1 auto; width: 100%; max-width: none; min-height: 180px; overflow: auto; margin: 0; }
+.pl-stage > .wr-board { flex: none; }
+.wr-stage .fb-svg { max-height: 24vh; }
+.wr-stage .btn.primary[aria-pressed='true'] { background: var(--err); border-color: var(--err); }
+.wr-status:empty { display: none; }
+@media (max-width: 760px) { .wr-stage .pl-live { display: none; } .wr-stage .wr-empty { padding: 16px; } }

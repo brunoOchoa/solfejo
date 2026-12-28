@@ -2,6 +2,7 @@
 // (o tempo não oscila com a tela), acento no primeiro tempo, subdivisões e "tap" para marcar o andamento batendo.
 import { h, field, select, isFormTarget } from '../dom.js';
 import { getCtx, scheduleClick, stopAll, CLICK_SOUNDS, getClickSound, setClickSound } from '../music/audio.js';
+import { createStage, setLabel } from '../ui/stage.js';
 import { createSlider, tempoName } from '../ui/slider.js';
 import { createVolumeControl } from '../ui/volume.js';
 import { keepAwake } from '../ui/wake.js';
@@ -15,7 +16,7 @@ const LOOKAHEAD = 0.14; // segundos agendados à frente
 const MIN = 30;
 const MAX = 240;
 
-export function mountMetronome(root) {
+export function mountMetronome(root, tools) {
   const cfg = { ...DEFAULTS, ...load('cfg.metronome', DEFAULTS) };
   const persist = () => save('cfg.metronome', cfg);
   const clampBpm = (v) => Math.max(MIN, Math.min(MAX, Math.round(v)));
@@ -51,7 +52,7 @@ export function mountMetronome(root) {
   function paintSoundHint(id) { const x = CLICK_SOUNDS.find((y) => y.id === id); soundHint.textContent = x ? `${x.hint}${x.pitched ? ' · pode ser lido como nota pelo microfone: use fones' : ''}` : ''; }
   paintSoundHint(getClickSound());
   const accentTog = toggle(cfg.accent, (v) => { cfg.accent = v; persist(); drawDots(); });
-  const vol = createVolumeControl({ inst: false, iconOnly: true });
+  const vol = createVolumeControl({ inst: false });
 
   // − e + grandes ao lado do número; segurar repete
   const stepBtn = (sym, d, aria) => {
@@ -74,22 +75,20 @@ export function mountMetronome(root) {
       taps = [...taps, now].slice(-6);
       if (taps.length >= 3) { const v = 60000 / ((taps[taps.length - 1] - taps[0]) / (taps.length - 1)); slider.set(v); setBpm(v, true); }
     },
-  }, '👆 Tap');
+  });
+  setLabel(tapBtn, '👆 Marcar batendo');
 
-  const card = h('section', { class: 'card mt-card' },
-    h('div', { class: 'mt-top' }, bpmName, vol.el),
-    h('div', { class: 'mt-main' }, stepBtn('−', -1, 'Diminuir andamento'), h('div', { class: 'mt-num' }, bpmNum, h('span', { class: 'mt-unit', text: 'bpm' })), stepBtn('+', 1, 'Aumentar andamento')),
-    h('div', { class: 'mt-sl' }, slider.el, tapBtn),
-    dots,
-    btn,
-    h('div', { class: 'mt-sound' }, field('Som', soundSel), soundHint),
-    h('div', { class: 'mt-opts' },
-      field('Compasso', beatsSel),
-      field('Subdivisão', subSel),
-      h('div', { class: 'field mt-acc' }, h('span', { text: 'Acento no 1º' }), accentTog)),
-    h('p', { class: 'hint mt-hint', text: 'Espaço liga e desliga · use fones para o clique não entrar no microfone' }));
-
-  root.append(card);
+  const stage = createStage({
+    tools,
+    fields: [
+      field('Compasso', beatsSel), field('Subdivisão', subSel), h('div', { class: 'field mt-snd' }, h('span', { text: 'Som' }), soundSel, soundHint),
+      h('div', { class: 'field mt-acc' }, h('span', { text: 'Acento no 1º' }), accentTog)],
+    actions: [btn, tapBtn], ext: [vol.el], cls: 'mt-stage',
+    main: [h('div', { class: 'mt-body' }, bpmName,
+      h('div', { class: 'mt-main' }, stepBtn('−', -1, 'Diminuir andamento'), h('div', { class: 'mt-num' }, bpmNum, h('span', { class: 'mt-unit', text: 'bpm' })), stepBtn('+', 1, 'Aumentar andamento')),
+      h('div', { class: 'mt-sl' }, slider.el), dots)],
+  });
+  root.append(stage.el);
 
   function paintBpm() {
     bpmNum.textContent = String(cfg.bpm);
@@ -101,7 +100,7 @@ export function mountMetronome(root) {
     shown = -1;
   }
   function paintBtn() {
-    btn.textContent = running ? '■ Parar' : '▶ Iniciar';
+    setLabel(btn, running ? '■ Parar' : '▶ Iniciar');
     btn.classList.toggle('on', running);
     btn.setAttribute('aria-pressed', String(running));
   }

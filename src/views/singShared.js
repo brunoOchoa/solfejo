@@ -1,6 +1,5 @@
 import { field, select } from '../dom.js';
 import { keyLabel } from '../music/theory.js';
-import { h } from '../dom.js';
 import {
   INSTRUMENTS, getInstrument, setInstrument,
 } from '../music/audio.js';
@@ -36,18 +35,4 @@ export const REGISTER_OPTIONS = [[0, 'Como escrito (voz aguda)'], [-1, 'Uma oita
 export function pickKey(cfg) {
   if (cfg.key !== 'auto') return Number(cfg.key);
   return cfg.maxAcc ? Math.floor(Math.random() * (2 * cfg.maxAcc + 1)) - cfg.maxAcc : 0;
-}
-
-/**
- * Botão "🎼 Exercício" (só aparece no celular) que mostra/esconde as opções rápidas dadas.
- * No desktop elas ficam sempre à vista.
- */
-export function quickToggle(...els) {
-  els.forEach((e) => e.classList.add('collapsible'));
-  const btn = h('button', { class: 'btn quick-toggle', 'aria-expanded': 'false', onclick: () => {
-    let open = false;
-    els.forEach((e) => { open = e.classList.toggle('open'); });
-    btn.setAttribute('aria-expanded', open);
-  } }, '🎼 Exercício');
-  return btn;
 }

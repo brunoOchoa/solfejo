@@ -1,7 +1,7 @@
 import { useHeaderSettings } from '../ui/settingsHub.js';
 import { COUNT_BEATS } from '../count.js';
 import { h, field, select, isFormTarget } from '../dom.js';
-import { kbd, narrow } from '../ui/practiceBar.js';
+import { createStage, labelled } from '../ui/stage.js';
 import { MAX_ACCIDENTALS, keyLabel, noteName, midiOf, transpose } from '../music/theory.js';
 import { generateMelody, evaluateSung, MELODY_LEVELS } from '../music/melody.js';
 import { renderMelody, movePlayhead, fadePlayhead } from '../render/melodyStaff.js';
@@ -9,7 +9,7 @@ import { getCtx, scheduleClick, scheduleNote, stopAll, outputLatencyMs } from '.
 import { recordSession } from '../storage.js';
 import { createTargetBadge } from '../ui/targetBadge.js';
 import {
-  keyOptions, pickKey, REGISTER_OPTIONS, smoothField, instrumentField, quickToggle,
+  keyOptions, pickKey, REGISTER_OPTIONS, smoothField, instrumentField,
 } from './singShared.js';
 import {
   section, row, toggle, createDrawer,
@@ -29,13 +29,12 @@ export function mountMelodyMode(host, ctx) {
 
   const status = h('div', { class: 'status big', 'aria-live': 'polite' });
   const badge = createTargetBadge();
-  const staff = h('div', { class: 'staff wide paper' });
+  const staff = h('div', { class: 'staff wide paper pl-fit' });
   const resultBox = h('div', { class: 'result' });
-  const btnPlay = h('button', { class: 'btn primary', onclick: () => start('sing') }, kbd('🎤 Cantar (Enter)'));
-  const btnListen = h('button', { class: 'btn', onclick: () => start('listen') }, '🔊 Ouvir');
-  const btnStop = h('button', { class: 'btn', onclick: () => stop(), disabled: true }, '■ Parar');
-  const btnNew = h('button', { class: 'btn', onclick: () => newMelody(), 'title': 'Nova melodia' }, narrow() ? '↻ Nova' : '↻ Nova melodia');
-  const quick = h('div', { class: 'quick' });
+  const btnPlay = labelled(h('button', { class: 'btn primary', onclick: () => start('sing') }), '🎤 Cantar (Enter)');
+  const btnListen = labelled(h('button', { class: 'btn', onclick: () => start('listen') }), '🔊 Ouvir');
+  const btnStop = labelled(h('button', { class: 'btn act-stop', onclick: () => stop(), disabled: true }), '■ Parar');
+  const btnNew = labelled(h('button', { class: 'btn', onclick: () => newMelody() }), '↻ Nova');
   const btnCfg = h('button', { class: 'btn', 'aria-haspopup': 'dialog', onclick: () => dr.set(true) }, '⚙ Ajustes');
   const dr = createDrawer('Ajustes da melodia', btnCfg);
   useHeaderSettings(btnCfg);
@@ -43,17 +42,11 @@ export function mountMelodyMode(host, ctx) {
     label: 'Andamento', icon: '🥁', min: 40, max: 100, step: 2, value: cfg.bpm, tap: true, format: (v) => `${v} bpm`,
     caption: tempoName, onChange: (v) => update({ bpm: v }, false),
   });
-  const metroRow = h('div', { class: 'metro-row one' }, bpmSlider.el);
-  ctx.slot.append(createVolumeControl().el, quickToggle(quick, metroRow), btnCfg);
-  const staffCard = h('section', { class: 'card staff-card' }, staff, graph.el);
-  const liveCard = h('section', { class: 'card live' },
-    h('div', { class: 'live-top' }, badge.el, h('div', { class: 'live-info' }, status)),
-    h('div', { class: 'actions' }, btnPlay, h('div', { class: 'actions-sub' }, btnListen, btnStop, btnNew)));
-  host.append(
-    quick, metroRow,
-    h('div', { class: 'inst-grid' }, staffCard, h('div', { class: 'inst-side' }, liveCard, h('section', { class: 'card result-card' }, resultBox))),
-    dr.scrim, dr.drawer,
-  );
+  const stage = createStage({
+    tools: ctx.tools, live: [badge.el], actions: [btnPlay, btnStop, btnListen, btnNew],
+    ext: [ctx.btnMic, createVolumeControl().el], main: [staff, status, resultBox, graph.el], cls: 'sg-stage',
+  });
+  host.append(stage.el, dr.scrim, dr.drawer, btnCfg);
 
   const beatMs = () => 60000 / cfg.bpm;
   const shifted = () => melody.notes.map((p) => transpose(p, cfg.register));
@@ -223,11 +216,12 @@ export function mountMelodyMode(host, ctx) {
   document.addEventListener('keydown', onKey);
 
   function buildQuick() {
-    quick.replaceChildren(
+    stage.fields.replaceChildren(ctx.tabs,
       field('Tom', select(keyOptions(), cfg.key, (v) => update({ key: v }))),
       field('Nível', select(Object.entries(MELODY_LEVELS), cfg.level, (v) => update({ level: Number(v) }))),
       field('Notas', select([[4, '4 (1 compasso)'], [8, '8 (2 compassos)'], [12, '12 (3 compassos)']], cfg.length, (v) => update({ length: Number(v) }))),
       field('Registro', select(REGISTER_OPTIONS, cfg.register, (v) => update({ register: Number(v) }, false))),
+      bpmSlider.el,
     );
   }
 

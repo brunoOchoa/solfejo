@@ -131,8 +131,7 @@ export function createViolinView({ board, cfg, persist, marks = false, onChange,
     const tall = (e) => parseFloat(getComputedStyle(e).height) || 0;
     const from = grow.map(tall);
     const y = window.scrollY;
-    let box = strip.parentNode; // quem tem a borda em volta de tudo: no computador, a grade; no celular, o cartão da pauta
-    while (getComputedStyle(box).display === 'contents') box = box.parentNode;
+    const box = strip.parentNode; // o palco
     const w0 = strip.hidden ? 0 : parseFloat(getComputedStyle(strip).width);
     const h0 = strip.hidden ? 0 : tall(strip);
     const o0 = strip.hidden ? 0 : Number(getComputedStyle(strip).opacity);
@@ -148,32 +147,25 @@ export function createViolinView({ board, cfg, persist, marks = false, onChange,
     const resize = () => grow.flatMap((e, i) => { const to = tall(e); return Math.abs(to - from[i]) > 1 ? e.animate({ height: px(from[i], to), maxHeight: px(from[i], to) }, opts) : []; });
     if (asColumn) { // a coluna alarga e estreita; o violino cede ou ganha a largura
       const gap = parseFloat(css.columnGap) || 0;
-      const live = 216;
-      const room = box.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - live - 2 * gap;
-      const wide = WIDE;
-      const cols = (w) => `${room - w}px ${w}px ${live}px`;
-      const slip = (w) => `${-gap * (1 - w / wide)}px`; // fechada, o espaço entre as colunas também some
-      const w1 = open ? wide : 0;
-      const side = document.querySelector('.song-grid > .inst-side > .live');
-      const still = { gridColumn: ['3', '3'] };
+      const room = box.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - gap;
+      const cols = (w) => `${room - w}px ${w}px`;
+      const slip = (w) => `${-gap * (1 - w / WIDE)}px`; // fechada, o espaço entre as colunas também some
+      const w1 = open ? WIDE : 0;
       slides = [
         strip.animate({ opacity: [o0, open ? 1 : 0] }, opts),
         box.animate({ gridTemplateColumns: [cols(w0), cols(w1)] }, opts),
         host.animate({ marginRight: [slip(w0), slip(w1)] }, opts),
-        ...(side ? [side.animate(still, opts)] : []),
         ...resize(),
       ];
       slides[0].onfinish = done;
       return;
     }
-    const pad = parseFloat(css.paddingBottom);
-    const shut = `${Math.max(0, pad - (parseFloat(css.rowGap) || 0))}px`; // o espaço entre as molduras some junto com a faixa
+    const gap = parseFloat(css.rowGap) || 0; // o espaço entre as molduras some junto com a faixa
     const full = tall(strip);
     const part = h0 / full;
     const mine = [
-      strip.animate({ height: px(h0, open ? full : 0), opacity: [o0, open ? 1 : 0] }, opts),
+      strip.animate({ height: px(h0, open ? full : 0), marginTop: px(-gap * (1 - part), open ? 0 : -gap), opacity: [o0, open ? 1 : 0] }, opts),
       bowSvg.animate({ transform: [`translateY(${30 * (1 - part)}px)`, `translateY(${open ? 0 : 30}px)`] }, opts),
-      box.animate({ paddingBottom: [part ? `${pad}px` : shut, open ? `${pad}px` : shut] }, opts),
       ...resize(),
     ];
     slides = mine;
@@ -184,7 +176,7 @@ export function createViolinView({ board, cfg, persist, marks = false, onChange,
   /** ao abrir, a página sobe junto para a faixa não nascer fora da tela, sem esconder a pauta */
   function followStrip(anim, box, phone) {
     if (anim.playState !== 'running') return;
-    const dock = phone && document.querySelector('.live');
+    const dock = phone && document.querySelector('.pl-dock');
     const over = strip.getBoundingClientRect().bottom + 12 - (dock ? dock.getBoundingClientRect().top : window.innerHeight);
     const room = box.getBoundingClientRect().top - (phone ? 8 : 68);
     if (over > 0 && room > 0) window.scrollBy({ top: Math.min(over, room), behavior: 'instant' });
@@ -224,6 +216,27 @@ export function createViolinView({ board, cfg, persist, marks = false, onChange,
     // 0 na coluna, que não ocupa altura; senão a altura final, mesmo no meio da animação: a do desenho, as duas bordas e o espaço entre as molduras
     stripHeight: () => (!asColumn && isOn('bowStrip') && strip.offsetHeight ? parseFloat(getComputedStyle(bowSvg).height) + 14 : 0),
     paint, view, isOn, setView, toggleBow,
-    minHeight: () => (view() === 'eye' ? 195 : 180) + (isOn('bowStrip') ? 30 : 0), // altura mínima do violino no computador; `--fb-h` já sem a barra
+    /**
+     * Divide a altura do palco: `room` é o que sobra para a pauta e o desenho do violino; violinH(px) escolhe a altura do desenho a
+     * partir do que a pauta não usa (e a aplica), e devolve 0 sem violino na tela.
+     */
+    room(ps, { on, legend = null, others = 0 }) {
+      const host = board.el.parentNode;
+      const gap = 12;
+      const phone = window.innerWidth <= 760;
+      const show = on && !ps.hasResult();
+      const bar = show ? host.querySelector('.violin-bar').offsetHeight + 18 + gap : 0; // 18: as bordas e o respiro da moldura
+      const min = show ? (phone ? 150 : (view() === 'eye' ? 180 : 165)) + (!phone && isOn('bowStrip') ? 25 : 0) : 0;
+      const room = ps.room(others + bar + (show ? this.stripHeight() : 0) + (legend && !legend.hidden && !ps.hasResult() ? legend.offsetHeight + 4 : 0));
+      return {
+        room, min,
+        violinH(free) {
+          if (!show) return 0;
+          const px = Math.round(Math.max(min, Math.min(phone ? 230 : 330, free)));
+          host.style.setProperty('--fb-h', `${px}px`);
+          return px;
+        },
+      };
+    },
   };
 }

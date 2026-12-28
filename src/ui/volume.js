@@ -16,8 +16,9 @@ const caption = (v) => (v === 0 ? 'Sem som' : v > 100 ? 'Acima do normal: use fo
  * Os valores valem para a aba atual (a aba é definida em main.js via setAudioTab).
  */
 export function createVolumeControl({ inst = true, click = true, iconOnly = false, song = false } = {}) {
-  const btn = h('button', { class: `btn vol-btn${iconOnly ? ' icon-btn' : ''}`, type: 'button', 'aria-haspopup': 'true', 'aria-expanded': 'false', onclick: () => toggle() }, iconOnly ? null : '🔊 Volume');
-  if (iconOnly) { btn.innerHTML = svgIcon('somOn', '1.2rem'); btn.title = 'Volume'; btn.setAttribute('aria-label', 'Volume'); }
+  const btn = h('button', { class: `btn vol-btn${iconOnly ? ' icon-btn' : ''}`, type: 'button', 'aria-haspopup': 'true', 'aria-expanded': 'false', onclick: () => toggle() }, iconOnly ? null : [h('span', { class: 'bi', text: '🔊' }), h('span', { class: 'bl', text: ' Volume' })]);
+  btn.setAttribute('aria-label', 'Volume');
+  if (iconOnly) { btn.innerHTML = svgIcon('somOn', '1.2rem'); btn.title = 'Volume'; }
   const sliders = [];
   if (song) {
     // modo música: a melodia (violino) e o acompanhamento (piano) têm volumes separados
@@ -64,8 +65,10 @@ export function createVolumeControl({ inst = true, click = true, iconOnly = fals
     const r = btn.getBoundingClientRect();
     const w = Math.min(340, window.innerWidth - 20);
     pop.style.width = `${w}px`;
-    pop.style.top = `${r.bottom + 6}px`;
-    pop.style.left = `${Math.max(10, Math.min(window.innerWidth - w - 10, r.right - w))}px`;
+    const up = window.innerHeight - r.bottom < pop.offsetHeight + 14 && r.top > window.innerHeight / 2; // no pé da coluna de controles: abre para cima
+    pop.style.top = up ? 'auto' : `${r.bottom + 6}px`;
+    pop.style.bottom = up ? `${window.innerHeight - r.top + 6}px` : 'auto';
+    pop.style.left = `${Math.max(10, Math.min(window.innerWidth - w - 10, up ? r.left : r.right - w))}px`;
   }
   function close() {
     if (pop.hidden) return;

@@ -71,12 +71,12 @@ try {
 
   // 3) microfone na aba Praticar: o motor de captura (AudioWorklet ou reserva) precisa entregar quadros
   await page.click('#nav a[data-route="instrumento"]');
-  await page.waitForSelector('.inst-bar');
+  await page.waitForSelector('.pl-rail');
   await page.evaluate(() => { localStorage.setItem('solfejo:cfg.instrument', JSON.stringify({ instr: 'violin', content: 'notes' })); });
   await page.reload();
-  await page.waitForSelector('.inst-bar');
-  await page.click('.inst-bar >> text=Ligar mic');
-  await page.waitForSelector('.inst-bar >> text=Mic ligado', { timeout: 10000 });
+  await page.waitForSelector('.pl-rail');
+  await page.click('.pl-rail >> text=Ligar mic');
+  await page.waitForSelector('.pl-rail >> text=Mic ligado', { timeout: 10000 });
   await page.waitForTimeout(1500);
   await page.click('.mic-meter');
   await page.waitForSelector('.ap-stats');
@@ -88,7 +88,6 @@ try {
   // 4) músicas (violino): a pauta inteira aparece, o braço mostra as notas do trecho e "Ouvir" percorre os compassos
   await page.keyboard.press('Escape'); // fecha o painel de áudio
   await page.waitForSelector('.modal-scrim', { state: 'detached', timeout: 5000 });
-  await page.hover('#nav a[data-route="instrumento"]'); // o submenu (instrumento e área) só aparece com o mouse sobre a aba Praticar
   await page.click('[aria-label="Área"] >> text=Músicas');
   await page.waitForSelector('.song-staff .vf-stavenote', { timeout: 10000 });
   const nNotas = await page.locator('.song-staff .vf-stavenote').count();
@@ -96,7 +95,7 @@ try {
   if (nNotas < 40) falha(`músicas: a pauta tem só ${nNotas} notas`);
   if (nBraco < 3) falha(`músicas: o braço mostra só ${nBraco} notas`);
   await page.click('[aria-label="Modo"] >> text=Ouvir');
-  await page.click('.btn.primary >> text=Ouvir a música');
+  await page.click('.pl-acts .btn.primary >> text=Ouvir');
   await page.waitForSelector('.tb-sub >> text=compasso 2', { timeout: 8000 });
   console.log(nNotas >= 40 && nBraco >= 3 ? `✓ músicas: ${nNotas} notas na pauta, ${nBraco} no braço, ouvir percorre os compassos` : '✗ músicas');
 } catch (e) {

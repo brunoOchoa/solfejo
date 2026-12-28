@@ -1,7 +1,7 @@
 // Nota única: aparece uma nota, o app toca, você canta e ele confirma quando você a sustenta afinado.
 import { useHeaderSettings } from '../ui/settingsHub.js';
 import { h, field, select, isFormTarget } from '../dom.js';
-import { kbd } from '../ui/practiceBar.js';
+import { createStage, labelled } from '../ui/stage.js';
 import { MAX_ACCIDENTALS, keyLabel, noteName, midiOf, pitchClassName, transpose } from '../music/theory.js';
 import { generateNote, foldCents } from '../music/melody.js';
 import { HoldTracker } from '../music/smooth.js';
@@ -11,7 +11,7 @@ import { recordSession } from '../storage.js';
 import { hit } from '../ui/fx.js';
 import { createTargetBadge, createDots } from '../ui/targetBadge.js';
 import {
-  keyOptions, pickKey, REGISTER_OPTIONS, smoothField, instrumentField, quickToggle,
+  keyOptions, pickKey, REGISTER_OPTIONS, smoothField, instrumentField,
 } from './singShared.js';
 import {
   section, row, toggle, segmented, createDrawer,
@@ -30,32 +30,25 @@ export function mountNoteMode(host, ctx) {
   let lastFeedback = '';
 
   const status = h('div', { class: 'status big', 'aria-live': 'polite' });
-  const staff = h('div', { class: 'staff wide paper' });
+  const staff = h('div', { class: 'staff wide paper pl-fit' });
   const badge = createTargetBadge();
   const dots = createDots();
   const holdFill = h('div', { class: 'hold-fill' });
   const hold = h('div', { class: 'hold-bar', role: 'progressbar', 'aria-label': 'Tempo sustentando a nota' }, holdFill);
   const feedback = h('div', { class: 'feedback', 'aria-live': 'polite' });
   const resultBox = h('div', { class: 'result' });
-  const btnStart = h('button', { class: 'btn primary', onclick: () => begin() }, kbd('▶ Começar (Enter)'));
-  const btnReplay = h('button', { class: 'btn', onclick: () => replay(), disabled: true }, '🔊 Ouvir a nota');
-  const btnSkip = h('button', { class: 'btn', onclick: () => skip(), disabled: true }, '⏭ Pular');
-  const btnStop = h('button', { class: 'btn', onclick: () => endSession(), disabled: true }, '■ Encerrar');
-  const quick = h('div', { class: 'quick' });
+  const btnStart = labelled(h('button', { class: 'btn primary', onclick: () => begin() }), '▶ Começar (Enter)');
+  const btnReplay = labelled(h('button', { class: 'btn', onclick: () => replay(), disabled: true }), '🔊 Ouvir');
+  const btnSkip = labelled(h('button', { class: 'btn', onclick: () => skip(), disabled: true }), '⏭ Pular');
+  const btnStop = labelled(h('button', { class: 'btn act-stop', onclick: () => endSession(), disabled: true }), '■ Encerrar');
   const btnCfg = h('button', { class: 'btn', 'aria-haspopup': 'dialog', onclick: () => dr.set(true) }, '⚙ Ajustes');
   const dr = createDrawer('Ajustes da nota única', btnCfg);
   useHeaderSettings(btnCfg);
-  ctx.slot.append(createVolumeControl({ click: false }).el, quickToggle(quick), btnCfg);
-  const staffCard = h('section', { class: 'card staff-card' }, staff, graph.el);
-  const liveCard = h('section', { class: 'card live' },
-    h('div', { class: 'live-top' }, badge.el, h('div', { class: 'live-info' }, dots.el, status)),
-    hold, feedback,
-    h('div', { class: 'actions' }, btnStart, h('div', { class: 'actions-sub' }, btnReplay, btnSkip, btnStop)));
-  host.append(
-    quick,
-    h('div', { class: 'inst-grid' }, staffCard, h('div', { class: 'inst-side' }, liveCard, h('section', { class: 'card result-card' }, resultBox))),
-    dr.scrim, dr.drawer,
-  );
+  const stage = createStage({
+    tools: ctx.tools, live: [badge.el, dots.el, hold, feedback], actions: [btnStart, btnStop, btnReplay, btnSkip],
+    ext: [ctx.btnMic, createVolumeControl({ click: false }).el], main: [staff, status, resultBox, graph.el], cls: 'sg-stage',
+  });
+  host.append(stage.el, dr.scrim, dr.drawer, btnCfg);
 
   const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.push(id); return id; };
   const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
@@ -233,7 +226,7 @@ export function mountNoteMode(host, ctx) {
   document.addEventListener('keydown', onKey);
 
   function buildQuick() {
-    quick.replaceChildren(
+    stage.fields.replaceChildren(ctx.tabs,
       field('Tom', select(keyOptions(), cfg.key, (v) => update({ key: v }))),
       field('Registro', select(REGISTER_OPTIONS, cfg.register, (v) => update({ register: Number(v) }))),
       field('Notas por sessão', select([[5, '5'], [10, '10'], [20, '20']], cfg.count, (v) => update({ count: Number(v) }))),

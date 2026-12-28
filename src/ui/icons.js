@@ -11,6 +11,8 @@ const P = {
   pauta: '<path d="M3 7h18M3 10.5h18M3 14h18M3 17.5h18"/><ellipse cx="14.5" cy="12.2" rx="2.3" ry="1.7" fill="currentColor" stroke="none"/>',
   recolher: '<path d="m6 11 6-6 6 6M6 18l6-6 6 6"/>',
   recolherMin: '<path d="m6 14 6-6 6 6"/><path d="M6 19h12"/>',
+  fechaColuna: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15M16.5 9.5 14 12l2.5 2.5"/>',
+  abreColuna: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15M14 9.5l2.5 2.5-2.5 2.5"/>',
   expandir: '<path d="m6 9 6 6 6-6"/>',
   foco: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
   sol: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',

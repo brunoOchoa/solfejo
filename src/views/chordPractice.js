@@ -18,7 +18,6 @@ import {
 } from '../music/audio.js';
 import { load, save, recordSession } from '../storage.js';
 import { hit } from '../ui/fx.js';
-import { createFocusMode } from '../ui/focusMode.js';
 import { awakeSupported, awakeEnabled, setAwakeEnabled } from '../ui/wake.js';
 import { instrumentField } from './singShared.js';
 import {
@@ -32,9 +31,8 @@ import { createMicMeter } from '../ui/micMeter.js';
 import { openAudioPanel } from '../ui/audioPanel.js';
 import { openCalibration } from '../ui/calibration.js';
 import { openEchoCalibration } from '../ui/echoCalibration.js';
-import { createPracticeNav } from '../ui/practiceNav.js';
-import {
-  createPracticeBar, createExerciseRows, iconButton, micGroup, kbd } from '../ui/practiceBar.js';
+import { createPracticeStage, iconButton } from '../ui/practiceStage.js';
+import { labelled, setLabel, setMicLabel } from '../ui/stage.js';
 import { activeProfile, saveProfile, extraTolerance } from '../music/audioProfile.js';
 
 export const CHORD_DEFAULTS = {
@@ -150,19 +148,10 @@ export function mountChords(root, { defaults, remount }) {
   }
   const btnMic = h('button', { class: 'btn', onclick: async () => { if (mic.active) stopMic(); else await ensureMic(); } });
   function drawMicButton() {
-    btnMic.replaceChildren('🎤', h('span', { class: 'mic-lbl', text: mic.active ? ' Mic ligado' : ' Ligar mic' }));
-    btnMic.classList.toggle('active', mic.active);
+    setMicLabel(btnMic, mic.active);
   }
 
   // ---- elementos --------------------------------------------------------------------------
-  const nav = createPracticeNav({
-    instruments: INSTRUMENT_PROFILES,
-    getCfg: () => cfg,
-    onInstrument: (id) => update({ instr: id }),
-    onArea: (id) => update({ content: id }),
-  });
-  const modeTabs = h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Modo' }, [['free', 'Guiado'], ['open', 'Livre'], ['timed', 'Metrônomo']].map(([id, label]) =>
-    h('button', { class: 'seg-btn', role: 'tab', 'data-mode': id, onclick: () => update({ mode: id }) }, label)));
   const chips = h('div', { class: 'info-row' });
   const strip = h('div', { class: 'chord-strip', role: 'list', 'aria-label': 'Acordes do exercício' });
   const board = createChordBoard();
@@ -177,42 +166,37 @@ export function mountChords(root, { defaults, remount }) {
   const feedback = h('div', { class: 'feedback', 'aria-live': 'polite' });
   const resultBox = h('div', { class: 'result' });
   const btnStart = h('button', { class: 'btn primary', onclick: () => start() });
-  const btnListen = h('button', { class: 'btn', onclick: () => listen() }, '🔊 Ouvir');
-  const btnSkip = h('button', { class: 'btn', onclick: () => skip() }, '⏭ Pular');
-  const btnStop = h('button', { class: 'btn', onclick: () => (run?.mode === 'open' ? finishOpen() : stop()), disabled: true }, '■ Parar (Enter)');
-  const btnNew = h('button', { class: 'btn', onclick: () => newExercise() }, '↻ Novo');
-  const btnQuick = h('button', { class: 'btn quick-toggle', 'aria-expanded': 'false', onclick: () => {
-    const open = quick.classList.toggle('open');
-    btnQuick.setAttribute('aria-expanded', open);
-  } }, '🎼 Exercício');
+  const btnListen = labelled(h('button', { class: 'btn', onclick: () => listen() }), '🔊 Ouvir');
+  const btnSkip = labelled(h('button', { class: 'btn', onclick: () => skip() }), '⏭ Pular');
+  const btnStop = labelled(h('button', { class: 'btn act-stop', onclick: () => (run?.mode === 'open' ? finishOpen() : stop()), disabled: true }), '■ Parar (Enter)');
+  const btnNew = labelled(h('button', { class: 'btn', onclick: () => newExercise() }), '↻ Novo');
   const btnCfg = iconButton('ajustes', 'Ajustes', () => toggleDrawer(true), { 'aria-haspopup': 'dialog' });
   useHeaderSettings(btnCfg);
-  const focus = createFocusMode({ iconOnly: true });
-  const rows = createExerciseRows();
-  const quick = rows.el;
-  const metroRow = h('div'); // o andamento agora fica na faixa do exercício; o elemento só guarda o estado "escondido"
-  const staffCard = h('section', { class: 'card staff-card chord-card' }, chips, strip, boardHost);
-  const liveCard = h('section', { class: 'card live' },
-    h('div', { class: 'live-top' }, badge.el, h('div', { class: 'live-info' }, dots.el, status)),
-    hold, feedback,
-    h('div', { class: 'actions' }, btnStart, h('div', { class: 'actions-sub' }, btnListen, btnSkip, btnStop, btnNew)),
-  );
-  const result = h('section', { class: 'card result-card' }, resultBox);
   const drawerBody = h('div', { class: 'drawer-body' });
   const drawer = h('aside', { class: 'drawer card', 'aria-label': 'Ajustes da prática', inert: true },
     h('div', { class: 'drawer-head' }, h('b', { text: 'Ajustes da prática' }),
       h('button', { class: 'btn', 'aria-label': 'Fechar ajustes', onclick: () => toggleDrawer(false) }, '✕')),
     drawerBody);
   const scrim = h('div', { class: 'scrim', onclick: () => toggleDrawer(false) });
-  root.classList.add('wide');
-  root.append(
-    nav.el,
-    createPracticeBar([modeTabs], [micGroup(btnMic, meter.el), createVolumeControl({ iconOnly: true }).el, focus.btn, rows.btn, btnQuick, btnCfg]),
-    quick,
-    rows.fab,
-    h('div', { class: 'inst-grid' }, staffCard, h('div', { class: 'inst-side' }, liveCard, result)),
-    scrim, drawer, focus.exit,
-  );
+  const ps = createPracticeStage({
+    instruments: INSTRUMENT_PROFILES,
+    getCfg: () => cfg,
+    onInstrument: (id) => update({ instr: id }),
+    onArea: (id) => update({ content: id }),
+    modes: [['free', 'Guiado'], ['open', 'Livre'], ['timed', 'Metrônomo']],
+    getMode: mode,
+    onMode: (id) => update({ mode: id }),
+    live: [badge.el, dots.el, hold, feedback, status],
+    actions: [btnStart, btnStop, btnListen, btnSkip, btnNew],
+    mic: btnMic,
+    meter: meter.el,
+    volume: createVolumeControl().el,
+    main: [chips, strip, boardHost],
+    resultBox,
+    onRoom: () => {},
+    cls: 'ch',
+  });
+  root.append(ps.stage.el, scrim, drawer, btnCfg, ps.focus.exit);
 
   function toggleDrawer(open) {
     settingsOpen = open;
@@ -236,7 +220,7 @@ export function mountChords(root, { defaults, remount }) {
     feedback.className = `feedback ${kind}`;
     feedback.textContent = text;
     if (kind === 'ok' || kind === 'err') replay(feedback, 'bump');
-    if (kind === 'ok' || kind === 'warn' || kind === 'err') hit(board.el, kind, kind === 'ok' ? 'Certo' : kind === 'warn' ? 'Quase' : 'Errou', staffCard);
+    if (kind === 'ok' || kind === 'warn' || kind === 'err') hit(board.el, kind, kind === 'ok' ? 'Certo' : kind === 'warn' ? 'Quase' : 'Errou', ps.card);
   }
 
   // ---- exercício --------------------------------------------------------------------------
@@ -256,11 +240,12 @@ export function mountChords(root, { defaults, remount }) {
     drawChips();
     drawStrip();
     showChord(0);
-    status.textContent = {
+    status.textContent = '';
+    ps.setIntro({
       free: 'Toque o primeiro acorde: o app espera cada acorde e confirma quando as notas dele estiverem soando.',
       open: 'Prática livre: as notas da escala estão no instrumento. Toque os acordes na ordem, do seu jeito e sem pressa; no fim você vê o que acertou.',
       timed: 'O app toca o primeiro acorde, dá a contagem (1, 2, 3) e você troca de acorde no ritmo.',
-    }[mode()];
+    }[mode()]);
     badge.set();
     dots.clear();
   }
@@ -339,8 +324,8 @@ export function mountChords(root, { defaults, remount }) {
 
   function setRunning(on) {
     btnStart.disabled = on;
-    liveCard.classList.toggle('running', on);
-    staffCard.classList.toggle('running', on);
+    ps.setRunning(on);
+    
     btnNew.disabled = on;
     btnStop.disabled = !on;
     btnSkip.hidden = !(on && run?.mode === 'free');
@@ -467,9 +452,9 @@ export function mountChords(root, { defaults, remount }) {
     feedback.className = `feedback ${clean ? 'ok' : 'warn'}`;
     lastFeedback = 'done';
     replay(feedback, 'bump');
-    replay(liveCard, clean ? 'flash-ok' : 'flash-warn');
+    replay(ps.live, clean ? 'flash-ok' : 'flash-warn');
     feedback.textContent = clean ? `✓ ${c.symbol}` : `✓ ${c.symbol} (depois de ${r.errors} tentativa${r.errors > 1 ? 's' : ''} errada${r.errors > 1 ? 's' : ''})`;
-    hit(board.el, clean ? 'ok' : 'warn', c.symbol, staffCard);
+    hit(board.el, clean ? 'ok' : 'warn', c.symbol, ps.card);
     paintStrip(r.i);
     if (r.i + 1 >= ex.chords.length) { later(finishFree, 700); return; }
     r.i++;
@@ -731,7 +716,7 @@ export function mountChords(root, { defaults, remount }) {
   const dirField = field('Direção', select(Object.entries(DIRECTIONS), cfg.direction, (v) => update({ direction: v })));
   const shapeField = field('Formas', select([['open', 'Abertas'], ['barre', 'Com pestana']], cfg.chordShape, (v) => update({ chordShape: v })));
   function buildQuick() {
-    rows.set(
+    ps.setFields(
       [
       field('Exercício', select(Object.entries(PROGRESSIONS).map(([k, v]) => [k, v.label]), cfg.chordProg, (v) => update({ chordProg: v }))),
       field('Tonalidade', select([['auto', 'Sorteada'], ...tonicOptions(cfg.type)], cfg.tonic, (v) => update({ tonic: v }))),
@@ -801,14 +786,9 @@ export function mountChords(root, { defaults, remount }) {
   }
 
   function paintTabs() {
-    nav.paint();
-    modeTabs.querySelectorAll('.seg-btn').forEach((b) => {
-      const on = b.dataset.mode === mode();
-      b.classList.toggle('active', on);
-      b.setAttribute('aria-selected', on);
-    });
-    btnStart.textContent = kbd({ free: '▶ Começar (Enter)', open: '▶ Começar a tocar (Enter)', timed: '▶ Tocar no tempo (Enter)' }[mode()]);
-    btnStop.textContent = kbd(mode() === 'open' ? '✓ Terminar' : '■ Parar (Enter)');
+    ps.paint();
+    setLabel(btnStart, { free: '▶ Começar (Enter)', open: '▶ Começar (Enter)', timed: '▶ Tocar no tempo (Enter)' }[mode()]);
+    setLabel(btnStop, mode() === 'open' ? '✓ Terminar (Enter)' : '■ Parar (Enter)');
     btnSkip.hidden = true;
     bpmField.hidden = mode() !== 'timed';
     beatsField.hidden = mode() !== 'timed';
@@ -841,17 +821,15 @@ export function mountChords(root, { defaults, remount }) {
   newExercise();
 
   return () => {
-    focus.destroy();
+    ps.destroy();
     stop(true);
     clearInterval(sampler);
     mic.stop();
     meter.destroy();
-    nav.destroy();
     audioPanel?.close();
     echo?.close();
     calib?.close();
     navigator.mediaDevices?.removeEventListener?.('devicechange', onDevChange);
     document.removeEventListener('keydown', onKey);
-    root.classList.remove('wide');
   };
 }
