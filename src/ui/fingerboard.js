@@ -120,9 +120,12 @@ export function createFingerboard({ position = '1' } = {}) {
 
   const layer = sv('g');
   const cursor = sv('g', { class: 'fb-cursor' });
-  const ring = sv('circle', { r: 12, class: 'fb-cring' });
-  const dot = sv('circle', { r: 4.5, class: 'fb-cdot' });
-  cursor.append(ring, dot);
+  // nota ouvida: um aro em volta da nota certa (o número do dedo continua à vista) ou, fora dela, uma bola com o nome do que soou
+  const heard = sv('text', { y: 3.5, class: 'fb-cname', 'text-anchor': 'middle' });
+  cursor.append(
+    sv('circle', { r: 18, class: 'fb-chalo-edge' }), sv('circle', { r: 18, class: 'fb-chalo' }),
+    sv('circle', { r: 13, class: 'fb-cball' }), heard,
+  );
   cursor.style.opacity = '0';
   svg.append(layer, cursor);
 
@@ -183,7 +186,8 @@ export function createFingerboard({ position = '1' } = {}) {
 
   function render() {
     const now = performance.now();
-    const { all, act, nxt } = activeTargets(now);
+    const { all, act, nxt: timedNext } = activeTargets(now);
+    const nxt = timedNext ?? (!cfg.nearest && nextMidi != null ? { midi: nextMidi, t0: Infinity } : null); // sem relógio (guiado, ouvir), quem chama diz qual é a próxima
     const scaleSet = cfg.nearest ? [] : [...new Set(scale.map((m) => Math.round(m)))];
     const key = JSON.stringify([cfg.position, cfg.nearest, all, scaleSet, act.map((t) => [t.midi, t.grade, Number.isFinite(t.t0)]), nxt?.midi, nextMidi, markers.map((m) => [m.t, m.midi, m.color, m.extra])]);
     if (key !== sig) {
@@ -203,11 +207,11 @@ export function createFingerboard({ position = '1' } = {}) {
       });
       all.forEach((m) => ghost(m, { cls: `fb-ghost${nextMidi != null && Math.round(nextMidi) === m ? ' next' : ''}` }));
       scaleSet.forEach((m) => ghost(m, { cls: 'fb-ghost fb-scale', r: 8.5 }));
-      liveNxt = nxt && !act.some((t) => t.midi === nxt.midi) ? ghost(nxt.midi, { cls: `fb-next${Number.isFinite(nxt.t0) ? ' timed' : ''}`, r: 10 }) : null;
+      liveNxt = nxt && !act.some((t) => t.midi === nxt.midi) ? ghost(nxt.midi, { cls: `fb-next${Number.isFinite(nxt.t0) ? ' timed' : ''}`, r: 11.5 }) : null;
       liveAct = act.map((t) => ghost(t.midi, { cls: `fb-target${t.grade ? ' done' : ''}${Number.isFinite(t.t0) ? ' timed' : ''}`, r: 13 }));
     }
     // cor e pulso da nota conforme o tempo: a próxima esquenta até a hora de tocar; a atual vai de verde (agora!) a âmbar (atrasando)
-    if (liveNxt && nxt) liveNxt.style.setProperty('--u', Math.max(0, Math.min(1, 1 - (nxt.t0 - now) / 1600)).toFixed(2));
+    if (liveNxt && nxt && Number.isFinite(nxt.t0)) liveNxt.style.setProperty('--u', Math.max(0, Math.min(1, 1 - (nxt.t0 - now) / 1600)).toFixed(2));
     act.forEach((t, i) => {
       if (liveAct[i] && Number.isFinite(t.t0)) liveAct[i].style.setProperty('--p', Math.max(0, Math.min(1, (now - t.t0) / (t.t1 - t.t0))).toFixed(2));
     });
@@ -222,10 +226,11 @@ export function createFingerboard({ position = '1' } = {}) {
       const pool = cfg.nearest ? all : act.map((t) => t.midi);
       let best = null;
       pool.forEach((m) => { if (best == null || Math.abs(m - last.midi) < Math.abs(best - last.midi)) best = m; });
-      const near = best != null && Math.abs(best - last.midi) <= 0.75 ? best : null;
-      let state = 'out';
+      const midi = cfg.fold && best != null ? last.midi + 12 * Math.round((best - last.midi) / 12) : last.midi; // “qualquer oitava”: a mesma nota noutra oitava também vale
+      const near = best != null && Math.abs(best - midi) <= 0.75 ? best : null;
+      let state = pool.length ? 'out' : 'free';
       if (near != null) {
-        const c = Math.round((last.midi - near) * 100);
+        const c = Math.round((midi - near) * 100);
         state = Math.abs(c) <= cfg.tolCents ? 'ok' : Math.abs(c) <= 50 ? 'warn' : 'err';
         noteEl.textContent = nameOf(near);
         centsEl.textContent = `${c > 0 ? '+' : ''}${c} cents`;
@@ -233,6 +238,7 @@ export function createFingerboard({ position = '1' } = {}) {
         const n = Math.round(last.midi);
         const c = Math.round((last.midi - n) * 100);
         noteEl.textContent = nameOf(n);
+        heard.textContent = nameOf(n);
         centsEl.textContent = `${c > 0 ? '+' : ''}${c} cents`;
       }
       cursor.setAttribute('data-state', state);
@@ -283,7 +289,8 @@ export function createFingerboard({ position = '1' } = {}) {
   return {
     el,
     push(sm) { last = sm; },
-    setTargets(list) { targets = list; },
+    /** next: a nota que vem depois, quando os alvos não têm hora marcada */
+    setTargets(list, next = null) { targets = list; nextMidi = next; },
     setConfig(patch) { cfg = { ...cfg, ...patch }; },
     setMarkers(list) { markers = list; },
     setNext(m) { nextMidi = m; },

@@ -164,7 +164,7 @@ function mountNotes(root, { remount }) {
   const graph = {
     el: h('div', { class: 'graph-host' }, gPitch.el, violin.panel, gBoard.el, violin.cameraBox),
     push: (x) => both.forEach((g) => g.push(x)),
-    setTargets: (x) => both.forEach((g) => g.setTargets(x)),
+    setTargets: (x, next) => both.forEach((g) => g.setTargets(x, next)),
     setConfig: (x) => both.forEach((g) => g.setConfig(x)),
     setMarkers: (x) => both.forEach((g) => g.setMarkers(x)),
     setMessage: (x) => both.forEach((g) => g.setMessage(x)),
@@ -587,7 +587,7 @@ function mountNotes(root, { remount }) {
     setFeedback(['', 'Toque a nota…']);
     graph.reset();
     graph.setConfig({ fold: cfg.anyOctave, back: 5000, ahead: 0, tolCents: cfg.tol });
-    graph.setTargets([{ t0: -Infinity, t1: Infinity, midi: ex.targets[r.i] }]);
+    graph.setTargets([{ t0: -Infinity, t1: Infinity, midi: ex.targets[r.i] }], ex.targets[r.i + 1]);
     moveBow(r.i);
     dots.set(ex.notes.length, r.marks, r.i);
     badge.set({
@@ -648,7 +648,7 @@ function mountNotes(root, { remount }) {
     replay(feedback, 'bump');
     replay(ps.live, clean ? 'flash-ok' : 'flash-warn');
     feedback.textContent = clean ? `✓ ${noteName(ex.notes[r.i])}` : `✓ ${noteName(ex.notes[r.i])} (depois de ${r.errors} tentativa${r.errors > 1 ? 's' : ''} errada${r.errors > 1 ? 's' : ''})`;
-    graph.setTargets([{ t0: -Infinity, t1: Infinity, midi: ex.targets[r.i], grade: 'perfect' }]);
+    graph.setTargets([{ t0: -Infinity, t1: Infinity, midi: ex.targets[r.i], grade: 'perfect' }], ex.targets[r.i + 1]);
     draw({ grades: r.items.map((x) => x.grade), active: -1, labels: r.items.map(freeLabel) });
     if (r.i + 1 >= ex.notes.length) { later(finishFree, 700); return; }
     r.i++;
@@ -1025,7 +1025,7 @@ function mountNotes(root, { remount }) {
     graph.setConfig({
       fold: cfg.anyOctave, back: 14000, ahead: 0, tolCents: cfg.tol, nearest: true, maxSamples: 2400,
     });
-    graph.setTargets(uniq.map((midi) => ({ t0: -Infinity, t1: Infinity, midi })));
+    graph.setTargets(uniq.map((midi) => ({ t0: -Infinity, t1: Infinity, midi })), ex.targets[0]);
     // altura proporcional ao tamanho da escala (≈14 px por semitom): 2 oitavas ficam legíveis
     const span = Math.max(...ex.targets) - Math.min(...ex.targets) + 3;
     graph.setHeight(Math.round(Math.min(400, Math.max(230, span * 14))));

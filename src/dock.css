@@ -50,7 +50,7 @@
 .btn.vb-main, .btn.vb-main:hover:not(:disabled) { background: var(--brand); border-color: transparent; color: var(--brand-ink); }
 /* moldura larga: a leitura do microfone fica no canto, sem empurrar o violino quando aparece */
 @container violin (min-width: 601px) {
-  .pgraph .pg-readout { position: absolute; z-index: 2; left: 208px; bottom: 8px; width: auto; justify-content: flex-start; pointer-events: none; }
+  .pgraph .pg-readout { position: absolute; z-index: 2; left: 208px; bottom: 6px; width: auto; justify-content: flex-start; pointer-events: none; padding: 1px 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--card); } /* fundo próprio: legível mesmo por cima das cravelhas */
   .pgraph .pg-note { min-width: 0; }
 }
 /* faixa do arco inteiro, embaixo do violino */
@@ -91,8 +91,6 @@
 .cam-surface.cam-drag { cursor: grabbing; }
 .fb-3d .fb-gc { stroke-width: 2; }
 .fb-3d .fb-ghost { opacity: 1; }
-.fb-3d .fb-target:not(.timed):not(.done) .fb-gc { fill: var(--brand); stroke: #d9ccff; }
-.fb-3d .fb-target:not(.timed):not(.done) .fb-finger { fill: #fff; }
 .fb-3d .fb-finger { font-size: 12.5px; }
 .fb-3d .fb-target .fb-finger { font-size: 15px; }
 .fb-3d .fb-note { font-size: 14px; stroke-width: 4px; }

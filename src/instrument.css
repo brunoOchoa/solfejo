@@ -189,18 +189,8 @@ main.wide { max-width: 1280px; padding: 10px 16px 24px; gap: 10px; }
 .fb-note { font: 700 11px var(--font); fill: var(--ink); paint-order: stroke; stroke: var(--card); stroke-width: 3px; stroke-linejoin: round; } /* contorno na cor do fundo: o nome continua legível sobre linhas e outras notas */
 .fb-note.hot { font-size: 12.5px; font-weight: 800; fill: var(--ink); }
 .fb-ghost { opacity: .85; }
-.fb-ghost.next .fb-gc { stroke: var(--brand); stroke-width: 3; fill: color-mix(in srgb, var(--brand) 22%, var(--bg)); animation: pulse 1.2s ease-in-out infinite; }
-.fb-target .fb-gc { fill: color-mix(in srgb, var(--brand) 24%, var(--card)); stroke: var(--brand); stroke-width: 3; }
-.fb-target.done .fb-gc { fill: color-mix(in srgb, var(--ok) 30%, var(--bg)); stroke: var(--ok); }
 .fb-target .fb-finger { font-size: 13px; }
-.fb-next { opacity: .7; }
-.fb-next .fb-gc { stroke-dasharray: 4 3; }
 .fb-cursor { transition: transform .07s linear, opacity .15s; pointer-events: none; }
-.fb-cring { fill: none; stroke: var(--ink); stroke-width: 3; }
-.fb-cdot { fill: var(--ink); }
-.fb-cursor[data-state='ok'] .fb-cring { stroke: var(--ok); } .fb-cursor[data-state='ok'] .fb-cdot { fill: var(--ok); }
-.fb-cursor[data-state='warn'] .fb-cring { stroke: var(--warn); } .fb-cursor[data-state='warn'] .fb-cdot { fill: var(--warn); }
-.fb-cursor[data-state='err'] .fb-cring { stroke: var(--err); } .fb-cursor[data-state='err'] .fb-cdot { fill: var(--err); }
 @media (prefers-reduced-motion: reduce) { .fb-cursor, .fb-ghost.next .fb-gc { transition: none; animation: none; } }
 .fb-svg { max-height: 300px; }
 
@@ -211,18 +201,38 @@ main.wide { max-width: 1280px; padding: 10px 16px 24px; gap: 10px; }
 .fb-target .fb-gc, .fb-next .fb-gc { transform-box: fill-box; transform-origin: center; }
 .fb-target:not(.done) .fb-gc { animation: fbpulse 1s ease-in-out infinite; }
 @keyframes fbpulse { 50% { transform: scale(1.16); } }
-.fb-target.timed:not(.done) .fb-gc {
-  /* verde até mais da metade do tempo da nota e só então vira âmbar (a mistura direta dava um verde-oliva feio no meio) */
-  --c: color-mix(in srgb, var(--warn) calc(clamp(0, (var(--p, 0) - .55) * 2.4, 1) * 100%), var(--ok));
-  stroke: var(--c);
-  fill: color-mix(in srgb, var(--c) 24%, var(--card));
+/* Cada marca tem uma cor só, em todos os modos: cheia na cor da marca = agora; na segunda cor = a próxima;
+   aro ou bola verde, âmbar ou vermelha = o que o microfone ouve. O contorno claro separa todas do ébano escuro do braço. */
+.fb-svg { --edge: #fff6e6; --now: var(--brand); --now-ink: var(--brand-ink); --next: var(--brand-2); --next-ink: #0b0d1a; --ouv-ok: #3ddc84; --ouv-warn: #ffb938; --ouv-err: #ff4d6d; }
+[data-theme='light'] .fb-svg { --next-ink: #fff; }
+/* o ébano é escuro em qualquer tema: as cores do tema sobem de brilho para saltar dele */
+@supports (color: oklch(from red l c h)) {
+  .fb-svg, [data-theme='light'] .fb-svg {
+    --now: oklch(from var(--brand) max(l, .74) max(c, .15) h); --now-ink: #0b0d1a;
+    --next: oklch(from var(--brand-2) max(l, .74) max(c, .1) h); --next-ink: #0b0d1a;
+  }
 }
-.fb-next.timed .fb-gc {
-  stroke: color-mix(in srgb, var(--brand-2) calc(var(--u, 0) * 100%), var(--muted));
-  stroke-width: calc(1.5px + var(--u, 0) * 2.5px); stroke-dasharray: none;
-  fill: color-mix(in srgb, var(--brand-2) calc(var(--u, 0) * 22%), var(--bg));
-}
-.fb-next { opacity: calc(.55 + var(--u, 0) * .45); }
+.fb-target .fb-gc, .fb-ghost.next .fb-gc { fill: var(--now); stroke: var(--edge); stroke-width: 2.5; }
+.fb-target .fb-finger, .fb-ghost.next .fb-finger { fill: var(--now-ink); font-weight: 800; }
+.fb-ghost.next .fb-gc { transform-box: fill-box; transform-origin: center; animation: fbpulse 1s ease-in-out infinite; }
+/* no tempo: o contorno vira âmbar quando a nota está acabando */
+.fb-target.timed:not(.done) .fb-gc { stroke: color-mix(in srgb, var(--ouv-warn) calc(clamp(0, (var(--p, 0) - .55) * 2.4, 1) * 100%), var(--edge)); }
+.fb-target.done .fb-gc { fill: #14803f; stroke: var(--ouv-ok); }
+.fb-target.done .fb-finger { fill: #fff; }
+.fb-next .fb-gc { fill: var(--next); stroke: var(--edge); stroke-width: 1.8; }
+.fb-next .fb-finger { fill: var(--next-ink); font-weight: 800; }
+.fb-next.timed { opacity: calc(.6 + var(--u, 0) * .4); }
+.fb-chalo, .fb-chalo-edge { fill: none; stroke-width: 4; stroke: var(--ouv); }
+.fb-chalo-edge { stroke: #0b0d1a; stroke-width: 7; opacity: .55; }
+.fb-cball { fill: var(--ouv); stroke: #fff; stroke-width: 2.5; }
+.fb-cname { font: 800 10px var(--font); fill: #1a0a10; }
+.fb-cursor { --ouv: var(--ouv-err); }
+.fb-cursor[data-state='free'] { --ouv: var(--edge); }
+.fb-cursor[data-state='ok'] { --ouv: var(--ouv-ok); }
+.fb-cursor[data-state='warn'] { --ouv: var(--ouv-warn); }
+.fb-cursor:is([data-state='ok'], [data-state='warn'], [data-state='err']) :is(.fb-cball, .fb-cname) { display: none; }
+.fb-cursor:is([data-state='out'], [data-state='free']) :is(.fb-chalo, .fb-chalo-edge) { display: none; }
+.pgraph.fb[data-state='out'] .pg-note { color: var(--err); }
 @media (prefers-reduced-motion: reduce) { .fb-target:not(.done) .fb-gc { animation: none; } }
 
 /* respiro entre a linha de seletores e o quadro de baixo (antes os dois encostavam) */

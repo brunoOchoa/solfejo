@@ -572,7 +572,7 @@ export function mountSong(root, { defaults, remount }) {
       if (cur && cur.idx !== run.shown) {
         run.shown = cur.idx;
         setActive(cur.idx);
-        board.setTargets([{ t0: -Infinity, t1: Infinity, midi: cur.midi }]);
+        board.setTargets([{ t0: -Infinity, t1: Infinity, midi: cur.midi }], run.evs.find((e) => !e.rest && e.startBeat > cur.startBeat)?.midi);
         badge.set({ name: pitchClassName(cur.midi) && spellMap([cur.pitch]).get(cur.midi), sub: `compasso ${cur.bar + 1}`, state: 'listen', label: '🔊 Ouvindo' });
       }
       raf = requestAnimationFrame(loop);
@@ -607,7 +607,7 @@ export function mountSong(root, { defaults, remount }) {
     holdFill.classList.remove('in');
     setFeedback(['', r.needOnset ? 'Toque a nota de novo…' : 'Toque a nota…']);
     setActive(e.idx);
-    board.setTargets([{ t0: -Infinity, t1: Infinity, midi: e.midi }]);
+    board.setTargets([{ t0: -Infinity, t1: Infinity, midi: e.midi }], r.notes[r.i + 1]?.midi);
     badge.set({ name: spellMap([e.pitch]).get(e.midi), sub: `nota ${r.i + 1} de ${r.notes.length} · compasso ${e.bar + 1} · dedo ${e.finger}`, state: 'sing', label: '🎻 Toque' });
   }
   function followFrame(out) {
