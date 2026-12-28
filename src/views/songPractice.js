@@ -39,9 +39,12 @@ import { hit } from '../ui/fx.js';
 import { instrumentField } from './singShared.js';
 import { createPracticeStage, iconButton, narrow, staffOnlyButton } from '../ui/practiceStage.js';
 import { labelled, setLabel, setMicLabel } from '../ui/stage.js';
+import {
+  average, createLoopSummary, createRangeField, hasNext, loopField, loopTotal, passLabel, passesRow,
+} from '../ui/loopPractice.js';
 
 export const SONG_DEFAULTS = {
-  area: 'scales', songId: SONGS[0].id, exId: EXERCISES[0].id, songMode: 'timed', songTempo: 0, songAccomp: 'both', songRange: 'all', songVolume: 'all', songNames: true, songFingers: true, showBoard: true,
+  area: 'scales', songId: SONGS[0].id, exId: EXERCISES[0].id, songMode: 'timed', songTempo: 0, songAccomp: 'both', songRange: 'all', loop: 1, songVolume: 'all', songNames: true, songFingers: true, showBoard: true,
 };
 const ACCOMP = [['both', 'Piano + metrônomo'], ['piano', 'Só piano'], ['click', 'Só metrônomo'], ['none', 'Sem acompanhamento']];
 const ACCOMP_EX = [['click', 'Com metrônomo'], ['none', 'Sem metrônomo']]; // exercícios não têm parte de piano
@@ -103,19 +106,13 @@ export function mountSong(root, { defaults, remount }) {
     const [a, b] = String(cfg.songRange).split('-').map(Number);
     return [Math.min(n, Math.max(1, a || 1)), Math.min(n, Math.max(1, b || n))];
   };
-  const rangeLabel = () => { const [a, b] = rangeNums(); return a === b ? `Compasso ${a}` : `Compassos ${a} a ${b}`; };
-  const rangeBars = () => {
-    const s = song();
-    if (cfg.songRange === 'all') return [0, s.bars - 1];
-    const [a, b] = cfg.songRange.split('-').map(Number);
-    return [Math.max(0, a - 1), Math.min(s.bars - 1, b - 1)];
-  };
-  /** Eventos do trecho, com o tempo contado a partir do começo dele. */
+  const rangeBars = () => rangeNums().map((n) => n - 1);
+  /** Eventos do trecho, com o tempo contado a partir do começo dele. Uma nota ligada ao compasso seguinte termina junto com o trecho. */
   const rangeEvents = () => {
     const s = song();
     const [b0, b1] = rangeBars();
     const base = b0 * s.barBeats;
-    return s.events.filter((e) => e.bar >= b0 && e.bar <= b1).map((e) => ({ ...e, startBeat: e.startBeat - base }));
+    return s.events.filter((e) => e.bar >= b0 && e.bar <= b1).map((e) => { const startBeat = e.startBeat - base; return { ...e, startBeat, beats: Math.min(e.beats, rangeBeats() - startBeat) }; });
   };
   const rangeBeats = () => { const [b0, b1] = rangeBars(); return (b1 - b0 + 1) * song().barBeats; };
 
@@ -236,7 +233,7 @@ export function mountSong(root, { defaults, remount }) {
   const feedback = h('div', { class: 'feedback', 'aria-live': 'polite' });
   const resultBox = h('div', { class: 'result' });
   const btnStart = h('button', { class: 'btn primary', onclick: () => start() });
-  const btnStop = labelled(h('button', { class: 'btn act-stop', onclick: () => stop(), disabled: true }), '■ Parar (Enter)');
+  const btnStop = labelled(h('button', { class: 'btn act-stop', onclick: () => halt(), disabled: true }), '■ Parar (Enter)');
   const btnHear = labelled(h('button', { class: 'btn', onclick: () => hearNote() }), '🔊 Ouvir');
   const btnSkip = labelled(h('button', { class: 'btn', onclick: () => skip() }), '⏭ Pular');
   const staffOnly = () => cfg.showBoard === false && !cfg.songNames;
@@ -320,7 +317,7 @@ export function mountSong(root, { defaults, remount }) {
 
   // ---- pauta e braço ------------------------------------------------------------------------------
   function drawStaff(settled = false) {
-    ctrl = renderSong(staff, song(), { names: cfg.songNames || !!finished, fingers: cfg.songFingers, big: cfg.showBoard === false, details: cfg.songMode === 'timed', bowing: bowPlan(), zoom });
+    ctrl = renderSong(staff, song(), { names: cfg.songNames || !!finished, fingers: cfg.songFingers, big: cfg.showBoard === false, details: cfg.songMode === 'timed', bowing: bowPlan(), zoom, bars: rangeBars(), repeat: loopTotal(cfg) > 1 });
     ctrl.setGrades(grades);
     ctrl.setDetails(details);
     ctrl.setActive(activeIdx);
@@ -339,11 +336,11 @@ export function mountSong(root, { defaults, remount }) {
     if (!px1) { staff.style.removeProperty('max-height'); return; }
     const names = cfg.songNames || !!finished;
     const width = (z, w = staff.clientWidth) => drawWidth(w, z);
-    const layout = (z) => songRows(song(), width(z), names);
+    const layout = (z) => songRows(song(), width(z), names, rangeBars());
     const { room, violinH, min } = violin.room(ps, { on: cfg.showBoard !== false, legend });
     const free = room - 10; // 10: a moldura da pauta
     // o violino fica com o que sobra das linhas inteiras; a conta usa sempre a largura com os controles à vista, para ele não mudar de tamanho quando eles somem
-    const full = songRows(song(), width(1, staff.clientWidth - ps.railGain()), names).rows;
+    const full = songRows(song(), width(1, staff.clientWidth - ps.railGain()), names, rangeBars()).rows;
     const fit = Math.max(1, Math.min(6, Math.floor((free - min) / px1)));
     const fb = violinH(free - px1 * Math.min(fit, full));
     const least = narrow() && full > 1 && 2 * px1 <= free - fb + ps.scrollRoom() ? 2 : 1; // no celular a página pode subir: duas linhas da pauta valem mais que o cabeçalho
@@ -440,6 +437,7 @@ export function mountSong(root, { defaults, remount }) {
     const b = beatMs() / 1000;
     const heard = [];
     const queue = [];
+    const cut = (from, beats) => Math.min(beats, rangeBeats() - from); // nada passa do fim do trecho (atropelaria a volta seguinte)
     for (let bar = b0; bar <= b1; bar++) {
       for (let k = 0; k < s.barBeats; k++) {
         const at = t0 + ((bar - b0) * s.barBeats + k) * b;
@@ -453,9 +451,10 @@ export function mountSong(root, { defaults, remount }) {
         if (e.bar < b0 || e.bar > b1 || (e.double && cfg.songMode === 'timed')) continue;
         const at = t0 + (e.startBeat - b0 * s.barBeats) * b;
         const gain = (e.hand === 'lh' ? 0.34 : 0.24) / Math.sqrt(e.midis.length);
-        e.midis.forEach((m) => queue.push({ at, dur: e.beats * b * (e.hand === 'lh' ? 1 : 0.95), run: (t, d) => scheduleFreq(midiHz(m), t, d, { bank: 'piano', gain, kind: 'accomp' }) }));
         const from = e.startBeat - b0 * s.barBeats;
-        e.midis.forEach((m) => heard.push({ from, to: from + e.beats, midi: m }));
+        const beats = cut(from, e.beats);
+        e.midis.forEach((m) => queue.push({ at, dur: beats * b * (e.hand === 'lh' ? 1 : 0.95), run: (t, d) => scheduleFreq(midiHz(m), t, d, { bank: 'piano', gain, kind: 'accomp' }) }));
+        e.midis.forEach((m) => heard.push({ from, to: from + beats, midi: m }));
       }
     }
     // as outras partes de violino escolhidas tocam de acompanhamento (a ajuda da partitura não vale para a nota que elas mesmas tocam)
@@ -466,10 +465,11 @@ export function mountSong(root, { defaults, remount }) {
       for (const e of song().voices[n]) {
         if (e.rest || e.bar < b0 || e.bar > b1) continue;
         const at = t0 + (e.startBeat - b0 * s.barBeats) * b;
-        queue.push({ at, dur: e.beats * b, voice: `v${n}`, run: (t, d) => scheduleFreq(midiHz(e.midi), t, d, { bank: vbank(), gain: 0.3, kind: 'accomp', legato: !!e.legato, voice: `v${n}` }) });
-        if (!on.has(n)) continue;
         const from = e.startBeat - b0 * s.barBeats;
-        heard.push({ from, to: from + e.beats, midi: e.midi });
+        const beats = cut(from, e.beats);
+        queue.push({ at, dur: beats * b, voice: `v${n}`, run: (t, d) => scheduleFreq(midiHz(e.midi), t, d, { bank: vbank(), gain: 0.3, kind: 'accomp', legato: !!e.legato, voice: `v${n}` }) });
+        if (!on.has(n)) continue;
+        heard.push({ from, to: from + beats, midi: e.midi });
       }
     }
     enqueue(queue);
@@ -489,6 +489,78 @@ export function mountSong(root, { defaults, remount }) {
       const run = (t, d) => scheduleFreq(midiHz(e.midi), t, d, { bank: vbank(), gain, kind: 'melody', legato: !!e.legato, voice });
       return { at: t0 + e.startBeat * b, dur: e.beats * b, voice, run };
     }));
+  }
+
+  // ---- voltas (repetir o trecho) -----------------------------------------------------------------------------
+  // A volta seguinte começa no pulso, sem contagem: o som dela entra na fila um pouco antes de esta acabar (queueNext) e, na
+  // hora, o relógio da tomada anda uma volta para a frente (turnPass). Assim a barra, o braço e a avaliação valem sem mudança.
+  const QUEUE_AHEAD = 1200; // ms
+  const passMs = (r) => r.beats * beatMs();
+  const passSub = () => { const t = run && passLabel(cfg, run.pass); return t ? ` · ${t}` : ''; };
+  function queueNext(r) {
+    const at = r.startSec + passMs(r) / 1000;
+    if (r.mode === 'listen' || r.guide) scheduleMelody(at);
+    scheduleAccomp(at, accompFlags());
+    r.queued = true;
+  }
+  /** cuida da troca de volta a cada quadro; true quando uma volta nova acabou de começar */
+  function tickPass(r, now) {
+    const end = r.startPerf + passMs(r);
+    if (r.closing && now >= r.closing.at) closePass(r);
+    if (!r.queued && hasNext(cfg, r.pass) && now > end - QUEUE_AHEAD && now < end - 60) { queueNext(r); if (r.mode === 'timed') setTimedTargets(); }
+    if (!r.queued || now - vlat() < end) return false;
+    turnPass(r);
+    return true;
+  }
+  function turnPass(r) {
+    const ms = passMs(r);
+    if (r.mode === 'timed') {
+      if (r.closing) closePass(r);
+      if (r.recording) { mic.stopRecording(); r.recording = false; } // a conferência da gravação supõe uma volta só
+      // a 1ª nota da volta nova pode vir um pouco adiantada: daí para trás é da volta que acabou
+      const bound = r.startPerf + ms + cfg.offset - Math.min(110, beatMs() * 0.25);
+      r.closing = { bound, at: performance.now() + 250 + Math.max(0, cfg.offset), startPerf: r.startPerf, onsets: r.onsets.filter((o) => o.t < bound), frames: r.frames };
+      r.onsets = r.onsets.filter((o) => o.t >= bound);
+      r.frames = [];
+    }
+    r.startPerf += ms;
+    r.startSec += ms / 1000;
+    r.end += ms;
+    r.pass++;
+    r.queued = false;
+    r.shown = -2;
+    r.shownFinal = -2;
+    clearMarks();
+    if (r.mode === 'timed') setTimedTargets();
+  }
+  /** avalia a volta que acabou, depois da folga para o microfone entregar as últimas notas */
+  function closePass(r) {
+    const snap = { ...r, ...r.closing };
+    r.closing = null;
+    const ev = evaluateSong({ ...evalOpts(snap), onsets: snap.onsets, upTo: Infinity });
+    r.passes.push({ score: ev.score, res: resultOf(snap, ev), ev, run: snap });
+    status.textContent = `Volta ${r.passes.length}: ${Math.round(ev.score * 100)}%`;
+  }
+  /** pauta limpa para a volta nova */
+  function clearMarks() {
+    grades = {};
+    details = {};
+    ctrl?.clear();
+    activeIdx = -1;
+  }
+  /** resultado das voltas: guarda uma sessão só, com a média; a melhor volta conta para a melhor nota */
+  const sumPasses = (passes) => (passes.length < 2 ? null : {
+    score: average(passes.map((p) => p.score)), best: Math.max(...passes.map((p) => p.score)), total: passes.reduce((n, p) => n + p.res.total, 0), hits: passes.reduce((n, p) => n + p.res.hits, 0),
+  });
+  /** Parar no meio de uma repetição: as voltas completas valem; a que ficou pela metade é descartada. */
+  function halt() {
+    const r = run;
+    if (r?.closing) closePass(r);
+    if (!r?.passes?.length) { stop(); return; }
+    stop(true);
+    setActive(-1);
+    const last = r.passes.at(-1);
+    if (r.mode === 'follow') presentFollow(last, r.passes); else presentTimed(last.run, last.ev, { save: true, passes: r.passes });
   }
 
   // ---- iniciar e parar ------------------------------------------------------------------------------------
@@ -549,14 +621,15 @@ export function mountSong(root, { defaults, remount }) {
     scheduleMelody(t1);
     scheduleAccomp(t1, accompFlags());
     const evs = rangeEvents();
-    run = { mode: 'listen', countStart: perf0, startPerf, startSec: t1, end: startPerf + (rangeBeats() + 0.6) * beatMs(), evs, shown: -1 };
+    run = { mode: 'listen', pass: 1, beats: rangeBeats(), countStart: perf0, startPerf, startSec: t1, end: startPerf + (rangeBeats() + 0.6) * beatMs(), evs, shown: -1 };
     setRunning(true);
     status.textContent = '';
     board.setConfig({ ahead: 0 });
     const loop = () => {
       if (!run) return;
       const now = performance.now();
-      if (now >= run.end) { stop(true); status.textContent = 'Pronto. Agora tente tocar junto!'; setActive(-1); resetBoard(); return; }
+      tickPass(run, now);
+      if (now >= run.end && !run.queued) { stop(true); status.textContent = 'Pronto. Agora tente tocar junto!'; setActive(-1); resetBoard(); return; }
       const beat = (now - vlat() - run.startPerf) / beatMs();
       if (beat < 0) {
         badge.set({ name: countShow(run.countStart), sub: 'contagem', state: 'count', label: 'Prepare-se' });
@@ -572,8 +645,8 @@ export function mountSong(root, { defaults, remount }) {
       if (cur && cur.idx !== run.shown) {
         run.shown = cur.idx;
         setActive(cur.idx);
-        board.setTargets([{ t0: -Infinity, t1: Infinity, midi: cur.midi }], run.evs.find((e) => !e.rest && e.startBeat > cur.startBeat)?.midi);
-        badge.set({ name: pitchClassName(cur.midi) && spellMap([cur.pitch]).get(cur.midi), sub: `compasso ${cur.bar + 1}`, state: 'listen', label: '🔊 Ouvindo' });
+        board.setTargets([{ t0: -Infinity, t1: Infinity, midi: cur.midi }], run.evs.find((e) => !e.rest && e.startBeat > cur.startBeat)?.midi ?? (hasNext(cfg, run.pass) ? run.evs.find((e) => !e.rest)?.midi : null));
+        badge.set({ name: pitchClassName(cur.midi) && spellMap([cur.pitch]).get(cur.midi), sub: `compasso ${cur.bar + 1}${passSub()}`, state: 'listen', label: '🔊 Ouvindo' });
       }
       raf = requestAnimationFrame(loop);
     };
@@ -584,7 +657,7 @@ export function mountSong(root, { defaults, remount }) {
   function startFollow() {
     const notes = rangeEvents().filter((e) => !e.rest);
     run = {
-      mode: 'follow', notes, i: 0, results: [], hits: 0, mistakes: 0,
+      mode: 'follow', notes, i: 0, results: [], hits: 0, mistakes: 0, pass: 1, passes: [],
     };
     detector.reset();
     setRunning(true);
@@ -597,24 +670,26 @@ export function mountSong(root, { defaults, remount }) {
     const e = r.notes[r.i];
     r.tracker = new HoldTracker({ tolCents: cfg.tol ?? 40, holdMs: 180, graceMs: 200 });
     r.shownAt = performance.now();
-    r.listenFrom = r.shownAt + (r.i ? 150 : 0);
+    r.listenFrom = r.shownAt + (r.i || r.pass > 1 ? 150 : 0);
     r.doneAt = null;
     r.errors = 0;
     r.sawOnset = false;
-    const prev = r.i ? r.notes[r.i - 1].midi : null;
+    const prev = prevMidi(r);
     r.needOnset = prev != null && Math.abs(prev - e.midi) < 0.6; // nota repetida: só vale com um novo golpe de arco
     holdFill.style.width = '0%';
     holdFill.classList.remove('in');
     setFeedback(['', r.needOnset ? 'Toque a nota de novo…' : 'Toque a nota…']);
     setActive(e.idx);
-    board.setTargets([{ t0: -Infinity, t1: Infinity, midi: e.midi }], r.notes[r.i + 1]?.midi);
-    badge.set({ name: spellMap([e.pitch]).get(e.midi), sub: `nota ${r.i + 1} de ${r.notes.length} · compasso ${e.bar + 1} · dedo ${e.finger}`, state: 'sing', label: '🎻 Toque' });
+    board.setTargets([{ t0: -Infinity, t1: Infinity, midi: e.midi }], (r.notes[r.i + 1] ?? (hasNext(cfg, r.pass) ? r.notes[0] : null))?.midi);
+    badge.set({ name: spellMap([e.pitch]).get(e.midi), sub: `nota ${r.i + 1} de ${r.notes.length} · compasso ${e.bar + 1} · dedo ${e.finger}${passSub()}`, state: 'sing', label: '🎻 Toque' });
   }
+  /** nota tocada antes desta (na 1ª nota de uma volta nova, a última da anterior), que ainda pode estar soando */
+  const prevMidi = (r) => (r.i ? r.notes[r.i - 1].midi : r.pass > 1 ? r.notes.at(-1).midi : null);
   function followFrame(out) {
     const r = run;
     if (r.doneAt || out.t < r.listenFrom) return;
     const e = r.notes[r.i];
-    const prev = r.i ? r.notes[r.i - 1].midi : null;
+    const prev = prevMidi(r);
     const tol = cfg.tol ?? 40;
     if (out.onset && out.onset.t >= r.shownAt + 60 && Math.abs(centsOff(out.onset.midi, e.midi)) <= tol * 1.5) r.sawOnset = true;
     const cents = out.midi == null ? null : centsOff(out.midi, e.midi);
@@ -675,19 +750,32 @@ export function mountSong(root, { defaults, remount }) {
   function finishFollow() {
     const r = run;
     if (!r) return;
+    const n = r.notes.length;
+    r.passes.push({
+      score: r.hits / n, grades, res: { score: r.hits / n, total: n, hits: r.hits, lines: [`${r.mistakes} tentativa${r.mistakes === 1 ? '' : 's'} errada${r.mistakes === 1 ? '' : 's'} no caminho`] },
+    });
+    if (hasNext(cfg, r.pass)) {
+      status.textContent = `Volta ${r.pass}: ${Math.round((r.hits / n) * 100)}%`;
+      Object.assign(r, { i: 0, results: [], hits: 0, mistakes: 0, pass: r.pass + 1 });
+      clearMarks();
+      showTarget();
+      return;
+    }
     clearTimers();
     run = null;
     setRunning(false);
     badge.set();
     setFeedback(['', '']);
     holdFill.style.width = '0%';
-    finished = { mode: 'follow' };
     setActive(-1);
+    presentFollow(r.passes.at(-1), r.passes);
+  }
+  function presentFollow(last, passes) {
+    finished = { mode: 'follow' };
+    grades = last.grades;
     drawStaff();
-    const n = r.notes.length;
-    const score = r.hits / n;
-    status.textContent = `${song().title}: ${r.hits} de ${n} notas de primeira`;
-    showResult({ score, total: n, hits: r.hits, lines: [`${r.mistakes} tentativa${r.mistakes === 1 ? '' : 's'} errada${r.mistakes === 1 ? '' : 's'} no caminho`] }, 'free');
+    status.textContent = `${song().title}: ${last.res.hits} de ${last.res.total} notas de primeira`;
+    showResult(last.res, 'free', { passes });
   }
 
   // ---- tocar junto: no tempo ---------------------------------------------------------------------------------
@@ -709,7 +797,7 @@ export function mountSong(root, { defaults, remount }) {
     const evs = rangeEvents();
     run = {
       // com o violino guia, a gravação e a ajuda da partitura ficam de fora: elas dariam crédito ao guia que sai do alto-falante
-      mode: 'timed', frames: [], evs, onsets: [], piano, guide, recording: !guide && mic.active && mic.startRecording(), countStart: perf0, startPerf, startSec: musicSec, end: startPerf + (rangeBeats() + 0.9) * b, shown: -2, shownFinal: -2,
+      mode: 'timed', pass: 1, passes: [], beats: rangeBeats(), frames: [], evs, onsets: [], piano, guide, recording: !guide && loopTotal(cfg) === 1 && mic.active && mic.startRecording(), countStart: perf0, startPerf, startSec: musicSec, end: startPerf + (rangeBeats() + 0.9) * b, shown: -2, shownFinal: -2,
     };
     detector.reset();
     board.reset();
@@ -721,7 +809,9 @@ export function mountSong(root, { defaults, remount }) {
   }
   function setTimedTargets() {
     const b = beatMs();
-    board.setTargets(run.evs.filter((e) => !e.rest).map((e) => ({ t0: run.startPerf + e.startBeat * b, t1: run.startPerf + (e.startBeat + e.beats) * b, midi: e.midi })));
+    const at = (e, from = 0) => ({ t0: run.startPerf + (from + e.startBeat) * b, t1: run.startPerf + (from + e.startBeat + e.beats) * b, midi: e.midi });
+    const notes = run.evs.filter((e) => !e.rest);
+    board.setTargets([...notes.map((e) => at(e)), ...(run.queued && notes.length ? [at(notes[0], run.beats)] : [])]); // com repetição, a próxima da última nota é a primeira
   }
   /**
    * Andamento novo. Com a música tocando ela não para: segue do ponto em que está, já no novo tempo. O relógio da tomada é refeito
@@ -730,6 +820,7 @@ export function mountSong(root, { defaults, remount }) {
   function setTempo(v) {
     if (!run) { update({ songTempo: v }); return; }
     const ratio = tempo() / v;
+    if (run.closing) closePass(run); // avaliada ainda no andamento em que foi tocada
     cfg.songTempo = v;
     persist();
     const r = run;
@@ -760,7 +851,8 @@ export function mountSong(root, { defaults, remount }) {
     if (run?.mode !== 'timed') return;
     const now = performance.now();
     const r = run;
-    if (now >= r.end) { finishTimed(); return; }
+    tickPass(r, now);
+    if (now >= r.end && !r.queued) { finishTimed(); return; }
     const b = beatMs();
     if (now < r.startPerf) {
       if (!r.shownCount) { r.shownCount = true; const f = r.evs.find((e) => !e.rest) || r.evs[0]; if (f) { setActive(f.idx); ctrl?.setActive(f.idx); } }
@@ -775,7 +867,7 @@ export function mountSong(root, { defaults, remount }) {
       // última nota já fechada (passou da hora dela + folga): ganha a cor do resultado
       let lastFinal = -1;
       for (const e of r.evs) { if (!e.rest && now - r.startPerf > (e.startBeat + e.beats) * b + 160 + Math.max(0, cfg.offset)) lastFinal = e.idx; }
-      if (cur) badge.set({ name: spellMap([cur.pitch]).get(cur.midi), sub: `compasso ${cur.bar + 1} · dedo ${cur.finger}`, state: 'sing', label: '🎻 Toque!' });
+      if (cur) badge.set({ name: spellMap([cur.pitch]).get(cur.midi), sub: `compasso ${cur.bar + 1} · dedo ${cur.finger}${passSub()}`, state: 'sing', label: '🎻 Toque!' });
       if ((cur?.idx ?? -1) !== r.shown || lastFinal !== r.shownFinal) {
         r.shown = cur?.idx ?? -1;
         r.shownFinal = lastFinal;
@@ -803,13 +895,15 @@ export function mountSong(root, { defaults, remount }) {
   function finishTimed() {
     const r = run;
     cancelAnimationFrame(raf);
+    if (r.closing) closePass(r);
     const ev = evalNow(Infinity);
+    r.passes.push({ score: ev.score, res: resultOf(r, ev) });
     run = null;
     setRunning(false);
     badge.set();
     setFeedback(['', '']);
     setActive(-1);
-    if (!r.recording) { presentTimed(r, ev, { save: true }); return; }
+    if (!r.recording) { presentTimed(r, ev, { save: true, passes: r.passes }); return; }
     // Fase 3: mostra já o resultado ao vivo e, em seguida, confere a gravação com a rede Basic Pitch (só melhora notas perdidas)
     const token = {};
     rescoreToken = token;
@@ -852,16 +946,17 @@ export function mountSong(root, { defaults, remount }) {
       med: ev.medianDelta,
     };
   }
-  function presentTimed(r, ev, { save, note = null }) {
+  function presentTimed(r, ev, { save, note = null, passes = [] }) {
     finished = { mode: 'timed', ev };
     grades = {};
+    details = {};
     ev.results.forEach((x, i) => { if (x) { grades[i] = x.grade; details[i] = { cents: x.cents, ms: x.deltaMs }; } });
     drawStaff();
     status.textContent = `${song().title}: ${Math.round(ev.score * 100)}%`;
     const res = resultOf(r, ev);
     if (note) res.lines.unshift(note);
     if (r.guide) res.lines.push('🎻 Com o violino guia tocando, use fones: pelo alto-falante o microfone ouve o guia como se fosse você.');
-    showResult(res, 'timed', { save });
+    showResult(res, 'timed', { save, passes });
     resultBox.append(h('button', { class: 'btn', type: 'button', onclick: (e) => copyDiag(e.currentTarget, r, ev) }, '📋 Copiar diagnóstico'));
   }
   // relatório para entender o que o microfone ouviu em relação ao que era esperado (nota a nota)
@@ -884,12 +979,13 @@ export function mountSong(root, { defaults, remount }) {
   }
 
   // ---- resultado e progresso --------------------------------------------------------------------------------------
-  function showResult(res, kind, { save = true } = {}) {
+  function showResult(res, kind, { save = true, passes = [] } = {}) {
     const pct = Math.round(res.score * 100);
     const stars = starsFor(res.score);
     const scoreEl = h('div', { class: 'big-score', text: '0%' });
     fill(resultBox,
       h('div', { class: 'score-row' }, scoreEl, h('p', { class: 'score-sub' }, h('b', { text: `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}` }), h('br'), h('span', { text: `${res.hits} de ${res.total} notas certas` }))),
+      passesRow(passes.map((p) => p.score)),
       res.cats ? h('div', { class: 'stack-bar', role: 'img', 'aria-label': 'Distribuição do resultado' }, res.cats.filter((c) => c[0] > 0).map((c) => h('span', { class: `seg ${c[1]}`, style: `flex:${c[0]}`, title: `${c[0]} ${c[3]}` }))) : null,
       res.cats ? h('div', { class: 'legend' }, res.cats.filter((c) => c[0] > 0).map((c) => h('span', { class: `lg ${c[1]}` }, h('i', { text: c[2] }), h('b', { text: c[0] }), ` ${c[3]}`))) : null,
       ...(res.lines ?? []).filter(Boolean).map((t) => h('p', { class: 'hint', text: t })),
@@ -897,14 +993,15 @@ export function mountSong(root, { defaults, remount }) {
       h('p', { class: 'hint', text: 'Cores na pauta: verde certa · âmbar fora do tempo · vermelho errada ou sem som. Sob cada nota: ¢ = cents (− baixo, + alto) e ms = tempo (− adiantado, + atrasado).' }),
     );
     celebrate(scoreEl, pct);
-    if (save) saveProgress(res, kind);
+    if (save) saveProgress(sumPasses(passes) ?? res, kind);
   }
   /** Guarda o resultado (melhor nota e estrelas da música, sessão para o Progresso). */
   function saveProgress(res, kind) {
-    const stars = starsFor(res.score);
+    const best = res.best ?? res.score;
+    const stars = starsFor(best);
     const pr = load(PROGRESS_KEY, {});
     const old = pr[song().id] ?? { best: 0, stars: 0, plays: 0 };
-    pr[song().id] = { best: Math.max(old.best, res.score), stars: Math.max(old.stars, stars), plays: old.plays + 1, last: Date.now() };
+    pr[song().id] = { best: Math.max(old.best, best), stars: Math.max(old.stars, stars), plays: old.plays + 1, last: Date.now() };
     save(PROGRESS_KEY, pr);
     recordSession({
       mode: 'instrument', kind: kind === 'timed' ? 'timed' : 'free', instr: 'violin', score: res.score, total: res.total, hits: res.hits, scale: song().title, pattern: exMode ? 'exercise' : 'song', bpm: tempo(),
@@ -915,7 +1012,7 @@ export function mountSong(root, { defaults, remount }) {
   function onFrame(out) {
     if (!run) return;
     if (run.mode === 'follow') followFrame(out);
-    else if (run.mode === 'timed' && out.onset) run.onsets.push(out.onset);
+    else if (run.mode === 'timed' && out.onset) (run.closing && out.onset.t < run.closing.bound ? run.closing : run).onsets.push(out.onset);
   }
 
   // ---- teclado -----------------------------------------------------------------------------------------------------------
@@ -923,8 +1020,8 @@ export function mountSong(root, { defaults, remount }) {
     if (e.key === 'Escape' && settingsOpen) { toggleDrawer(false); return; }
     if (isFormTarget(e) || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     if (e.key === 'Enter' && !run) start();
-    else if (e.key === 'Enter' && run) { e.preventDefault(); stop(); }
-    else if (e.key === 'Escape' && run) stop();
+    else if (e.key === 'Enter' && run) { e.preventDefault(); halt(); }
+    else if (e.key === 'Escape' && run) halt();
     else if (e.key === ' ' && run?.mode === 'follow') { e.preventDefault(); hearNote(); }
     else if (e.key === 'ArrowRight' && run?.mode === 'follow') skip();
   }
@@ -936,26 +1033,10 @@ export function mountSong(root, { defaults, remount }) {
     format: (v) => `${v} bpm`, onChange: setTempo,
   });
   const tempoField = field('Andamento', tempoSlider.el);
-  /** Trecho livre: "Compassos [de] a [até]". Valores fora da música ou invertidos são ajustados. */
-  function rangeField() {
-    const n = song().bars;
-    const [a, b] = rangeNums();
-    const mk = (v, label) => h('input', { type: 'number', class: 'rng-in', min: 1, max: n, value: v, inputmode: 'numeric', 'aria-label': label });
-    const from = mk(a, 'Primeiro compasso');
-    const to = mk(b, 'Último compasso');
-    const apply = (changed) => {
-      let x = Math.round(Number(from.value)) || 1;
-      let y = Math.round(Number(to.value)) || n;
-      x = Math.min(n, Math.max(1, x)); y = Math.min(n, Math.max(1, y));
-      if (x > y) { if (changed === from) y = x; else x = y; }
-      from.value = x; to.value = y;
-      const v = x === 1 && y === n ? 'all' : `${x}-${y}`;
-      if (v !== cfg.songRange) update({ songRange: v });
-    };
-    from.onchange = () => apply(from);
-    to.onchange = () => apply(to);
-    return h('div', { class: 'field rng', role: 'group', 'aria-label': 'Trecho (compassos)' }, h('span', { text: `Compassos (1 a ${n})` }), h('div', { class: 'rng-row' }, from, h('i', { text: 'a' }), to));
-  }
+  // trecho e repetição: só os compassos escolhidos aparecem na pauta e tocam
+  const rangeField = createRangeField(([a, b]) => update({ songRange: a === 1 && b === song().bars ? 'all' : `${a}-${b}` }));
+  const summary = createLoopSummary(() => { cfg.loop = 1; update({ songRange: 'all' }); });
+  const paintLoop = () => { rangeField.set(song().bars, rangeNums()); summary.set(cfg, rangeNums(), song().bars); };
   const wide = (f) => { f.classList.add('wide'); return f; }; // o seletor de música/exercício ocupa o espaço que sobra na linha
   /** Quais partes de violino se ouvem (só para músicas com várias partes): liga e desliga ao vivo, com a música tocando. */
   function voicesField() {
@@ -990,6 +1071,7 @@ export function mountSong(root, { defaults, remount }) {
     return f;
   }
   function buildQuick() {
+    paintLoop();
     ps.setFields(
       [
       !exMode
@@ -1007,7 +1089,8 @@ export function mountSong(root, { defaults, remount }) {
       field('Acompanhamento', exMode ? select(ACCOMP_EX, accomp(), (v) => update({ songAccomp: v })) : select(hasPiano() ? ACCOMP : ACCOMP_NOPIANO, accomp(), (v) => update({ songAccomp: v }))),
       tempoField,
       ],
-      [rangeField(),
+      [rangeField.el,
+        loopField(cfg, setLoop),
         field('Violino guia', h('button', {
           type: 'button', class: `btn onoff${guideOn(cfg) ? ' active' : ''}`, 'aria-pressed': String(guideOn(cfg)), text: guideOn(cfg) ? 'Ligado' : 'Desligado',
           onclick: (e) => {
@@ -1017,9 +1100,17 @@ export function mountSong(root, { defaults, remount }) {
             update({ songGuide: on ? 'on' : 'off' });
           },
         }))],
+      summary.el,
     );
   }
   const paintQuick = () => { buildQuick(); paintBow(); };
+  /** repetir: vale na hora, mesmo com a música tocando */
+  function setLoop(v) {
+    cfg.loop = v;
+    persist();
+    paintLoop();
+    if (!run) drawStaff();
+  }
   const section = (icon, title, ...kids) => h('section', { class: 'set-sec' }, h('h3', {}, h('span', { class: 'set-ic', text: icon }), title), ...kids);
   const row = (label, hint, control) => h('div', { class: 'set-row' }, h('div', { class: 'set-txt' }, h('b', { text: label }), hint ? h('small', { text: hint }) : null), control);
   const toggle = (on, fn) => h('button', {

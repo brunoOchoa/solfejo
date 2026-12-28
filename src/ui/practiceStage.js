@@ -79,9 +79,10 @@ export function createPracticeStage({
     const extras = [meter, staffOnly, focus.btn].filter(Boolean);
     if (mq.matches) stage.fields.append(...extras); else tools.replaceChildren(...extras);
   };
-  function setFields(primary, extra = []) {
+  /** summary: resumo do que está ligado entre as opções recolhidas */
+  function setFields(primary, extra = [], summary = null) {
     more.replaceChildren(...extra.filter(Boolean));
-    stage.fields.replaceChildren(modeTabs, ...primary.filter(Boolean), ...(extra.length ? [btnMore, more] : []));
+    stage.fields.replaceChildren(modeTabs, ...primary.filter(Boolean), ...(extra.length ? [btnMore, more] : []), ...(summary ? [summary] : []));
     place();
   }
   mq.addEventListener('change', place);

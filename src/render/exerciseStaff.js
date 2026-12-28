@@ -35,10 +35,11 @@ export function exerciseRows(count, figure, width, names) {
 /**
  * Desenha o exercício em compassos 4/4 (1 ou 2 notas por tempo).
  * grades: lista (uma por nota) com 'perfect'|'good'|'ok'|'wrong'|'none'|'warn' ou null; active: nota atual.
+ * firstBar: número (a partir de 0) do primeiro compasso à vista, quando é só um trecho; repeat: sinais de repetição nas pontas.
  * Armadura: a da tonalidade; sustenidos/bemóis extras (menor harmônica/melódica) aparecem como acidentes.
  */
 export function renderExercise(el, {
-  notes, keyN, clef = 'treble', figure = 'q', grades = null, active = -1, names = true, labels = null, big = false, zoom = 1,
+  notes, keyN, clef = 'treble', figure = 'q', grades = null, active = -1, names = true, labels = null, big = false, zoom = 1, firstBar = 0, repeat = false,
 }) {
   el.innerHTML = '';
   const keySig = vexKeySignature(keyN);
@@ -87,7 +88,9 @@ export function renderExercise(el, {
     const stave = new Stave(x, y, staveW);
     if (col === 0) stave.addClef(clef).addKeySignature(keySig);
     if (m === 0) stave.addTimeSignature('4/4');
-    if (col === 0) stave.setBegBarType(Barline.type.NONE); // sem a barra solta antes da clave
+    if (measures.length > 1 || firstBar) stave.setMeasure(firstBar + m + 1);
+    if (repeat && m === measures.length - 1) stave.setEndBarType(Barline.type.REPEAT_END);
+    if (col === 0) stave.setBegBarType(repeat && m === 0 ? Barline.type.REPEAT_BEGIN : Barline.type.NONE); // sem a barra solta antes da clave
     // as notas começam no mesmo x em todas as linhas (depois dos tipos de barra, que fazem o VexFlow recalcular o início)
     if (col === 0) { if (row === 0) noteStart0 = stave.getNoteStartX() - x; else if (noteStart0 != null) stave.setNoteStartX(x + noteStart0); }
     stave.setContext(ctx).draw();

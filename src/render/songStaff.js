@@ -16,13 +16,17 @@ const codeOf = (beats) => (CODE.find(([b]) => Math.abs(b - beats) < 1e-9) ?? [0,
 
 /** largura do desenho numa pauta de `px` de largura: com zoom ele é mais estreito, e as notas aparecem maiores */
 export const drawWidth = (px, zoom = 1) => Math.max(340, Math.round(Math.min(px, 1400) / zoom));
+/** compassos à vista: a música toda ou só o trecho [primeiro, último] (a partir de 0) */
+const shownBars = (song, bars) => bars ?? [0, song.bars - 1];
 /** quantos compassos cabem por linha: cada nota pede uns 26 px (com o nome e o dedo), então compassos cheios ocupam mais espaço */
-export function songRows(song, width, names) {
-  const maxNotes = Math.max(...song.measures.map((m) => m.items.length));
+export function songRows(song, width, names, bars = null) {
+  const [b0, b1] = shownBars(song, bars);
+  const count = b1 - b0 + 1;
+  const maxNotes = Math.max(...song.measures.slice(b0, b1 + 1).map((m) => m.items.length));
   const minBar = Math.max(96, maxNotes * (names ? 32 : 26) + 40); // com os nomes embaixo cada nota pede mais largura
   const fit = Math.max(1, Math.min(6, Math.floor((width - 20 - 84 - 26) / minBar))); // 84 + 26: clave, armadura e compasso
-  const rows = Math.ceil(song.bars / fit);
-  return { rows, perRow: Math.ceil(song.bars / rows) }; // equilibra: evita uma última linha com um compasso só
+  const rows = Math.ceil(count / fit);
+  return { rows, perRow: Math.ceil(count / rows) }; // equilibra: evita uma última linha com um compasso só
 }
 
 /** forma da ligadura entre duas notas: pontas e altura dos pontos de controle */
@@ -45,17 +49,21 @@ function slurYAt({ x1, x2, y1, y2, peak }, x) {
 
 /**
  * Desenha a música em `el`. Retorna o controle: setActive(idx), setGrades(mapa idx → nota), clear(), rowOf(idx).
- * opts: names (nome sob a nota), fingers (dedo sobre a nota), bowing (planBowing: um sinal ⊓ ou V por golpe de arco).
+ * opts: bars ([primeiro, último] compasso à vista, a partir de 0; sem isso, a música toda), repeat (sinais de repetição nas pontas),
+ * names (nome sob a nota), fingers (dedo sobre a nota), bowing (planBowing: um sinal ⊓ ou V por golpe de arco).
  */
-export function renderSong(el, song, { names = true, fingers = true, big = false, details = false, bowing = null, zoom = 1 } = {}) {
+export function renderSong(el, song, { names = true, fingers = true, big = false, details = false, bowing = null, zoom = 1, bars = null, repeat = false } = {}) {
+  const [b0, b1] = shownBars(song, bars);
+  const inView = song.events.filter((e) => e.bar >= b0 && e.bar <= b1);
+  const measures = song.measures.slice(b0, b1 + 1);
   el.innerHTML = '';
   const keySig = vexKeySignature(song.keyN);
   const [num, den] = song.meter;
   const width = drawWidth(el.clientWidth || 700, zoom); // largura toda disponível: mais compassos por linha, sem aumentar o tamanho das notas (a não ser com zoom)
   const EXTRA_FIRST = 84; // clave + armadura ocupam espaço no 1º compasso de cada linha
   const EXTRA_TIME = 26;
-  const { rows, perRow } = songRows(song, width, names);
-  const hasTrip = song.events.some((e) => Math.abs(e.beats - 1 / 3) < 1e-9);
+  const { rows, perRow } = songRows(song, width, names, bars);
+  const hasTrip = inView.some((e) => Math.abs(e.beats - 1 / 3) < 1e-9);
   const tripUp = hasTrip && fingers ? 14 : 0; // com tercinas o "3" fica acima da pauta: os dedos sobem para não bater nele
   // sinais do arco: um por golpe, colado no dedo da 1ª nota dele. Sem o plano das arcadas (tela Escrever), só os que estão escritos
   const markOf = new Map(); // idx → { down, i: golpe, sug: não está na partitura }
@@ -63,7 +71,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
   else if (fingers) song.events.forEach((e) => { if (e.bow && !e.rest) markOf.set(e.idx, { down: e.bow === 'd', i: -1, sug: false }); });
   // altura de cada linha: só o que a música usa. Os dedos sobem com as notas agudas e os nomes descem com as graves (5 px por grau)
   const degreeOf = (e) => { const [n, o] = vexKey(e.pitch).split('/'); return Number(o) * 7 + 'cdefgab'.indexOf(n[0].toLowerCase()); };
-  const heads = song.events.filter((e) => !e.rest && !e.hidden);
+  const heads = inView.filter((e) => !e.rest && !e.hidden);
   const degrees = heads.map(degreeOf);
   const nameGap = (idx) => ((song.slurs ?? []).some(([a, z]) => idx >= a && idx <= z) ? 28 : 20); // nome sob nota grave: mais longe só se houver ligadura no meio
   const over = (Math.max(38, ...degrees) - 38) * 5; // acima da 5ª linha (Fá)
@@ -88,9 +96,10 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
   const strokeEls = new Map(); // golpe → sinal e ligadura dele (acendem juntos)
   const rowNames = []; // por linha: nomes das notas para a linha fixa
   const nameY = new Map(); // idx → y da linha de nomes (os detalhes de cents/ms ficam abaixo)
-  song.measures.forEach((m, b) => {
-    const row = Math.floor(b / perRow);
-    const col = b % perRow;
+  measures.forEach((m, k) => {
+    const b = b0 + k; // compasso na música: o número e as notas são os de lá
+    const row = Math.floor(k / perRow);
+    const col = k % perRow;
     const extra = EXTRA_FIRST + EXTRA_TIME; // mesma largura inicial em todas as linhas: os compassos ficam alinhados em colunas
     const base = (width - 20 - extra) / perRow; // todos os compassos com a mesma largura: a última linha não estica os que sobram
     const w = col === 0 ? base + extra : base;
@@ -99,10 +108,11 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
 
     const stave = new Stave(x, y, w);
     if (col === 0) stave.addClef('treble').addKeySignature(keySig);
-    if (b === 0) stave.addTimeSignature(song.timeSymbol || `${num}/${den}`);
+    if (k === 0) stave.addTimeSignature(song.timeSymbol || `${num}/${den}`);
     stave.setMeasure(b + 1);
-    if (b === song.bars - 1) stave.setEndBarType(Barline.type.END);
-    if (col === 0) stave.setBegBarType(Barline.type.NONE); // sem a barra solta antes da clave
+    if (b === b1 && repeat) stave.setEndBarType(Barline.type.REPEAT_END);
+    else if (b === song.bars - 1) stave.setEndBarType(Barline.type.END);
+    if (col === 0) stave.setBegBarType(k === 0 && repeat ? Barline.type.REPEAT_BEGIN : Barline.type.NONE); // sem a barra solta antes da clave
     // as notas começam no mesmo x em todas as linhas (a 1ª linha tem a fórmula de compasso; as outras reservam o mesmo espaço).
     // Tem de vir depois dos tipos de barra: mudar a barra faz o VexFlow recalcular o início das notas.
     if (col === 0) { if (row === 0) noteStart0 = stave.getNoteStartX() - x; else if (noteStart0 != null) stave.setNoteStartX(x + noteStart0); }
@@ -330,7 +340,7 @@ export function renderSong(el, song, { names = true, fingers = true, big = false
       detailG = document.createElementNS(NS, 'g');
       detailG.setAttribute('class', 'sd-details');
       svg.appendChild(detailG);
-      const showMs = Math.max(...song.measures.map((m) => m.items.length)) <= 6; // compasso cheio: só cents, para não amontoar
+      const showMs = Math.max(...measures.map((m) => m.items.length)) <= 6; // compasso cheio: só cents, para não amontoar
       const txt = (x, y, str, color) => {
         const t = document.createElementNS(NS, 'text');
         t.setAttribute('x', x); t.setAttribute('y', y); t.setAttribute('text-anchor', 'middle');
