@@ -16,7 +16,7 @@ export function instrumentPicker({ items, get, onPick, desc = {} }) {
     seg.replaceChildren(...Object.entries(items).map(([id, p]) => h('button', {
       class: `seg-btn${id === cur ? ' active' : ''}`, type: 'button', role: 'tab', 'data-instr': id, title: p.label, 'aria-label': p.label, 'aria-selected': String(id === cur),
       onclick: () => choose(id),
-    }, h('span', { class: 'pk-ic', text: p.icon }))));
+    }, h('span', { class: 'pk-ic', text: p.icon }), h('span', { class: 'pk-lb', text: p.label }))));
   };
 
   function close(refocus = false) {
@@ -46,7 +46,7 @@ export function instrumentPicker({ items, get, onPick, desc = {} }) {
     list = h('ul', { class: 'pk-list', role: 'listbox', 'aria-label': 'Instrumento' }, Object.entries(items).map(([id, p]) => h('li', {},
       h('button', {
         class: `pk-opt${id === get() ? ' sel' : ''}`, type: 'button', role: 'option', 'aria-selected': String(id === get()), onclick: () => { close(); choose(id); },
-      }, h('span', { class: 'pk-ic', text: p.icon }), h('span', { class: 'pk-txt' }, h('b', { text: p.label }), desc[id] ? h('small', { text: desc[id] }) : null), h('span', { class: 'pk-ck', 'aria-hidden': 'true', text: id === get() ? '✓' : '' })))));
+      }, h('span', { class: 'pk-ic', text: p.icon }), h('span', { class: 'pk-txt' }, h('b', { text: p.label }), desc[id] ? h('small', { text: desc[id] }) : null), h('span', { class: 'pk-ck bi', 'aria-hidden': 'true', text: id === get() ? '✓' : '' })))));
     document.body.append(list);
     const r = btn.getBoundingClientRect();
     list.style.top = `${r.bottom + 6}px`;

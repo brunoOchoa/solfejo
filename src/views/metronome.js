@@ -76,7 +76,7 @@ export function mountMetronome(root, tools) {
       if (taps.length >= 3) { const v = 60000 / ((taps[taps.length - 1] - taps[0]) / (taps.length - 1)); slider.set(v); setBpm(v, true); }
     },
   });
-  setLabel(tapBtn, '👆 Marcar batendo');
+  setLabel(tapBtn, '👆 Marcar');
 
   const stage = createStage({
     tools,

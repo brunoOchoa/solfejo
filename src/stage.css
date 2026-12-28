@@ -102,7 +102,7 @@ body.focus-mode .pl { height: calc(100dvh - 14px); }
   .pl-fields::-webkit-scrollbar { display: none; }
   .pl-fields:empty { display: none; }
   .pl-fields > * { flex: none; }
-  .pl-fields .field { position: relative; gap: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); box-shadow: 0 2px 0 var(--btn-edge); height: 44px; box-sizing: border-box; align-content: center; }
+  .pl-fields .field { position: relative; gap: 0; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); box-shadow: 0 2px 0 var(--btn-edge); height: 44px; box-sizing: border-box; align-content: center; }
   .pl-fields .field > span:first-child { font-size: .66rem; line-height: 1; padding: 0 12px; position: absolute; top: 6px; pointer-events: none; white-space: nowrap; }
   .pl-fields .field > .sel { width: auto; }
   .pl-fields .field > .sel .sel-btn { min-height: 42px; height: 42px; padding: 15px 8px 2px 12px; border: 0; background: none; box-shadow: none; font-size: .84rem; gap: 4px; min-width: 74px; }
@@ -154,7 +154,7 @@ html.vt-rail::view-transition-old(pl-rail), html.vt-rail::view-transition-new(pl
 .pl-done { flex: 1; display: grid; place-content: center; gap: 10px; text-align: center; }
 .pl-done > * { margin: 0; }
 .nt-score { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.nt-score span { display: grid; gap: 1px; padding: 8px 2px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
+.nt-score span { display: grid; gap: 1px; padding: 8px 2px; border-radius: var(--r-md); background: var(--bg); border: 1px solid var(--line); }
 .nt-score b { font: 800 1.05rem var(--font-num); }
 .nt-score small { font-size: .66rem; color: var(--muted); }
 .nt-stage .feedback, .sg-stage .status, .rh-stage .status { flex: none; min-height: 1.5em; }
@@ -177,7 +177,7 @@ html.vt-rail::view-transition-old(pl-rail), html.vt-rail::view-transition-new(pl
 @media (min-width: 761px) { .pl-fields .sl-head { gap: 6px; } .pl-fields .sl-val { font-size: .98rem; } .pl-fields .sl-tap { font-size: .68rem; padding: 3px 7px; white-space: nowrap; } .pl-fields .sl-label { font-size: .75rem; letter-spacing: 0; text-transform: none; }
   .pl-fields .slider { padding: 8px 8px 6px; } .pl-fields .sl-cap { padding-left: 34px; } .pl-fields .sl-ic { display: none; } }
 @media (max-width: 760px) {
-  .pl-fields .slider { display: grid; align-content: center; width: 238px; height: 44px; box-sizing: border-box; padding: 0 8px; border-radius: 12px; background: var(--card); grid-template-columns: minmax(0, 1fr) auto; gap: 6px; box-shadow: 0 2px 0 var(--btn-edge); }
+  .pl-fields .slider { display: grid; align-content: center; width: 238px; height: 44px; box-sizing: border-box; padding: 0 8px; border-radius: var(--r-md); background: var(--card); grid-template-columns: minmax(0, 1fr) auto; gap: 6px; box-shadow: 0 2px 0 var(--btn-edge); }
   .pl-fields .sl-head { order: 2; } .pl-fields .sl-head > :not(.sl-val), .pl-fields .sl-cap { display: none; }
   .pl-fields .sl-val { font-size: .8rem; }
   .pl-fields .sl-step { width: 32px; height: 32px; }
@@ -216,9 +216,9 @@ html.vt-rail::view-transition-old(pl-rail), html.vt-rail::view-transition-new(pl
 .running .ps-intro, .has-result .ps-intro { display: none; }
 @media (max-height: 880px), (max-width: 760px) { .ps-intro { display: none; } }
 .ps:not(.running) .hold-bar { display: none; }
-.pl-live.live { border-radius: 14px; }
+.pl-live.live { border-radius: var(--r-md); }
 .pl-live.running { box-shadow: none; }
-.pl-live .target-badge { padding: 8px 10px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); display: grid; justify-items: center; gap: 2px; }
+.pl-live .target-badge { padding: 8px 10px; border-radius: var(--r-md); background: var(--bg); border: 1px solid var(--line); display: grid; justify-items: center; gap: 2px; }
 .pl-live .tb-name { font-size: 2.6rem; line-height: 1.05; }
 .pl-live .tb-name.count { font-size: 3rem; }
 .pl-live .tb-sub { font-size: .72rem; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -226,7 +226,7 @@ html.vt-rail::view-transition-old(pl-rail), html.vt-rail::view-transition-new(pl
 .pl-live .dot { width: 8px; height: 8px; }
 
 /* o resultado toma o lugar do instrumento, embaixo da pauta corrigida */
-.ps-result { position: relative; min-width: 0; padding: 12px 52px 12px 14px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); box-sizing: border-box; }
+.ps-result { position: relative; min-width: 0; padding: 12px 52px 12px 14px; border-radius: var(--r-md); background: var(--bg); border: 1px solid var(--line); box-sizing: border-box; }
 .ps:not(.has-result) .ps-result { display: none; }
 .ps-close { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; min-height: 36px; padding: 0; margin: 0; display: grid; place-items: center; }
 .ps.has-result .graph-host, .ps.has-result .bow-strip, .ps.has-result .bow-legend, .ps.no-board .graph-host { display: none; }
@@ -291,7 +291,7 @@ html.vt-rail::view-transition-old(pl-rail), html.vt-rail::view-transition-new(pl
   .vs .pl-stage > .bow-legend { margin: -3px 0; }
   .ch .chord-host { min-height: 240px; }
   /* tocando: a nota da vez, a mensagem e o tempo ficam numa linha em cima dos botões */
-  .pl-live { display: none; position: relative; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 10px; margin-bottom: 6px; padding: 6px 10px 6px 6px; background: var(--card); border: 1px solid var(--line); overflow: hidden; border-radius: 14px; }
+  .pl-live { display: none; position: relative; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 10px; margin-bottom: 6px; padding: 6px 10px 6px 6px; background: var(--card); border: 1px solid var(--line); overflow: hidden; border-radius: var(--r-md); }
   .pl-live:has(.tb-name:not([hidden]), .chord-msg:not(:empty), .feedback:not(:empty)) { display: grid; }
   .pl-live > * { grid-column: 2; min-width: 0; text-align: left; }
   .pl-live > .target-badge { grid-column: 1; grid-row: 1 / span 4; padding: 2px 10px; min-width: 62px; }

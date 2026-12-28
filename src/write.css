@@ -6,12 +6,12 @@
 .wr-opts { display: flex; gap: var(--s-4); flex-wrap: wrap; font-size: .9rem; }
 .wr-opt { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .wr-staff { max-width: none; width: 100%; margin: 0; }
-.wr-empty { padding: 28px 12px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 14px; }
+.wr-empty { padding: 28px 12px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: var(--r-md); }
 .wr-result { display: grid; gap: 6px; }
 .wr-result-h { display: flex; justify-content: space-between; align-items: center; }
-.wr-out { width: 100%; font: 500 .82rem/1.5 'JetBrains Mono', monospace; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: inherit; resize: vertical; }
+.wr-out { width: 100%; font: 500 .82rem/1.5 'JetBrains Mono', monospace; padding: 10px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--bg); color: inherit; resize: vertical; }
 .wr-result-b { display: flex; gap: var(--s-2); }
-.wr-edit { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--bg) 70%, transparent); }
+.wr-edit { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: color-mix(in srgb, var(--bg) 70%, transparent); }
 .wr-edit-h { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
 .wr-edit-hint { font-size: .8rem; color: var(--muted); }
 .wr-edit-b { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -21,7 +21,7 @@
 .wr-selbox { fill: var(--brand); opacity: .16; stroke: var(--brand); stroke-opacity: .6; stroke-width: 1.5; pointer-events: none; }
 .wr-result summary { cursor: pointer; font-size: .86rem; color: var(--muted); }
 
-.wr-incoming { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--brand) 40%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--brand) 10%, transparent); }
+.wr-incoming { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--brand) 40%, transparent); border-radius: var(--r-md); background: color-mix(in srgb, var(--brand) 10%, transparent); }
 .wr-incoming[hidden] { display: none; }
 .wr-in-t { flex: 1 1 200px; min-width: 0; }
 
@@ -35,7 +35,7 @@
 }
 
 /* braço do violino */
-.wr-board { position: relative; width: 100%; height: auto; padding: 8px 10px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--bg) 60%, transparent); }
+.wr-board { position: relative; width: 100%; height: auto; padding: 8px 10px; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r-md); background: color-mix(in srgb, var(--bg) 60%, transparent); }
 .wr-board[hidden] { display: none !important; }
 
 /* no palco */

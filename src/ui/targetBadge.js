@@ -1,5 +1,6 @@
 // Componentes visuais do treino cantado: crachá da nota-alvo e pontos de progresso.
 import { h } from '../dom.js';
+import { withIcon } from './icons.js';
 
 /**
  * Crachá grande com a nota atual acima da pauta.
@@ -19,7 +20,7 @@ export function createTargetBadge() {
       key = k;
       pill.hidden = !label;
       pill.className = `pill ${state}`;
-      pill.textContent = label;
+      pill.replaceChildren(...withIcon(label));
       name.hidden = !n;
       name.className = `tb-name ${state}`;
       if (name.textContent !== n) { // reinicia a animação de "pop" quando a nota muda

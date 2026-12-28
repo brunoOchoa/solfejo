@@ -1,5 +1,6 @@
 // Controle deslizante bonito: valor grande, botões − / +, trilha preenchida e legenda.
 import { h } from '../dom.js';
+import { withIcon } from './icons.js';
 
 /**
  * label/icon: título (icon pode ser função do valor). format(v): texto do valor. caption(v): legenda sob a trilha.
@@ -46,12 +47,13 @@ export function createSlider({
     },
   }, '👆 Tap') : null;
 
+  let shown;
   function paint() {
     out.textContent = format(v);
     const pct = ((v - min) / (max - min)) * 100;
     el.style.setProperty('--pct', `${pct}%`);
     const i = typeof icon === 'function' ? icon(v) : icon;
-    ic.textContent = i || '';
+    if (i !== shown) { shown = i; ic.replaceChildren(...withIcon(i || '')); }
     cap.textContent = caption ? caption(v) : '';
     cap.hidden = !caption;
     el.classList.toggle('over', mark != null && v > mark);

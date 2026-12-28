@@ -29,10 +29,54 @@ const P = {
   sinais: '<path d="M3 17V7h6v10M13 7l4 10 4-10"/>',
   voltar: '<path d="M5 12a7 7 0 1 0 2.2-5.1L5 9"/><path d="M5 4.5V9h4.5"/>',
   certo: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  // instrumentos
+  teclado: '<rect x="2.5" y="5" width="19" height="14" rx="2.4"/><path d="M8.8 12.5V19M15.2 12.5V19"/><path d="M6.9 5h3.8v7.2a.8.8 0 0 1-.8.8H7.7a.8.8 0 0 1-.8-.8zM13.3 5h3.8v7.2a.8.8 0 0 1-.8.8h-2.2a.8.8 0 0 1-.8-.8z" fill="currentColor" stroke="none"/>',
+  violino: '<g transform="rotate(38 12 12)"><path d="M9.6 9.4c-2.6 0-4.2 1.1-4.2 2.9 0 1.2 1 1.6 1 2.6 0 1.1-2 1.6-2 4 0 2.4 2 3.7 5.2 3.7s5.2-1.3 5.2-3.7c0-2.4-2-2.9-2-4 0-1 1-1.4 1-2.6 0-1.8-1.6-2.9-4.2-2.9z" fill="currentColor" fill-opacity=".22"/><path d="M9.6 16V.6M7.5 2.6h4.2M8.2 18.9H11"/><path d="M17.6 3v16.6" stroke-width="1.6"/></g>',
+  violao: '<g transform="rotate(42 12 12)"><path d="M12 9.2c-2.7 0-4.3 1.2-4.3 3 0 1.3.5 1.8.1 2.8-.4.9-1.7 1.6-1.7 3.8 0 2.6 2.4 4.4 5.9 4.4s5.9-1.8 5.9-4.4c0-2.2-1.3-2.9-1.7-3.8-.4-1 .1-1.5.1-2.8 0-1.8-1.6-3-4.3-3z" fill="currentColor" fill-opacity=".22"/><circle cx="12" cy="15.4" r="1.9"/><path d="M12 13.4V2.8M9.6 20h4.8"/><path d="M10.2-1.2h3.6v4.2h-3.6z" fill="currentColor"/></g>',
+  // transporte e ações
+  tocar: '<path d="M7.5 5.2v13.6a.9.9 0 0 0 1.4.8l10-6.8a.9.9 0 0 0 0-1.6l-10-6.8a.9.9 0 0 0-1.4.8z" fill="currentColor" stroke="none"/>',
+  parar: '<rect x="6" y="6" width="12" height="12" rx="2.6" fill="currentColor" stroke="none"/>',
+  pausa: '<path d="M8.5 6v12M15.5 6v12" stroke-width="3.6"/>',
+  gravar: '<circle cx="12" cy="12" r="6.5" fill="currentColor" stroke="none"/>',
+  pular: '<path d="M5.5 6v12l8.5-6z" fill="currentColor"/><path d="M18 6v12" stroke-width="2.4"/>',
+  antes: '<path d="m14.5 6-6 6 6 6"/>',
+  depois: '<path d="m9.5 6 6 6-6 6"/>',
+  novo: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9"/><path d="M19.5 4.2V9h-4.8"/>',
+  repetir: '<path d="M4 11V9.5A3.5 3.5 0 0 1 7.5 6H19M16 3l3 3-3 3M20 13v1.500a3.5 3.5 0 0 1-3.5 3.500H5M8 21l-3-3 3-3"/>',
+  toque: '<circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 3.500a8.5 8.5 0 0 1 8.5 8.500M12 20.500A8.5 8.5 0 0 1 3.5 12"/>',
+  tesoura: '<circle cx="6.5" cy="6.5" r="2.5"/><circle cx="6.5" cy="17.5" r="2.5"/><path d="M8.6 8 20 17.500M8.6 16 20 6.5"/>',
+  alvo: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r=".8" fill="currentColor"/>',
+  relogio: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 2.500h5"/>',
+  copiar: '<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5"/><path d="M15.5 8.500V6.500A2.5 2.5 0 0 0 13 4H6.500A2.5 2.5 0 0 0 4 6.500V13a2.5 2.5 0 0 0 2.5 2.500h2"/>',
+  tela: '<rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M11 18.500h2"/>',
+  olho: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+  lixo: '<path d="M4.5 7h15M9.5 7V4.500h5V7M6.5 7l.8 12.500h9.400L17.5 7M10 11v5M14 11v5"/>',
+  guardar: '<path d="M12 4v10.500M7.5 10.500l4.5 4.5 4.5-4.500M4.5 19.500h15"/>',
+  fechar: '<path d="m6 6 12 12M18 6 6 18"/>',
+  espera: '<path d="M7 3.500h10M7 20.500h10M8 3.500c0 5 8 5 8 8.500s-8 3.5-8 8.500M16 3.500c0 5-8 5-8 8.500s8 3.5 8 8.5"/>',
   raio: '<path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/>',
 };
 
 /** icon('notas') → '<svg …>…</svg>' */
 export function icon(name, size = '1em') {
   return `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
+}
+
+// Símbolo escrito no texto dos botões e títulos → ícone do app. Emoji muda de desenho em cada aparelho e some em alguns temas; estes usam a cor do texto.
+const SYMBOL = {
+  '🎹': 'teclado', '🎻': 'violino', '🎸': 'violao', '🎤': 'cantar', '🔊': 'somOn', '🔉': 'somOn', '🔈': 'somOn', '🔇': 'somOff',
+  '▶': 'tocar', '■': 'parar', '❚❚': 'pausa', '●': 'gravar', '⏭': 'pular', '◀': 'antes', '▸': 'depois', '↻': 'novo', '↺': 'voltar', '🔁': 'repetir',
+  '📚': 'separar', '🎼': 'notas', '🎵': 'notas', '🥁': 'ritmo', '👆': 'toque', '✂': 'tesoura', '🎯': 'alvo', '⏱': 'relogio', '🎚': 'ajustes', '⚙': 'ajustes',
+  '📋': 'copiar', '📱': 'tela', '👁': 'olho', '🗑': 'lixo', '💾': 'guardar', '⬇': 'guardar', '✏': 'escrever', '✍': 'escrever', '✕': 'fechar', '✓': 'certo', '⏳': 'espera', '⛶': 'foco',
+};
+const LEAD = new RegExp(`^(${Object.keys(SYMBOL).join('|')})\\uFE0F?(?=\\s|$)`, 'u');
+
+/** 'símbolo texto' → [<span com o ícone>, ' texto']; texto sem símbolo conhecido volta como está. */
+export function withIcon(text) {
+  const m = LEAD.exec(text);
+  if (!m) return [text];
+  const el = document.createElement('span');
+  el.className = 'sym';
+  el.innerHTML = icon(SYMBOL[m[1]], '1.25em');
+  return [el, text.slice(m[0].length)].filter(Boolean);
 }

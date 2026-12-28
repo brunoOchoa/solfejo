@@ -278,7 +278,7 @@ function mountTunerCore(root, tools) {
     else setNote(lastIdx != null ? strings()[lastIdx].midi : null, true);
     if (!mic.active && !playing) {
       subEl.replaceChildren(h('button', { class: 'btn cta', onclick: () => toggleMic() }, '🎤 Ligar o microfone para afinar'));
-      adviceEl.textContent = 'Ou toque a nota de referência (🔊) e afine de ouvido.';
+      adviceEl.textContent = 'Ou toque a nota de referência e afine de ouvido.';
     } else {
       subEl.textContent = mic.active ? (cfg.mode === 'auto' ? (chromatic() ? 'Toque uma tecla…' : 'Toque qualquer corda…') : 'Toque a nota escolhida…') : 'Ouvindo a referência…';
       adviceEl.textContent = '';

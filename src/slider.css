@@ -1,5 +1,5 @@
 /* ---- controle deslizante ---- */
-.slider { --pct: 0%; display: grid; gap: 6px; padding: 8px 10px 6px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); min-width: 0; }
+.slider { --pct: 0%; display: grid; gap: 6px; padding: 8px 10px 6px; border-radius: var(--r-md); background: var(--bg); border: 1px solid var(--line); min-width: 0; }
 .slider.compact { padding: 0; background: transparent; border: 0; }
 .sl-head { display: flex; align-items: center; gap: 8px; }
 .sl-ic { font-size: 1.05rem; width: 1.3em; text-align: center; }
@@ -11,7 +11,7 @@
 .sl-step { flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 1.1rem; font-weight: 700; line-height: 1; cursor: pointer; transition: transform .12s, border-color .15s, background .15s; }
 .sl-step:hover { border-color: var(--brand); }
 .sl-step:active { transform: scale(.88); background: var(--brand); color: var(--brand-ink); }
-.sl-tap { font: inherit; font-size: .72rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+.sl-tap { font: inherit; font-size: .72rem; font-weight: 700; padding: 3px 9px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
 .sl-tap:active { background: var(--brand); color: var(--brand-ink); }
 .sl-cap { font-size: .72rem; color: var(--muted); text-align: left; padding-left: 38px; margin-top: -2px; }
 .sl-track { position: relative; flex: 1; min-width: 0; height: 30px; display: flex; align-items: center; }

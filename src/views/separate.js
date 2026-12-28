@@ -1,6 +1,7 @@
 // Separar (Beta): escolha uma música e o app separa voz, bateria, baixo, piano, guitarra e "outros" (onde fica o violino) no próprio aparelho.
 import { h, field, select } from '../dom.js';
 import { createStage, setLabel } from '../ui/stage.js';
+import { withIcon } from '../ui/icons.js';
 import {
   MODELS, SAMPLE_RATE, loadSeparator, isModelCached, clearModels, stemLevels, visibleStems,
 } from '../music/separate.js';
@@ -50,7 +51,7 @@ export function mountSeparate(root) {
   const fileIn = h('input', { type: 'file', accept: 'audio/*,.mp3,.wav,.m4a,.ogg,.flac', hidden: true, onchange: (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) pick(f); } });
   const dropTitle = h('strong', { class: 'sp-drop-title', text: matchMedia('(hover: none)').matches ? 'Escolher a música' : 'Escolher música ou arrastar o arquivo aqui' });
   const btnPick = h('button', { class: 'sp-drop', type: 'button', onclick: () => { if (!busy) fileIn.click(); } },
-    h('span', { class: 'sp-drop-ic', 'aria-hidden': 'true', text: '🎵' }), h('span', { class: 'sp-drop-tx' }, dropTitle, fileLabel));
+    h('span', { class: 'sp-drop-ic bi', 'aria-hidden': 'true', text: '🎵' }), h('span', { class: 'sp-drop-tx' }, dropTitle, fileLabel));
   ['dragenter', 'dragover'].forEach((ev) => btnPick.addEventListener(ev, (e) => { e.preventDefault(); btnPick.classList.add('over'); }));
   ['dragleave', 'drop'].forEach((ev) => btnPick.addEventListener(ev, (e) => { e.preventDefault(); btnPick.classList.remove('over'); }));
   btnPick.addEventListener('drop', (e) => { const f = e.dataTransfer?.files?.[0]; if (f && !busy) pick(f); });
@@ -208,7 +209,7 @@ export function mountSeparate(root) {
     } catch (err) { status.textContent = `Não consegui abrir: ${err?.message || err}`; } finally { busy = false; }
   }
   const stage = createStage({
-    tools: h('h2', { class: 'pl-title' }, '🎚 Separar ', h('span', { class: 'sp-beta', text: 'Beta' })),
+    tools: h('h2', { class: 'pl-title' }, '📚 Separar ', h('span', { class: 'sp-beta', text: 'Beta' })),
     fields: [field('Modelo', modelSel), field('Trecho', lenSel)], actions: [btnGo],
     main: [btnPick, fileIn, modelNote, gpuNote, bar, status, mixCard], strip: savedCard, cls: 'sp-stage',
   });
@@ -345,7 +346,7 @@ export function mountSeparate(root) {
       s.src = src; s.node = g;
     });
     mx.startAt = actx.currentTime - mx.offset * mx.k;
-    mx.playing = true; btnPlay.textContent = '❚❚'; btnPlay.setAttribute('aria-label', 'Pausar');
+    mx.playing = true; btnPlay.replaceChildren(...withIcon('❚❚')); btnPlay.setAttribute('aria-label', 'Pausar');
     const tick = () => {
       if (!mx?.playing) return;
       const t = curPos();
@@ -359,7 +360,7 @@ export function mountSeparate(root) {
     if (!mx) return;
     if (mx.playing) mx.offset = reset ? 0 : curPos();
     mx.stems.forEach((s) => { try { s.src?.stop(); } catch { /* já parou */ } s.src = null; s.node = null; });
-    cancelAnimationFrame(mx.raf); mx.playing = false; btnPlay.textContent = '▶'; btnPlay.setAttribute('aria-label', 'Tocar');
+    cancelAnimationFrame(mx.raf); mx.playing = false; btnPlay.replaceChildren(...withIcon('▶')); btnPlay.setAttribute('aria-label', 'Tocar');
     if (reset) { seek.value = 0; timeEl.textContent = `0:00 / ${fmt(mx.dur)}`; }
   }
   // ---- trecho para repetir ---------------------------------------------------------------------------------

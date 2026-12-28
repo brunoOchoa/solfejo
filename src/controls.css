@@ -1,0 +1,74 @@
+/* ================= Controles: uma forma e um movimento só, os do menu de abas =================
+   Tudo o que se aperta é uma pílula (--r-pill), chapada, com a mesma mola; as molduras usam --r-lg por fora e --r-md por dentro.
+   Este arquivo é o último a carregar: medidas ficam nos arquivos de cada tela; forma, cor e movimento, aqui. */
+:root {
+  --menu-fill: linear-gradient(135deg, var(--brand), color-mix(in srgb, var(--brand) 70%, var(--brand-2)));
+  --move: transform var(--dur-slow) var(--ease-spring), background var(--dur-base), border-color var(--dur-base), color var(--dur-base), box-shadow var(--dur-base), opacity var(--dur-base);
+}
+.btn, .seg, .seg-btn, .sel-btn, .rng-in, select, .note-btn, .str-play, .mic-meter, .sl-tap, .sl-step, .tp-x, .tp-mode, .focus-exit { border-radius: var(--r-pill); }
+
+/* botões */
+.btn, .sel-btn, .rng-in, .note-btn { box-shadow: none; }
+.btn, .sel-btn, .note-btn, .str-play, .sl-step, .sl-tap, .mt-step, .hud-chip, .theme-btn, .tp-x, .str, .cc, .tp-card, button.mic-meter, .pk-opt { transition: var(--move); }
+.btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 14px var(--brand-soft); }
+.btn:active:not(:disabled), .sel-btn:active, .note-btn:active, .str-play:active, .sl-tap:active, .hud-chip:active, .theme-btn:active, .tp-x:active, button.mic-meter:active, .cc:active, .pk-opt:active { transform: scale(.94); box-shadow: none; }
+.btn.primary, .btn.vb-main, .btn.act-stop { box-shadow: var(--glow); }
+.btn.primary { background: var(--menu-fill); border-color: transparent; }
+.btn.primary:hover:not(:disabled) { background: var(--menu-fill); box-shadow: var(--glow); filter: brightness(1.07); }
+.btn.act-stop, .btn.act-stop:hover:not(:disabled) { background: var(--err); border-color: transparent; }
+.btn.primary:active:not(:disabled) { transform: scale(.96); }
+.sel-btn { padding-left: 14px; }
+
+/* ícones no começo do texto */
+.sym { display: inline-flex; vertical-align: -.24em; flex: none; }
+.bi, .set-ic, .sl-ic { display: inline-flex; align-items: center; justify-content: center; }
+.set-ic { color: var(--brand); }
+.pl-title .sym { color: var(--brand); margin-right: 2px; }
+
+/* seletores: trilho em pílula e a marca que desliza, igual à do menu */
+.seg { padding: 4px; }
+.seg-btn { color: var(--muted); transition: color var(--dur-base); }
+.seg-btn:hover { color: var(--ink); }
+.seg-btn.active, .seg-btn.active:hover { color: var(--brand-ink); }
+.seg-btn.active, .seg-pill { background: var(--menu-fill); }
+.seg-pill { border-radius: var(--r-pill); }
+.seg-pill.soft { background: var(--brand-soft); box-shadow: none; transition-duration: .28s; }
+.seg .seg-btn, .tp-mode, .sel-opt { position: relative; z-index: 1; }
+.tp-modes { position: relative; }
+.has-pill > .tp-mode[aria-checked='true'], .has-pill > .sel-opt.act { background: transparent; box-shadow: none; }
+.seg-btn > *, .tp-mode > * { transition: transform var(--dur-slow) var(--ease-spring); }
+.seg-btn:active > *, .tp-mode:active > * { transform: scale(.88); }
+
+/* listas que abrem */
+.sel-pop, .pk-list { border-radius: 26px; }
+.sel-opt, .pk-opt { border-radius: var(--r-pill); padding-inline: 16px; }
+
+/* instrumentos: ícone na cor do texto, com o nome embaixo */
+.pk-ic { display: inline-flex; color: inherit; }
+.pk-ic .ico { width: 1.7rem; height: 1.7rem; }
+.pk-opt .pk-ic { color: var(--muted); }
+.pk-opt.sel .pk-ic { color: var(--brand-2); }
+.pk-btn .pk-ic .ico { width: 1.5rem; height: 1.5rem; }
+.pk-seg { border-radius: var(--r-lg); }
+.pk-seg .seg-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 52px; padding: 4px 2px; border-radius: 18px; }
+.pk-lb { font: 600 .68rem/1.1 var(--font); }
+@media (max-height: 760px) { .pk-seg, .pk-seg .seg-btn { border-radius: var(--r-pill); } .pk-seg .seg-btn { min-height: 36px; } .pk-seg .pk-ic .ico { width: 1.5rem; height: 1.5rem; } .pk-lb { display: none; } }
+
+/* cordas do afinador */
+.str { border-radius: var(--r-pill); }
+.str-play { color: var(--muted); display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; justify-self: end; }
+.str-play:hover { color: var(--brand); }
+@container strip (max-width: 560px) { .str-list > .str { border-radius: var(--r-md); } }
+
+@media (max-width: 760px) {
+  .pl-fields .field, .pl-fields .slider, .pl-fields .slider.compact { border-radius: var(--r-pill); box-shadow: none; }
+  .pl-fields .field > .sel .sel-btn { padding-left: 16px; padding-right: 12px; }
+  .pl-fields .field > span:first-child { position: relative; justify-self: start; height: 0; overflow: visible; padding: 0 16px; } /* o rótulo conta na largura da ficha */
+}
+html.lite .btn, html.lite .sel-btn, html.lite .note-btn, html.lite .str, html.lite .cc { transition: none; }
+html.lite .btn.primary, html.lite .btn.act-stop { box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+  .btn, .sel-btn, .note-btn, .str-play, .sl-step, .sl-tap, .mt-step, .hud-chip, .theme-btn, .tp-x, .str, .cc, .tp-card, .mic-meter, .pk-opt, .seg-btn > *, .tp-mode > * { transition: none; }
+  .btn:hover:not(:disabled), .btn:active:not(:disabled) { transform: none; }
+}
+.sp-drop-ic { color: var(--brand); }
