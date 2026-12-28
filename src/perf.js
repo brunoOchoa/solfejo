@@ -87,7 +87,7 @@ export function perfReport() {
   const conn = navigator.connection;
   const worst = [...longFrames].sort((a, b) => b.dur - a.dur).slice(0, 6);
   return [
-    'Solfejo — diagnóstico de desempenho',
+    'Sol — diagnóstico de desempenho',
     `Navegador: ${navigator.userAgent}`,
     `Tela: ${screen.width}x${screen.height} · janela ${innerWidth}x${innerHeight} · ampliação ${devicePixelRatio}`,
     `Núcleos: ${navigator.hardwareConcurrency ?? 'n/d'} · memória: ${navigator.deviceMemory ?? 'n/d'} GB · taxa de atualização da tela medida pelos quadros abaixo`,

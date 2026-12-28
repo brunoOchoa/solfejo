@@ -1,7 +1,7 @@
 {
-  "name": "Solfejo — leitura musical",
-  "short_name": "Solfejo",
-  "description": "Prática de solfejo e leitura de partitura em Dó fixo.",
+  "name": "Sol — Estudo de música",
+  "short_name": "Sol",
+  "description": "Estudo de música.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

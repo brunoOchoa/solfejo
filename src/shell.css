@@ -248,10 +248,11 @@ nav a.active .nbeta { background: rgba(255,255,255,.28); color: inherit; }
 /* telas estreitas: o cabeçalho tem mais botões; o nome sai (a marca fica) para tudo caber */
 @media (max-width: 420px) { .top h1 { display: none; } .top { padding: 0 10px; } .hud { gap: 6px; } }
 
-/* tablet: o cabeçalho inteiro cabe na largura (sem o nome do app e sem o selo Beta) */
+/* tablet: o cabeçalho inteiro cabe na largura (sem o selo Beta e, nos mais estreitos, sem o nome do app) */
 @media (min-width: 761px) and (max-width: 1060px) {
-  .top h1, nav a .nbeta { display: none; }
+  nav a .nbeta { display: none; }
   .top { padding-inline: 12px; gap: 8px; } .hud { gap: 5px; }
   nav a { padding: 7px 8px; gap: 4px; font-size: .76rem; }
 }
 @media (min-width: 761px) and (max-width: 880px) { nav a .ico, nav a svg { display: none; } }
+@media (min-width: 761px) and (max-width: 960px) { .top h1 { display: none; } }

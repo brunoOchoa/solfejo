@@ -1,4 +1,4 @@
-# Solfejo
+# Sol
 
 Web app (PWA) para praticar leitura de partitura e ritmo. Nomenclatura em **Dó fixo**, padrão brasileiro
 (Dó Ré Mi Fá Sol Lá Si, semínima, colcheia, sustenido, bemol…).

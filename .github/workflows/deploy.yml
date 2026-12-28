@@ -1,4 +1,4 @@
-# Testa e publica o Solfejo no GitHub Pages a cada push na main. Em pull requests só testa e gera o build.
+# Testa e publica o Sol no GitHub Pages a cada push na main. Em pull requests só testa e gera o build.
 name: Testar e publicar
 
 on:

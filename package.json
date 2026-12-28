@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Pratica de solfejo e leitura de partitura (Do fixo, padrao brasileiro)",
+  "description": "Estudo de música.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

@@ -235,7 +235,7 @@ function buildReport({
   const info = mic.info ?? {};
   const saved = prof?.saved;
   const lines = [
-    'Solfejo — diagnóstico de áudio',
+    'Sol — diagnóstico de áudio',
     `Navegador: ${navigator.userAgent}`,
     `Tela: ${innerWidth}x${innerHeight} (${devicePixelRatio}x)`,
     `Contexto de áudio: ${ctx.sampleRate} Hz · baseLatency ${((ctx.baseLatency || 0) * 1000).toFixed(1)} ms · outputLatency ${outMs ? outMs.toFixed(1) : 'n/d'} ms · estado ${ctx.state}`,
