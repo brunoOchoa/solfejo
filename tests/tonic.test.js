@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  keyNFor, tonicOptions, resolveTonic, migrateTonic, pickKeyN, MAJOR_KEYS, MINOR_KEYS,
+  keyNFor, tonicOptions, resolveTonic, migrateTonic, pickKeyN,
 } from '../src/music/tonic.js';
 import { buildExercise, SCALE_TYPES, PATTERNS, DIRECTIONS } from '../src/music/scales.js';
 import { INSTRUMENT_PROFILES } from '../src/music/instrument.js';
@@ -51,7 +51,10 @@ test('tonalidade sorteada respeita o máximo de alterações', () => {
 });
 
 // ---- todas as combinações dos seletores, nos três instrumentos ------------------------------------
-const STEPS = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], harmonic: [0, 2, 3, 5, 7, 8, 11], melodic: [0, 2, 3, 5, 7, 9, 11] };
+const STEPS = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], harmonic: [0, 2, 3, 5, 7, 8, 11], melodic: [0, 2, 3, 5, 7, 9, 11],
+  pentMinor: [0, 3, 5, 7, 10], pentMajor: [0, 2, 4, 7, 9], blues: [0, 3, 5, 6, 7, 10], dorian: [0, 2, 3, 5, 7, 9, 10], phrygian: [0, 1, 3, 5, 7, 8, 10],
+  lydian: [0, 2, 4, 6, 7, 9, 11], mixolydian: [0, 2, 4, 5, 7, 9, 10], locrian: [0, 1, 3, 5, 6, 8, 10], spanish: [0, 1, 4, 5, 7, 8, 10],
+};
 
 for (const instr of ['violin', 'guitar', 'piano']) {
   test(`${instr}: toda tônica × escala × padrão × direção × oitavas obedece aos seletores e cabe no instrumento`, () => {
@@ -102,4 +105,18 @@ test('violino, registro grave: escalas com tônica dentro da extensão começam 
   assert.equal(first(9, 'major'), 57); // Lá maior: Lá3, no registro grave (corda Sol, 3º dedo)
 });
 
-void MAJOR_KEYS; void MINOR_KEYS;
+test('as escalas novas são escritas com as letras certas', () => {
+  const spell = (pc, type) => buildExercise({ keyN: keyNFor(pc, type), type, octave: 4 }).notes.map((n) => noteName(n)).join(' ');
+  assert.equal(spell(9, 'pentMinor'), 'Lá Dó Ré Mi Sol Lá');
+  assert.equal(spell(0, 'pentMajor'), 'Dó Ré Mi Sol Lá Dó');
+  assert.equal(spell(9, 'blues'), 'Lá Dó Ré Mi♭ Mi Sol Lá');
+  assert.equal(spell(2, 'dorian'), 'Ré Mi Fá Sol Lá Si Dó Ré');
+  assert.equal(spell(4, 'spanish'), 'Mi Fá Sol♯ Lá Si Dó Ré Mi');
+  assert.equal(spell(7, 'mixolydian'), 'Sol Lá Si Dó Ré Mi Fá Sol');
+  assert.equal(spell(5, 'lydian'), 'Fá Sol Lá Si Dó Ré Mi Fá');
+});
+test('padrões em grupos e os que pedem sete notas', () => {
+  const degrees = (type, pattern) => buildExercise({ keyN: 0, type, pattern, octave: 4 }).notes.map((n) => noteName(n)).join(' ');
+  assert.equal(degrees('major', 'seq4').split(' ').slice(0, 8).join(' '), 'Dó Ré Mi Fá Ré Mi Fá Sol');
+  assert.equal(degrees('pentMinor', 'arpeggio'), degrees('pentMinor', 'scale'));
+});

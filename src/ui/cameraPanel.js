@@ -1,4 +1,4 @@
-// Câmera do violino feita pela pessoa: arrastar em cima do desenho, o zoom sempre à vista na barra e os três ângulos no quadro que abre.
+// Câmera do instrumento feita pela pessoa: arrastar em cima do desenho, o zoom sempre à vista na barra e os três ângulos no quadro que abre.
 // Não guarda nada: recebe o ajuste de agora em get() e devolve cada mudança em onTurn (na hora) e onSave (ao soltar).
 import { h } from '../dom.js';
 import { icon } from './icons.js';
@@ -6,7 +6,7 @@ import { clampOrbit, ORBIT } from './violin3d.js';
 
 const AXES = [
   ['zoom', 'Zoom', 'Aproxima ou afasta', 5, '%'],
-  ['az', 'Girar', 'Dá a volta em torno do violino', 1, '°'],
+  ['az', 'Girar', 'Dá a volta em torno do instrumento', 1, '°'],
   ['el', 'Inclinar', 'De quase deitado até bem de cima', 1, '°'],
   ['roll', 'Rolar', 'Roda a imagem, como quem inclina a cabeça', 1, '°'],
 ];

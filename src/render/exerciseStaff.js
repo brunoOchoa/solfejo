@@ -5,6 +5,7 @@ import {
 } from 'vexflow';
 import { drawNameRow } from './nameRow.js';
 import { placeByTime } from './timeLayout.js';
+import { drawTab, TAB_H } from './tab.js';
 import { vexKey, vexKeySignature, noteName } from '../music/theory.js';
 
 const COLORS = { tune: '#a855f7', perfect: '#22c55e', good: '#65a30d', ok: '#f59e0b', wrong: '#f43f5e', none: '#f43f5e', warn: '#f59e0b' };
@@ -38,13 +39,14 @@ export function exerciseRows(count, figure, width, names) {
  * Desenha o exercício em compassos 4/4 (1 ou 2 notas por tempo).
  * grades: lista (uma por nota) com 'perfect'|'good'|'ok'|'wrong'|'none'|'warn' ou null; active: nota atual.
  * firstBar: número (a partir de 0) do primeiro compasso à vista, quando é só um trecho; repeat: sinais de repetição nas pontas.
+ * tab: violão — { string, fret } de cada nota, na tablatura embaixo da pauta; octave: clave escrita uma oitava acima do que soa.
  * Armadura: a da tonalidade; sustenidos/bemóis extras (menor harmônica/melódica) aparecem como acidentes.
  */
 export function renderExercise(el, {
-  notes, keyN, clef = 'treble', figure = 'q', grades = null, active = -1, names = true, labels = null, big = false, zoom = 1, firstBar = 0, repeat = false,
+  notes, keyN, clef = 'treble', figure = 'q', grades = null, active = -1, names = true, labels = null, big = false, zoom = 1, firstBar = 0, repeat = false, tab = null, octave = false,
 }) {
   // durante a prática só mudam as cores, os rótulos e a posição: se a pauta é a mesma, ela é repintada sem ser desenhada de novo
-  const same = JSON.stringify([notes.map(vexKey), keyN, clef, figure, names, !!labels, zoom, firstBar, repeat, el.clientWidth]);
+  const same = JSON.stringify([notes.map(vexKey), keyN, clef, figure, names, !!labels, zoom, firstBar, repeat, tab, octave, el.clientWidth]);
   if (el.__marks?.key === same && el.__marks.svg.isConnected) { el.__marks.paint(grades, labels, active); return; }
   el.innerHTML = '';
   const keySig = vexKeySignature(keyN);
@@ -56,8 +58,9 @@ export function renderExercise(el, {
   const steps = notes.map((n) => n.step);
   const above = Math.max(0, Math.ceil((Math.max(...steps) - spanHi) / 2));
   const below = Math.max(0, Math.ceil((spanLo - Math.min(...steps)) / 2));
-  const rowH = 104 + 10 * (above + below) + (names ? 18 : 0) + (labels ? 16 : 0);
   const top = 22 + 10 * above;
+  const tabAt = top + 80 + (names ? Math.max(36, 10 * below + 28) + 10 : 10 * below + 14) + (labels ? (names ? 15 : 28) : 0); // a tablatura vai embaixo dos nomes e do resultado
+  const rowH = tab ? tabAt + TAB_H + 14 : 104 + 10 * (above + below) + (names ? 18 : 0) + (labels ? 16 : 0);
 
   // largura mínima de desenho (o SVG encolhe via viewBox): 8 colcheias + armadura não cabem em menos
   // sem o instrumento (só pauta) a escala é a mesma: o espaço extra vira mais compassos por linha, não notas gigantes
@@ -92,7 +95,7 @@ export function renderExercise(el, {
     const y = row * rowH + top - 22 + 22;
 
     const stave = new Stave(x, y, staveW);
-    if (col === 0) stave.addClef(clef).addKeySignature(keySig);
+    if (col === 0) stave.addClef(clef, 'default', octave ? '8vb' : undefined).addKeySignature(keySig);
     if (m === 0) stave.addTimeSignature('4/4');
     if (measures.length > 1 || firstBar) stave.setMeasure(firstBar + m + 1);
     if (repeat && m === measures.length - 1) stave.setEndBarType(Barline.type.REPEAT_END);
@@ -127,6 +130,9 @@ export function renderExercise(el, {
       try { cx = (n.getNoteHeadBeginX() + n.getNoteHeadEndX()) / 2; } catch { /* sem posição */ }
       if (cx != null) (rowItems[row] ??= []).push({ x: cx, headY: n.getYs()[0], pitch: p.pitch, i: p.i });
     });
+    const items = tab ? vexNotes.map((n, k) => ({ x: (n.getNoteHeadBeginX() + n.getNoteHeadEndX()) / 2, ...tab[pending[k].i] })).filter((t) => t.string != null) : [];
+    const tabY = row * rowH + tabAt;
+    if (tab) drawTab(el.querySelector('svg'), { x0: x, x1: x + staveW, y: tabY, clef: col === 0, items });
     boxes[row] = { top: stave.getYForLine(0) - 16, bottom: stave.getYForLine(4) + 16, end: x + staveW - 6 };
   });
 

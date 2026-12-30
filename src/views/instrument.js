@@ -7,7 +7,8 @@ import { h, field, select, checkbox, isFormTarget } from '../dom.js';
 import {
   MAX_ACCIDENTALS, noteName, midiOf, transpose, pitchClassName,
 } from '../music/theory.js';
-import { SCALE_TYPES, PATTERNS, DIRECTIONS, buildExercise } from '../music/scales.js';
+import { SCALE_TYPES, patternOf, PATTERNS, patternsFor, DIRECTIONS, buildExercise } from '../music/scales.js';
+import { buildDrill, CAPO_MAX, capoOf, DRILLS, outOfReach, POSITIONS, soundingKey } from '../music/guitar.js';
 import {
   INSTRUMENT_PROFILES, NoteDetector, evaluateTimed, centsOff, pairCalibration, summarizeTimed, alignScale,
 } from '../music/instrument.js';
@@ -22,6 +23,8 @@ import {
 import { fitStaff } from '../ui/staffZoom.js';
 import { createPitchGraph } from '../ui/pitchGraph.js';
 import { createFingerboard } from '../ui/fingerboard.js';
+import { createGuitarBoard } from '../ui/guitarBoard.js';
+import { createGuitarView, GUITAR_VIEW_HINT, GUITAR_VIEW_LIST } from '../ui/guitarView.js';
 import { createViolinView, VIEWS, VIEW_HINT } from '../ui/violinView.js';
 import { planBowing, bowPose } from '../music/bowing.js';
 import { placeNote } from '../music/fingering.js';
@@ -149,6 +152,9 @@ function mountNotes(root, { remount }) {
     persist();
   }
   const prof = () => INSTRUMENT_PROFILES[cfg.instr];
+  const guitar = cfg.instr === 'guitar'; // trocar de instrumento refaz a tela
+  const strings = cfg.instr !== 'piano'; // violino e violão: o instrumento em 3D no lugar do gráfico de afinação
+  const capo = () => capoOf(cfg);
 
   let ex = null; // exercício atual
   let run = null; // execução em andamento
@@ -162,9 +168,9 @@ function mountNotes(root, { remount }) {
   // No violino o braço do instrumento substitui o gráfico de afinação; os dois recebem os mesmos dados
   // e só um fica visível (applyGraphView).
   const gPitch = createPitchGraph({ height: 140 });
-  const gBoard = createFingerboard({ position: cfg.position });
+  const gBoard = guitar ? createGuitarBoard() : createFingerboard({ position: cfg.position });
   const both = [gPitch, gBoard];
-  const violin = createViolinView({ board: gBoard, cfg, persist, onChange: () => { paintViolin(); buildSettings(); }, onLayout: () => fitBoard() });
+  const violin = (guitar ? createGuitarView : createViolinView)({ board: gBoard, cfg, persist, onChange: () => { paintViolin(); buildSettings(); }, onLayout: () => fitBoard() });
   const graph = {
     el: h('div', { class: 'graph-host' }, gPitch.el, violin.panel, gBoard.el, violin.cameraBox),
     push: (x) => both.forEach((g) => g.push(x)),
@@ -183,7 +189,7 @@ function mountNotes(root, { remount }) {
     destroy: () => both.forEach((g) => g.destroy()),
   };
   function applyGraphView() {
-    const board = cfg.instr === 'violin';
+    const board = strings;
     gBoard.el.hidden = !board;
     gPitch.el.hidden = board;
     violin.panel.hidden = !board;
@@ -206,8 +212,16 @@ function mountNotes(root, { remount }) {
     }
     return null;
   }
-  const mic = new Mic((frame) => {
-    mic.setExpect(expectNow(frame.t));
+  /** com capotraste, o que o microfone ouve é contado a partir dele: a mesma linguagem da pauta e das casas */
+  const fromCapo = (f) => {
+    const n = capo();
+    if (!n) return f;
+    const k = 2 ** (-n / 12);
+    return { ...f, freq: f.freq && f.freq * k, hints: f.hints?.map((x) => ({ ...x, freq: x.freq * k, midi: x.midi - n, want: x.want - n })) };
+  };
+  const mic = new Mic((heardFrame) => {
+    const frame = fromCapo(heardFrame);
+    mic.setExpect(expectNow(frame.t)?.map((m) => m + capo()));
     const out = detector.update(frame);
     // com metrônomo o gráfico usa a altura crua e já compensa a latência: o que você vê é o que é avaliado
     const rawView = run && run.mode !== 'free';
@@ -229,7 +243,7 @@ function mountNotes(root, { remount }) {
           ? 'Este navegador não permite microfone (use HTTPS ou localhost).'
           : 'Microfone bloqueado. Permita o acesso no ícone de cadeado da barra de endereço e tente de novo.';
         graph.setMessage(why);
-        if (cfg.instr === 'violin') setFeedback(['err', why]); // o violino não tem o gráfico, onde a mensagem aparece
+        if (strings) setFeedback(['err', why]); // o violino não tem o gráfico, onde a mensagem aparece
         drawMicButton();
         return false;
       }
@@ -281,7 +295,7 @@ function mountNotes(root, { remount }) {
   } });
   function drawMicButton() {
     setMicLabel(btnMic, mic.active);
-    graph.el.classList.toggle('mic-off', cfg.instr === 'violin' && !mic.active); // sem microfone não há leitura de afinação para mostrar
+    graph.el.classList.toggle('mic-off', strings && !mic.active); // sem microfone não há leitura de afinação para mostrar
     idleOpen();
   }
 
@@ -324,10 +338,10 @@ function mountNotes(root, { remount }) {
     meter: meter.el,
     volume: createVolumeControl().el,
     staffOnly: btnStaff,
-    main: [chips, staff, graph.el, violin.strip],
+    main: [chips, staff, graph.el, violin.strip].filter(Boolean),
     resultBox,
     onRoom: () => fitBoard({ force: true }),
-    cls: cfg.instr === 'violin' ? 'vs' : 'ns',
+    cls: guitar ? 'vs gt' : strings ? 'vs' : 'ns',
   });
   root.append(ps.stage.el, scrim, drawer, btnCfg, ps.focus.exit);
 
@@ -346,7 +360,7 @@ function mountNotes(root, { remount }) {
   const slotMs = () => bMs() * FIGURE_BEATS[cfg.figure];
   const instrIcon = () => prof().icon;
   const nameOf = (i) => (cfg.names || finished ? noteName(ex.notes[i]) : '?');
-  const sounding = (p) => transpose(p, prof().transposeOct);
+  const sounding = (p) => { const s = transpose(p, prof().transposeOct); return capo() ? { ...s, acc: s.acc + capo() } : s; }; // o capotraste sobe meio tom por casa
 
   function setFeedback([kind, text]) {
     const key = `${kind}|${text}`;
@@ -360,7 +374,7 @@ function mountNotes(root, { remount }) {
 
   // ---- violino em 3D: visão, câmera e arco -------------------------------------------------
   function paintViolin() {
-    if (cfg.instr !== 'violin') return;
+    if (!strings) return;
     violin.paint();
     fitBoard();
   }
@@ -377,15 +391,17 @@ function mountNotes(root, { remount }) {
     const layout = (z, w = staff.clientWidth) => { const n = exerciseRows(ex.notes.length, figure, Math.max(MIN_DRAW[figure], Math.min(w, 1400) / z), names); return { rows: n, perRow: n }; };
     const drawn = exerciseRows(ex.notes.length, figure, box.width, names);
     const line = ((box.height - 20) / drawn) * (staff.clientWidth / Math.max(MIN_DRAW[figure], Math.min(staff.clientWidth, 1400))); // uma linha sem zoom
-    const bow = cfg.instr === 'violin';
+    const bow = strings;
     const { room, violinH, min } = violin.room(ps, bow ? { on: !graph.el.hidden } : { on: false, others: chips.offsetHeight + (graph.el.offsetHeight || 0) + 24 });
     const free = room - 26; // 26: a folga embaixo do desenho
     const full = layout(1, staff.clientWidth - ps.railGain()).rows;
-    const fit = Math.max(1, Math.floor((free - min) / line));
-    const fb = violinH(free - line * Math.min(fit, full)); // com a conta feita na largura com os controles à vista, o violino não muda quando eles somem
-    const least = narrow() && full > 1 && 2 * line <= free - fb + ps.scrollRoom() ? 2 : 1; // no celular a página pode subir: duas linhas da pauta valem mais que o cabeçalho
+    const graded = line + (cfg.names && !lastDraw.labels ? 16 : 0); // com a linha do resultado sob cada nota, que aparece ao tocar
+    const row = guitar ? graded : line;
+    const fit = Math.max(1, Math.floor((free - min) / row));
+    const fb = violinH(free - row * Math.min(fit, full)); // com a conta feita na largura com os controles à vista, o violino não muda quando eles somem
+    const least = !guitar && narrow() && full > 1 && 2 * line <= free - fb + ps.scrollRoom() ? 2 : 1; // no celular a página pode subir: duas linhas da pauta valem mais que o cabeçalho
     const space = Math.max(120, free - fb, least * line + 26);
-    const got = fitStaff({ free: space, line: line + (cfg.names && !lastDraw.labels ? 16 : 0), layout, least }); // 16: a linha do resultado sob cada nota, que aparece ao tocar
+    const got = fitStaff({ free: space, line: graded, layout, least });
     staff.style.maxHeight = layout(got.zoom).rows <= got.shown ? 'none' : `${Math.round(space)}px`;
     staff.classList.toggle('roomy', layout(got.zoom).rows <= got.shown);
     setZoom(narrow() ? 1 : got.zoom); // no celular a pauta já ocupa a largura toda
@@ -422,14 +438,25 @@ function mountNotes(root, { remount }) {
     const keyN = pickKeyN(cfg);
     const p = prof();
     const octave = cfg.reg[cfg.instr] ?? p.defOct;
-    ex = buildExercise({
-      keyN, type: cfg.type, pattern: cfg.pattern, direction: cfg.direction, octaves: cfg.octaves, octave, range: [p.lo, p.hi],
+    const make = (oct) => buildExercise({
+      keyN, type: cfg.type, pattern: cfg.pattern, direction: cfg.direction, octaves: cfg.octaves, octave: oct, range: [p.lo, p.hi],
     });
+    if (guitar && DRILLS[cfg.pattern]) ex = buildDrill(cfg.pattern, { pos: region(), direction: cfg.direction });
+    else if (guitar && region()) { // numa região do braço vale a oitava que cabe na mão parada
+      const far = (e) => outOfReach(e.notes.map((n) => midiOf(n) - 12), region());
+      ex = p.octaves.map(make).reduce((a, b) => (far(b) < far(a) ? b : a));
+    } else ex = make(octave);
     ex.clef = clefFor(ex.notes, cfg.instr === 'piano');
     staff.scrollTop = 0;
     lastFollow = -1;
     cutToRange();
     ex.targets = ex.notes.map((n) => midiOf(n) + 12 * p.transposeOct);
+    if (guitar) {
+      gBoard.setPlaces(region(), ex.spots ?? null);
+      ex.tab = ex.targets.map((m) => gBoard.place(m));
+      const at = ex.tab.map((t) => t.fret);
+      violin.paint([gBoard.setCapo(capo()), gBoard.look(Math.min(...at), Math.max(...at, 4))].some(Boolean)); // casas à vista: as deste exercício
+    }
     finished = null;
     resultBox.replaceChildren();
     graph.setTargets([]);
@@ -458,6 +485,8 @@ function mountNotes(root, { remount }) {
     idleOpen();
   }
 
+  const region = () => (POSITIONS.some(([f]) => f === cfg.guitarPos) ? cfg.guitarPos : 0);
+
   /** Trecho: só os compassos escolhidos ficam no exercício (na pauta, no som e na avaliação). A escolha vale enquanto a escala tiver o mesmo tamanho. */
   function cutToRange() {
     const per = Math.round(4 / FIGURE_BEATS[cfg.mode === 'timed' ? cfg.figure : 'q']);
@@ -479,7 +508,7 @@ function mountNotes(root, { remount }) {
     const n = ex.notes.length;
     chips.replaceChildren(...[
       h('span', { class: 'info-chip', text: ex.name }),
-      h('span', { class: 'info-chip', text: PATTERNS[cfg.pattern].label.replace(' (grau a grau)', '') }),
+      h('span', { class: 'info-chip', text: (DRILLS[cfg.pattern] ?? PATTERNS[patternOf(cfg.pattern, cfg.type)]).label.replace(' (grau a grau)', '') }),
       ranged() ? h('span', { class: 'info-chip', text: rangeText(...ex.range) }) : null,
       h('span', { class: 'info-chip', text: `${n} notas` }),
       cfg.mode === 'open' ? h('span', { class: 'info-chip', text: 'prática livre' }) : null,
@@ -497,8 +526,8 @@ function mountNotes(root, { remount }) {
     staff.style.minHeight = `${staff.offsetHeight}px`;
     renderExercise(staff, {
       notes: ex.notes, keyN: ex.keyN, clef: ex.clef, figure: cfg.mode === 'timed' ? cfg.figure : 'q',
-      names: cfg.names || !!finished, big: cfg.instr === 'violin' && cfg.showBoard === false, zoom, grades: opts.grades || null, active: opts.active ?? -1, labels: opts.labels || null,
-      firstBar: ex.range[0] - 1, repeat: loopTotal(cfg) > 1,
+      names: cfg.names || !!finished, big: strings && cfg.showBoard === false, zoom, grades: opts.grades || null, active: opts.active ?? -1, labels: opts.labels || null,
+      firstBar: ex.range[0] - 1, repeat: loopTotal(cfg) > 1, tab: guitar && cfg.tab !== false ? ex.tab : null, octave: guitar,
     });
     staff.style.minHeight = '';
     staff.scrollTop = keep;
@@ -1386,15 +1415,21 @@ function mountNotes(root, { remount }) {
     paintLoop();
     if (!run) draw(lastDraw);
   }
+  const tonicField = () => field('Tonalidade', select([['auto', 'Sorteada'], ...tonicOptions(cfg.type)], cfg.tonic, (v) => update({ tonic: v })));
+  const scaleField = () => field('Escala', select(Object.entries(SCALE_TYPES).map(([k, v]) => [k, v.label]), cfg.type, (v) => update({ type: v })));
+  const patternField = () => field(guitar ? 'Exercício' : 'Padrão', select([...patternsFor(cfg.type), ...(guitar ? Object.entries(DRILLS) : [])].map(([k, v]) => [k, v.label.replace(' (grau a grau)', '')]), DRILLS[cfg.pattern] && guitar ? cfg.pattern : patternOf(cfg.pattern, cfg.type), (v) => update({ pattern: v })));
   function buildQuick() {
     ps.setFields(
       [
-        field('Tonalidade', select([['auto', 'Sorteada'], ...tonicOptions(cfg.type)], cfg.tonic, (v) => update({ tonic: v }))),
-        field('Escala', select(Object.entries(SCALE_TYPES).map(([k, v]) => [k, v.label]), cfg.type, (v) => update({ type: v }))),
+        guitar ? h('div', { class: 'fld-pair' }, tonicField(), scaleField()) : tonicField(),
+        guitar ? field('Capotraste', select(Array.from({ length: CAPO_MAX + 1 }, (_, n) => [n, n ? `${n}ª casa${cfg.tonic === 'auto' ? '' : ` · soa em ${soundingKey(Number(cfg.tonic), cfg.type, n)}`}` : 'Sem capotraste']), capo(), (v) => update({ capo: Number(v) }))) : null,
+        guitar ? field('Região do braço', select(POSITIONS, region(), (v) => update({ guitarPos: Number(v) }))) : null,
+        guitar ? null : scaleField(),
+        guitar ? patternField() : null,
         bpmField,
       ],
       [
-      field('Padrão', select(Object.entries(PATTERNS).map(([k, v]) => [k, v.label.replace(' (grau a grau)', '')]), cfg.pattern, (v) => update({ pattern: v }))),
+      guitar ? null : patternField(),
       field('Direção', select(Object.entries(DIRECTIONS), cfg.direction, (v) => update({ direction: v }))),
       field('Oitavas', select([[1, '1 oitava'], [2, '2 oitavas']], cfg.octaves, (v) => update({ octaves: Number(v) }))),
       figField,
@@ -1421,19 +1456,21 @@ function mountNotes(root, { remount }) {
     fill(drawerBody,
       section('🎼', 'Exercício',
         cfg.instr !== 'violin'
-          ? row('O que praticar', 'Acordes (escala harmonizada e progressões) ou notas soltas, uma por vez.', segmented([['chords', 'Acordes'], ['notes', 'Notas soltas']], cfg.content, (v) => update({ content: v })))
+          ? row('O que praticar', 'Acordes (escala harmonizada e progressões) ou notas soltas, uma por vez.', segmented([['chords', 'Acordes'], ['notes', guitar ? 'Escalas' : 'Notas soltas']], cfg.content, (v) => update({ content: v })))
           : null,
         cfg.instr === 'violin'
           ? row('Posição do braço', 'Digitação sugerida que aparece no braço do violino: 1ª posição (a mais comum) ou 3ª.', segmented([['1', '1ª posição'], ['3', '3ª posição']], cfg.position, (v) => update({ position: v }, false)))
           : null,
-        cfg.instr === 'violin'
+        guitar ? row('Tablatura', 'As seis cordas com o número da casa, embaixo da pauta.', toggle(cfg.tab !== false, (v) => update({ tab: v }, false))) : null,
+        guitar ? row('Visão do violão', GUITAR_VIEW_HINT, segmented(GUITAR_VIEW_LIST, violin.view(), violin.setView)) : null,
+        strings
           ? row('Escala toda no braço', 'Guiado e metrônomo: mostra a posição e o dedo de todas as notas da escala, e a nota da vez pulsa (muda de cor conforme a hora de tocar). Desligado: só a nota atual.', toggle(cfg.showScale, (v) => { cfg.showScale = v; persist(); applyScaleView(); }))
           : null,
-        cfg.instr === 'violin'
-          ? row('Mostrar o braço do violino', 'Desligue para ver só a pauta, bem maior, como numa partitura de verdade.', toggle(cfg.showBoard !== false, (v) => update({ showBoard: v }, false)))
+        strings
+          ? row(`Mostrar o braço do ${guitar ? 'violão' : 'violino'}`, 'Desligue para ver só a pauta, bem maior, como numa partitura de verdade.', toggle(cfg.showBoard !== false, (v) => update({ showBoard: v }, false)))
           : null,
         row('Mostrar nomes das notas', 'Esconda para treinar leitura sem “colar”.', toggle(cfg.names, (v) => update({ names: v }, false))),
-        row(`Registro do ${p.label.toLowerCase()}`, 'Em que oitava a escala começa.', select(p.octaves.map((o) => [o, regLabel(o)]), cfg.reg[cfg.instr] ?? p.defOct, (v) => update({ reg: { ...cfg.reg, [cfg.instr]: Number(v) } }))),
+        guitar && region() ? null : row(`Registro do ${p.label.toLowerCase()}`, 'Em que oitava a escala começa.', select(p.octaves.map((o) => [o, regLabel(o)]), cfg.reg[cfg.instr] ?? p.defOct, (v) => update({ reg: { ...cfg.reg, [cfg.instr]: Number(v) } }))),
         row('Tonalidade sorteada', 'Quando a tonalidade está em “Sorteada”: máximo de sustenidos/bemóis.', select(
           Array.from({ length: MAX_ACCIDENTALS + 1 }, (_, n) => [n, n === 0 ? 'Só Dó maior / Lá menor' : `Até ${n} alterações`]),
           cfg.maxAcc, (v) => update({ maxAcc: Number(v) }))),
@@ -1477,10 +1514,10 @@ function mountNotes(root, { remount }) {
   }
 
   function paintTabs() {
-    const hideBoard = cfg.instr === 'violin' && cfg.showBoard === false; // só pauta: o instrumento sai e a pauta ganha o espaço
+    const hideBoard = strings && cfg.showBoard === false; // só pauta: o instrumento sai e a pauta ganha o espaço
     graph.el.hidden = hideBoard;
     ps.stage.el.classList.toggle('no-board', hideBoard);
-    btnStaff.hidden = cfg.instr !== 'violin';
+    btnStaff.hidden = !strings;
     ps.paint();
     setLabel(btnStart, { free: '▶ Começar (Enter)', open: '▶ Começar (Enter)', timed: '▶ Tocar no tempo (Enter)' }[cfg.mode]);
     setLabel(btnStop, cfg.mode === 'open' ? '✓ Terminar (Enter)' : '■ Parar (Enter)');
@@ -1495,13 +1532,13 @@ function mountNotes(root, { remount }) {
     // trocar o tipo de escala mantém a tônica (Sol maior → Sol menor); se ela não existir no tipo novo, usa a vizinha
     if (patch.type && cfg.tonic !== 'auto') patch = { ...patch, tonic: String(resolveTonic(Number(cfg.tonic), patch.type)) };
     const modeChanged = patch.mode && patch.mode !== cfg.mode;
-    const wasViolin = cfg.instr === 'violin';
+    const was = cfg.instr;
     Object.assign(cfg, patch);
     if (patch.instr || patch.position) applyGraphView();
     if (patch.instr) setInstrument(patch.instr); // o som acompanha o instrumento (dá para trocar em Ajustes › Som)
     mic.detect = prof().mic;
     persist();
-    if (((patch.instr || patch.content) && wantsChords(cfg)) || wasViolin !== (cfg.instr === 'violin')) { remount(); return; } // violão/teclado voltam para os acordes; o violino tem a sua própria tela
+    if (((patch.instr || patch.content) && wantsChords(cfg)) || was !== cfg.instr) { remount(); return; } // violão/teclado voltam para os acordes; o violino tem a sua própria tela
     if (patch.offset !== undefined && profile) saveProfile(profile.key, { offset: patch.offset }); // vale para este aparelho
     if (patch.type !== undefined || patch.tonic !== undefined) buildQuick(); // a lista de tônicas muda com o tipo de escala
     paintTabs();

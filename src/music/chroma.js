@@ -89,7 +89,8 @@ export function heardPcs(chroma, min = 0.09) {
 export const GRADE_POINTS = { perfect: 1, good: 0.85, ok: 0.6, wrong: 0, none: 0 };
 
 /**
- * Avalia acordes no tempo do metrônomo. samples: [{ t (ms), chroma | null, level }]; chords: [{ pcs }]; cada acorde vale uma fatia
+ * Avalia acordes no tempo do metrônomo. samples: [{ t (ms), chroma | null, level }]; chords: [{ pcs, alt?, lagMs? }] (alt: outro
+ * conjunto de notas que também vale; lagMs: num dedilhado, quanto demora até todas as notas soarem); cada acorde vale uma fatia
  * `slotMs` a partir de `startMs`. O acorde conta quando fica certo por 2 leituras seguidas na fatia (de um pouco antes até o fim).
  * perfect/good/ok (certo, mas fora do tempo) | wrong (tocou algo, mas não o acorde) | none (silêncio). `upTo`: avalia até esse índice.
  */
@@ -114,12 +115,13 @@ export function evaluateChordsTimed({
         loud = true;
         s.chroma.forEach((v, p) => { acc[p] += v; });
       }
-      const ok = s.chroma && matchChord(s.chroma, c.pcs).ok;
+      const ok = s.chroma && (matchChord(s.chroma, c.pcs).ok || (c.alt && matchChord(s.chroma, c.alt).ok));
       run = ok ? run + 1 : 0;
       if (run >= 2 && hitT == null) hitT = win[win.indexOf(s) - 1].t - offsetMs;
     }
     if (hitT != null) {
-      const delta = hitT - T;
+      const late = hitT - T;
+      const delta = late > 0 ? Math.max(0, late - (c.lagMs ?? 0)) : late;
       const a = Math.abs(delta);
       return { grade: a <= tPerfect ? 'perfect' : a <= tGood ? 'good' : 'ok', deltaMs: delta, heard: [] };
     }

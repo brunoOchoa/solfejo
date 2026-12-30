@@ -1,23 +1,26 @@
 // Tonalidade escolhida pela TÔNICA (Sol + menor natural = Sol menor natural), e não pela armadura.
 // A armadura (quantos sustenidos ou bemóis) é calculada a partir da tônica e do tipo de escala.
 
-// classe de altura (0 = Dó … 11 = Si) da tônica → armadura (+ sustenidos, − bemóis), até 5 alterações
-export const MAJOR_KEYS = {
-  0: 0, 7: 1, 2: 2, 9: 3, 4: 4, 11: 5, 5: -1, 10: -2, 3: -3, 8: -4, 1: -5,
-};
-export const MINOR_KEYS = {
-  9: 0, 4: 1, 11: 2, 6: 3, 1: 4, 8: 5, 2: -1, 7: -2, 0: -3, 5: -4, 10: -5,
-};
-const NAMES_MAJOR = {
-  0: 'Dó', 1: 'Ré♭', 2: 'Ré', 3: 'Mi♭', 4: 'Mi', 5: 'Fá', 7: 'Sol', 8: 'Lá♭', 9: 'Lá', 10: 'Si♭', 11: 'Si',
-};
-const NAMES_MINOR = {
-  0: 'Dó', 1: 'Dó♯', 2: 'Ré', 4: 'Mi', 5: 'Fá', 6: 'Fá♯', 7: 'Sol', 8: 'Sol♯', 9: 'Lá', 10: 'Si♭', 11: 'Si',
-};
+import { noteName, midiOf } from './theory.js';
+import { SCALE_TYPES, tonicFor } from './scales.js';
 
-export const isMinorType = (type) => type !== 'major';
-const keysFor = (type) => (isMinorType(type) ? MINOR_KEYS : MAJOR_KEYS);
-const namesFor = (type) => (isMinorType(type) ? NAMES_MINOR : NAMES_MAJOR);
+const TABLES = {};
+/** por tipo de escala: classe de altura (0 = Dó … 11 = Si) da tônica → armadura (+ sustenidos, − bemóis) até 5 alterações, e → nome */
+function table(type) {
+  return (TABLES[type] ??= (() => {
+    const keys = {};
+    const names = {};
+    for (let n = -5; n <= 5; n++) {
+      const t = tonicFor(n, type);
+      const pc = midiOf(t) % 12;
+      keys[pc] = n;
+      names[pc] = noteName(t);
+    }
+    return { keys, names };
+  })());
+}
+const keysFor = (type) => table(SCALE_TYPES[type] ? type : 'major').keys;
+const namesFor = (type) => table(type).names;
 
 /** Armadura da escala com essa tônica (pc) e tipo, ou null se passar de 5 alterações. */
 export const keyNFor = (pc, type) => keysFor(type)[pc] ?? null;
@@ -44,8 +47,8 @@ export function migrateTonic(cfg) {
   if (cfg.tonic !== undefined) return false;
   if (cfg.key === 'auto') { cfg.tonic = 'auto'; return true; }
   const n = Number(cfg.key) || 0;
-  const table = keysFor(cfg.type);
-  const pc = Object.keys(table).map(Number).find((p) => table[p] === n);
+  const keys = keysFor(cfg.type);
+  const pc = Object.keys(keys).map(Number).find((p) => keys[p] === n);
   cfg.tonic = String(pc ?? 0);
   return true;
 }

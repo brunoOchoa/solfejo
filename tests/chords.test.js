@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tonicFor } from '../src/music/scales.js';
+import { SCALE_TYPES, tonicFor } from '../src/music/scales.js';
 import {
-  chordAt, guitarVoicing, pianoVoicing, buildChordExercise, harmonizedDegrees, PROGRESSIONS,
+  chordAt, guitarShape, guitarVoicing, pianoVoicing, progressionsFor, buildChordExercise, harmonizedDegrees, PROGRESSIONS,
 } from '../src/music/chords.js';
 
 const tonicC = tonicFor(0, 'major', 4);
@@ -40,7 +40,7 @@ test('escala harmonizada: direções', () => {
 });
 
 test('progressões usam graus válidos', () => {
-  for (const [id, p] of Object.entries(PROGRESSIONS)) if (p.degrees) assert.ok(p.degrees.every((d) => d >= 0 && d <= 6), id);
+  for (const [id, p] of Object.entries(PROGRESSIONS)) if (p.degrees) assert.ok(p.degrees.map((d) => d.deg ?? d.dom ?? d).every((d) => d >= 0 && d <= 6), id);
 });
 
 const voice = (sym, shape = 'open') => {
@@ -108,4 +108,44 @@ test('escala do exercício de acordes', () => {
   assert.deepEqual(ex.scale.pcs, [7, 9, 11, 0, 2, 4, 6]);
   assert.equal(ex.scale.names[6], 'Fá♯');
   assert.equal(ex.scale.tonicPc, 7);
+});
+
+const prog = (id, type, ext) => buildChordExercise({ keyN: 0, type, prog: id, ext, instr: 'guitar' }).chords;
+test('progressões com acordes emprestados', () => {
+  assert.equal(prog('samba', 'major').map((c) => c.symbol).join(' '), 'C A7 Dm G7');
+  assert.equal(prog('rock', 'major').map((c) => c.symbol).join(' '), 'C Bb F C');
+  assert.equal(prog('andaluza', 'minor').map((c) => c.symbol).join(' '), 'Am G F E');
+  assert.equal(prog('blues', 'major').map((c) => c.symbol).join(' '), 'C7 C7 C7 C7 F7 F7 C7 C7 G7 F7 C7 G7');
+  assert.equal(prog('jazzMin', 'minor').map((c) => c.symbol).join(' '), 'Bm7(♭5) E7 Am7');
+  assert.equal(prog('pop', 'minor')[0].symbol, 'Am'); // progressão de tom maior em escala menor: volta ao campo harmônico
+  assert.equal(prog('pop', 'minor').length, 8);
+});
+test('progressões oferecidas seguem o modo da escala', () => {
+  const ids = (t) => progressionsFor(t).map(([id]) => id);
+  assert.ok(ids('major').includes('samba') && !ids('major').includes('andaluza'));
+  assert.ok(ids('dorian').includes('andaluza') && !ids('dorian').includes('samba'));
+  assert.ok(progressionsFor('major').some(([, l]) => l === 'Pop I – V – vi – IV'));
+});
+test('campo harmônico dos modos; pentatônica usa o do tom', () => {
+  assert.equal(harm(0, 'dorian').slice(0, 7).map((c) => c.symbol).join(' '), 'Dm Em F G Am B° C');
+  assert.equal(harm(0, 'pentMinor').slice(0, 7).map((c) => c.symbol).join(' '), 'Am B° C Dm Em F G');
+});
+test('violão: todo acorde de toda escala e progressão tem forma, completa e com o baixo certo', () => {
+  for (const type of Object.keys(SCALE_TYPES)) for (const keyN of [-5, -3, 0, 2, 5]) for (const ext of ['triad', 'seventh']) for (const shape of ['open', 'barre']) {
+    for (const [id] of progressionsFor(type)) {
+      if (id !== 'harm' && (ext === 'triad' || shape === 'barre')) continue; // os emprestados já trazem a sétima
+      for (const c of buildChordExercise({ keyN, type, prog: id, ext, instr: 'guitar', shape }).chords) {
+        assert.ok(c.voicing, `${c.symbol} ${shape}`);
+        assert.ok(c.pcs.every((p) => c.voicing.midis.some((m) => m % 12 === p)), `${c.symbol} ${c.voicing.text}`);
+        assert.equal(c.voicing.midis[0] % 12, c.rootPc, `${c.symbol} ${c.voicing.text}`);
+      }
+    }
+  }
+});
+test('violão: formas conhecidas dos métodos', () => {
+  const c = harm(2, 'major').concat(harm(0, 'major', 'seventh'));
+  const v = (sym) => c.find((x) => x.symbol === sym).voicing?.text ?? guitarShape(c.find((x) => x.symbol === sym)).text;
+  assert.equal(v('Bm'), 'x 2 4 4 3 2');
+  assert.equal(v('G7'), '3 2 0 0 0 1');
+  assert.equal(v('F7M'), 'x x 3 2 1 0');
 });

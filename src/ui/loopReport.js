@@ -32,7 +32,7 @@ export function trend(scores) {
  * passes: [{ score, grades }] (grades: índice da nota → resultado); notes: [{ idx, name, bar }] do trecho;
  * words: nome de cada tipo de resultado { perfect, ok, … }; show(volta | null, rates): pinta a pauta com uma volta, ou com o resumo.
  */
-export function createLoopReport({ passes, notes, words, show, extra = [] }) {
+export function createLoopReport({ passes, notes, words, show, extra = [], unit = 'nota', hint = 'No resumo, o número sob cada nota diz em quantas voltas ela saiu certa. Toque numa coluna para ver aquela volta na pauta.' }) {
   const scores = passes.map((p) => p.score);
   const mean = scores.reduce((a, b) => a + b, 0) / scores.length;
   const best = Math.max(...scores);
@@ -68,9 +68,9 @@ export function createLoopReport({ passes, notes, words, show, extra = [] }) {
     h('div', { class: 'legend' }, cats.map((c) => h('span', { class: `lg ${c[1]}` }, h('i', { text: c[2] }), h('b', { text: c[0] }), ` ${c[3]}`))),
     weak.length
       ? h('p', { class: 'lr-weak' }, h('b', { text: 'Para treinar: ' }), ...weak.map((r) => h('span', { class: 'lr-note' }, h('b', { text: by.get(r.idx).name }), ` compasso ${by.get(r.idx).bar} · ${r.hits} de ${r.of}`)))
-      : h('p', { class: 'lr-weak' }, h('b', { text: 'Nenhuma nota falhou em nenhuma volta.' })),
+      : h('p', { class: 'lr-weak' }, h('b', { text: `${unit === 'nota' ? 'Nenhuma nota' : `Nenhum ${unit}`} falhou em nenhuma volta.` })),
     ...extra,
-    h('p', { class: 'hint', text: 'No resumo, o número sob cada nota diz em quantas voltas ela saiu certa. Toque numa coluna para ver aquela volta na pauta.' }),
+    h('p', { class: 'hint', text: hint }),
   ];
   return { el, scoreEl, pct: pct(mean), open: () => pick(null) };
 }

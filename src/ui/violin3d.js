@@ -176,7 +176,7 @@ const HALF = [
   [[252, 108], [260, 106], [272, 112], [290, 121], [310, 124], [330, 118], [346, 98], [355, 62], [357, 28], [357, 0]],
 ].map((c) => c.map(real));
 /** curva suave por todos os pontos de `c`, n passos por trecho */
-function smooth(c, n = 4) {
+export function smooth(c, n = 4) {
   const r = [];
   for (let i = 0; i < c.length - 1; i++) {
     const q = [c[Math.max(0, i - 1)], c[i], c[i + 1], c[Math.min(c.length - 1, i + 2)]];

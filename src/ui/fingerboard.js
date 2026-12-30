@@ -31,7 +31,16 @@ function spot(midi, position, flat = false) {
 
 const COLOR = { ok: 'var(--ok)', err: 'var(--err)', warn: 'var(--warn)', muted: 'var(--muted)' };
 
-export function createFingerboard({ position = '1' } = {}) {
+/** O violino. Outro instrumento de corda traz o seu `kit`: cenário (scene), câmera de cada visão (view) e onde fica cada nota (place). */
+const VIOLIN = {
+  label: 'Braço do violino com a nota-alvo e o ponto onde você está tocando',
+  scene: createViolinScene,
+  view: (name) => VIOLIN_VIEWS[name] ?? VIOLIN_VIEWS.above,
+  scale: (scene, k) => scene.marker * k, // tamanho das marcas
+  onScene() {}, // o cenário mudou de câmera ou de tamanho
+};
+
+export function createFingerboard({ position = '1', kit = VIOLIN } = {}) {
   let cfg = { tolCents: 25, nearest: false, position };
   let targets = [];
   let markers = [];
@@ -39,6 +48,10 @@ export function createFingerboard({ position = '1' } = {}) {
   let names = new Map(); // nome de cada nota como está na pauta (MIDI → nome); sem isso valeria sempre o nome com sustenido
   const nameOf = (m) => names.get(Math.round(m)) ?? pitchClassName(m);
   const spotOf = (m) => { // o dedo segue a grafia da pauta (Mi♭ = 4º dedo, Ré♯ = 3º)
+    if (kit.place) {
+      const at = scene && kit.place(m);
+      return at ? { ...at, cents: at.fret, ...scene.place(at.string, at.fret) } : null;
+    }
     const sp = spot(m, cfg.position, nameOf(m).includes('♭'));
     if (!sp || !scene) return sp;
     const cents = (m - VIOLIN_STRINGS.midis[sp.string]) * 100;
@@ -57,7 +70,7 @@ export function createFingerboard({ position = '1' } = {}) {
   const msg = h('p', { class: 'hint pg-msg' });
 
   const svg = sv('svg', {
-    viewBox: `${VX0} ${VY0} ${520 - VX0} ${VH}`, class: 'fb-svg', role: 'img', 'aria-label': 'Braço do violino com a nota-alvo e o ponto onde você está tocando',
+    viewBox: `${VX0} ${VY0} ${520 - VX0} ${VH}`, class: 'fb-svg', role: 'img', 'aria-label': kit.label,
   });
   const base = sv('svg', { class: 'fb-base', 'aria-hidden': 'true' }); // o violino em 3D fica parado numa camada própria: só o arco e as notas são redesenhados
   base.style.display = 'none';
@@ -114,7 +127,7 @@ export function createFingerboard({ position = '1' } = {}) {
       shown.lift = Math.max(shown.lift, Math.min(1, Math.abs(gap.off.pos) * 2.5) * Math.sin(Math.PI * t));
       bowRaf = requestAnimationFrame(paintBow);
     } else gap = null;
-    scene?.setBow(shown);
+    scene?.setBow?.(shown);
     follow?.(shown);
   }
 
@@ -256,18 +269,19 @@ export function createFingerboard({ position = '1' } = {}) {
     const r = svg.getBoundingClientRect();
     const px = scene && r.width ? Math.min(r.width / scene.box[2], r.height / scene.box[3]) : 1;
     const k = Math.max(1, Math.min(1.5, 0.85 / px));
-    const z = scene ? scene.marker * k : 1;
+    const z = scene ? kit.scale(scene, k) : 1;
     if (Math.abs(z - zoom) > 0.01) { zoom = z; moveNotes(); }
+    if (scene) kit.onScene(scene, zoom);
   }
   /** nova câmera: na primeira vez monta o cenário; depois só move o que já está lá (violino, arco e notas) */
   function useCamera(view) {
     camera = view;
     if (!view) { scene?.moving.remove(); scene = null; base.replaceChildren(); } else if (scene) scene.aim(view); else {
-      scene = createViolinScene(view);
+      scene = kit.scene(view);
       base.replaceChildren(scene.base);
       svg.insertBefore(scene.moving, layer);
-      scene.showBow(bowOn);
-      scene.setBow(shown);
+      scene.showBow?.(bowOn);
+      scene.setBow?.(shown);
     }
     if (scene) { const b = scene.box.map((v) => v.toFixed(1)).join(' '); base.setAttribute('viewBox', b); svg.setAttribute('viewBox', b); }
     measure();
@@ -287,7 +301,8 @@ export function createFingerboard({ position = '1' } = {}) {
   render();
 
   return {
-    el,
+    el, svg,
+    get scene() { return scene; },
     push(sm) { last = sm; },
     /** next: a nota que vem depois, quando os alvos não têm hora marcada */
     setTargets(list, next = null) { targets = list; nextMidi = next; },
@@ -306,7 +321,7 @@ export function createFingerboard({ position = '1' } = {}) {
     /** visão do braço: 'above' (inclinado de cima), 'eye' (olho do violinista) ou null (plano) */
     setView(name, { animate = false, orbit = null } = {}) {
       cancelAnimationFrame(camRaf);
-      const to = name ? orbitView(VIOLIN_VIEWS[name] ?? VIOLIN_VIEWS.above, orbit) : null;
+      const to = name ? orbitView(kit.view(name), orbit) : null;
       flat.style.display = to ? 'none' : '';
       svg.classList.toggle('fb-3d', !!to);
       base.style.display = to ? '' : 'none';
@@ -324,11 +339,11 @@ export function createFingerboard({ position = '1' } = {}) {
     /** gira ou aproxima na hora, sem passeio (arrastar e controles da câmera) */
     turnView(name, orbit) {
       cancelAnimationFrame(camRaf);
-      useCamera(orbitView(VIOLIN_VIEWS[name] ?? VIOLIN_VIEWS.above, orbit));
+      useCamera(orbitView(kit.view(name), orbit));
       moveNotes();
     },
     /** mostra ou esconde o arco sobre a corda (só nas visões em 3D) */
-    setBowVisible(on) { bowOn = !!on; scene?.showBow(bowOn); },
+    setBowVisible(on) { bowOn = !!on; scene?.showBow?.(bowOn); },
     /** chama fn(gesto) a cada movimento do arco */
     followBow(fn) { follow = fn; if (shown) fn(shown); },
     /** gesto do arco (bowPose), com `beat` e `still` para saber se veio em sequência ou se é um salto */

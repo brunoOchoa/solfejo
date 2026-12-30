@@ -7,11 +7,11 @@ import { createFocusMode } from './focusMode.js';
 import { instrumentPicker } from './instrumentPicker.js';
 import { createStage, toolTabs } from './stage.js';
 
-const INSTR_DESC = { piano: 'acordes e notas', violin: 'escalas e músicas', guitar: 'acordes e notas' };
+const INSTR_DESC = { piano: 'acordes e notas', violin: 'escalas e músicas', guitar: 'acordes e escalas' };
 const PHONE = '(max-width: 760px)';
 
 /** Áreas de cada instrumento: [id, rótulo]. */
-const areasFor = (instr) => (instr === 'violin' ? [['scales', 'Escalas'], ['songs', 'Músicas'], ['exercises', 'Exercícios']] : [['chords', 'Acordes'], ['notes', 'Notas soltas']]);
+const areasFor = (instr) => (instr === 'violin' ? [['scales', 'Escalas'], ['songs', 'Músicas'], ['exercises', 'Exercícios']] : [['chords', 'Acordes'], ['notes', instr === 'guitar' ? 'Escalas' : 'Notas soltas']]);
 /** Área ativa, a partir da configuração. */
 const areaOf = (cfg) => (cfg.instr === 'violin' ? (['songs', 'exercises'].includes(cfg.area) ? cfg.area : 'scales') : (cfg.content === 'notes' ? 'notes' : 'chords'));
 

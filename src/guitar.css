@@ -1,0 +1,44 @@
+/* ================= Violão: o braço em 3D, a pauta dos acordes e a tablatura (a moldura é a mesma do violino, em dock.css) ================= */
+/* marcas no braço: cheia na cor da marca = agora; contorno na segunda cor = o próximo acorde; verde = o microfone ouviu */
+.g3-num { font: 700 calc(12px * var(--k, 1)) var(--font-num); fill: var(--muted); }
+.g3-lit path { stroke: #fff3cf; stroke-width: 3; stroke-linecap: round; opacity: 0; }
+.gb-note circle { fill: var(--now); stroke: var(--edge); stroke-width: 2.2; }
+.gb-note text { font: 800 14px var(--font); fill: var(--now-ink); }
+.gb-note.root circle { stroke: var(--next); stroke-width: 3.4; }
+.gb-note.next circle { fill: none; stroke: var(--next); stroke-width: 2.4; stroke-dasharray: 5 3.5; }
+.gb-note.next text { fill: var(--next); font-size: 12px; paint-order: stroke; stroke: #17110d; stroke-width: 3px; }
+.gb-note.open circle { fill: #17110d; fill-opacity: .55; stroke: var(--now); stroke-width: 3.2; }
+.gb-note.open.root circle { stroke: var(--next); }
+.gb-note.scale text { font-size: 10.5px; }
+.gb-note.heard circle, .gb-note.open.heard circle { fill: #14803f; fill-opacity: 1; stroke: var(--ouv-ok); }
+.gb-note.heard text { fill: #fff; }
+.gb-barre { stroke: var(--now); opacity: .5; stroke-linecap: round; }
+.gb-mute path { fill: none; stroke: #ff8a9a; stroke-width: 3.4; stroke-linecap: round; }
+
+/* pauta dos acordes */
+.staff svg :is(.tab-bg, .tab-num, .tab-clef, .ch-name, .ch-roman, .ch-bar, .ch-hand, .ch-hit, .ch-glow) { stroke: none; }
+.staff svg .tab-line { fill: none; stroke: currentColor; stroke-width: .8; opacity: .42; }
+.staff svg .tab-bg { fill: var(--bg); stroke: none; }
+.staff svg .tab-num { font: 700 11.5px var(--font-num); }
+.staff svg .tab-clef { font: 800 13px var(--font); opacity: .6; }
+.staff svg .ch-name { font: 800 17px var(--font-display); }
+.staff svg .ch-roman { font: 600 10.5px var(--font-num); fill: var(--muted); }
+.staff svg .ch-bar { font: 500 9.500px var(--font-num); fill: var(--muted); }
+.staff svg .ch-hand { font: italic 600 12px var(--font); }
+.staff svg .ch-stroke { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.staff svg .ch-hit { fill: transparent; cursor: pointer; }
+.staff svg .ch-glow { fill: var(--brand); opacity: .13; }
+
+/* barra do violão: comandos à esquerda; as notas do acorde na ponta direita */
+.gt .graph-host > .pgraph.fb { padding-inline: 0; } /* o braço vai de uma borda à outra da moldura */
+.violin-bar.guitar-bar { justify-content: flex-start; }
+.guitar-bar .tone-row { flex: 1 1 auto; justify-content: flex-end; flex-wrap: nowrap; min-height: 0; overflow: hidden; }
+.guitar-bar .tone { padding: 3px 10px; font-size: .78rem; white-space: nowrap; }
+.guitar-bar .cam-zoom { flex: 0 1 220px; }
+@media (max-width: 760px) { .guitar-bar :is(.tone-row, .vb-sep) { display: none; } } /* no celular as marcas do braço já acendem */
+/* tonalidade e escala lado a lado: a coluna mostra tudo sem rolar */
+.fld-pair { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); gap: 8px; }
+@media (max-width: 760px) { .fld-pair { display: contents; } .fld-pair > .field { flex: none; } }
+/* o que o microfone ouve fica na barra: dentro do desenho cobriria as cordas ou o número das casas */
+.gt .graph-host > .pgraph .pg-readout { left: auto; right: 12px; top: 10px; bottom: auto; }
+@media (max-width: 760px) { .gt .graph-host > .pgraph .pg-readout { gap: 6px; padding: 1px 8px; } }
